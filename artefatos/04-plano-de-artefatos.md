@@ -1,0 +1,151 @@
+# Plano Mestre de Artefatos — Forneria Guadalupe (todo o processo)
+
+> Cruzamento entre **Larman, _Utilizando UML e Padrões_ (1ª ed., Bookman 2000)** — livro completo, caps. 1–38 — e a **lista de entregáveis da disciplina** (Níveis C1–C4, doc. IEEE 830/EOR, doc. de arquitetura ISO/IEC/IEEE 42010 simplificado).
+> Objetivo: definir **todos** os artefatos a produzir até o fim do processo, com a fonte no livro e o status atual.
+
+## ⚠️ Avisos de mapeamento
+
+- **Contrato de operação:** a disciplina cita *"Capítulo 11 — Larman"* (isso é a **3ª edição**). Na edição que temos (**1ª ed.**), Contratos é o **Capítulo 14**. Mapeamos pelo **cap. 14**.
+- **Níveis C1–C4 = modelo C4 (Simon Brown):** Contexto / Contêiner / Componente / Código. É um framework de arquitetura **sobreposto** ao UML, **não** vem do Larman.
+- **Externos ao Larman** (precisam de outra referência): BPMN/Diagramas de Atividade, IEEE 830, ISO/IEC/IEEE 42010, MER (Larman usa Modelo Conceitual ≈ equivalente), Matrizes de Rastreabilidade, Entrevistas/Questionários, Síntese de sistema análogo, Esquema **físico** de Banco de Dados.
+
+---
+
+## A. Mapa completo do livro (Larman 1ª ed.) → artefato
+
+| Parte / Cap. | Título | Fase | Artefato principal |
+|---|---|---|---|
+| **I** 1 | Análise e Projeto OO | — | (conceitual) |
+| I 2 | Introdução a um Processo de Desenvolvimento | — | Fases: Planejar e Elaborar → Construir → Instalar |
+| I 3 | Definindo Modelos e Artefatos | — | Modelo de Análise / de Projeto; dependências (Fig. 3.2) |
+| **II** 4 | Estudo de Caso: Ponto-de-Vendas | Planejar/Elaborar | (contexto) |
+| II **5** | **Compreendendo Requisitos** | Planejar/Elaborar | **Especificação de Requisitos (Funções + Atributos)** ✅ |
+| II **6** | **Casos de Uso: Descrevendo Processos** | Planejar/Elaborar | **Diagrama de Casos de Uso + Casos de Uso (alto nível e expandido)** |
+| II 7 | Ordenando e Escalonando Casos de Uso | Planejar/Elaborar | Priorização/ranking dos casos de uso |
+| II 8 | Começando um Ciclo de Desenvolvimento | Planejar/Elaborar | Plano de iteração |
+| **III** 9 | Construindo um Modelo Conceitual | Analisar (1) | **Modelo Conceitual (base do MER / classes c/ atributos)** |
+| III 10 | Modelo Conceitual — Associações | Analisar (1) | Associações |
+| III **11** | **Modelo Conceitual — Atributos** | Analisar (1) | **Atributos (base do Dicionário de Dados)** |
+| III **12** | **Registrando Termos no Glossário** | Analisar (1) | **Glossário / Dicionário de Dados** ✅ (iniciado) |
+| III **13** | **Comportamento do Sistema — Diagramas de Sequência do Sistema** | Analisar (1) | **DSeq do Sistema (SSD)** |
+| III **14** | **Comportamento do Sistema — Contratos** | Analisar (1) | **Contratos de Operação** _(3ª ed. = cap. 11)_ |
+| **IV** 15 | Da Análise para o Projeto | Projetar (1) | Transição |
+| IV **16** | **Descrevendo Casos de Uso Reais** | Projetar (1) | **Casos de uso reais (telas/protótipos concretos)** |
+| IV **17** | **Diagramas de Colaboração** | Projetar (1) | **Diagramas de Interação (colaboração/sequência entre objetos)** |
+| IV 18 | GRASP: Padrões de Responsabilidade | Projetar (1) | Atribuição de responsabilidades |
+| IV 19 | Projetando uma Solução com Objetos e Padrões | Projetar (1) | Projeto detalhado |
+| IV 20 | Determinando a Visibilidade | Projetar (1) | Visibilidade entre objetos |
+| IV **21** | **Diagramas de Classes de Projeto** | Projetar (1) | **Diagrama de Classes de Projeto (por componente)** |
+| IV **22** | **Questões no Projeto de Sistemas** | Projetar (1) | **Arquitetura em camadas, Diagrama de Implantação UML, Pacotes, Partições** |
+| **V** 23 | Mapeando Projetos para o Código | Construir (1) | Mapeamento classes → código |
+| V 24 | A Solução Programada (Java) | Construir (1) | Implementação |
+| **VI** 25 | Escolhendo Requisitos do Ciclo 2 | Analisar (2) | (iteração 2) |
+| VI 26 | Relacionando Múltiplos Casos de Uso | Analisar (2) | Relações «include»/«extend»/generalização |
+| VI 27 | Estendendo o Modelo Conceitual | Analisar (2) | — |
+| VI 28 | Generalização | Analisar (2) | Generalização/herança |
+| VI **29** | **Pacotes (Packages): Organizando os Elementos** | Analisar (2) | **Diagrama de Pacotes** |
+| VI 30–31 | Polindo / Resumo do Modelo Conceitual | Analisar (2) | — |
+| VI 32 | Comportamento do Sistema (ciclo 2) | Analisar (2) | — |
+| VI **33** | **Modelando o Comportamento com Diagramas de Estado** | Analisar (2) | **Diagrama de Estados** |
+| **VII** 34 | GRASP: Mais Padrões | Projetar (2) | — |
+| VII 35 | Projetando com Padrões (GoF) | Projetar (2) | Padrões de projeto |
+| **VIII** **36** | **Outras Notações UML** | — | **Diagrama de Componentes e outras notações** |
+| VIII 37 | Tópicos no Processo | — | — |
+| VIII **38** | **Frameworks, Padrões e Persistência** | — | **Mapeamento objeto → BD (persistência)** |
+
+---
+
+## B. Modelo C4 ↔ disciplina ↔ UML/Larman
+
+| Nível | Modelo C4 | A disciplina pede | Cobertura no Larman |
+|---|---|---|---|
+| **C1** | Contexto | Diagrama de **Implantação** (relações externas) + Casos de Uso + Atividades/BPMN | Implantação: **cap. 22**; Casos de Uso: **cap. 6**; Atividades/BPMN: **externo** |
+| **C2** | Contêiner | Diagrama de **Pacotes** + descrição de casos de uso completos + protótipos | Pacotes: **cap. 22 e 29**; Casos de uso: **cap. 6**; Protótipos: cap. 16 (telas concretas) |
+| **C3** | Componente | Diagrama de **Componentes** por pacote + DSeq entre componentes + MER + Dicionário | Componentes: **cap. 36** (+ modelo C4); DSeq: **cap. 13/17**; MER: **cap. 9–11**; Dicionário: **cap. 11–12** |
+| **C4** | Código | **Classes** por componente + esquema de BD + DSeq por operação + **Contrato de operação** | Classes: **cap. 21**; DSeq: **cap. 17**; Contrato: **cap. 14**; Esquema BD: cap. 38 (persistência) + **externo (físico)** |
+
+---
+
+## C. Lista mestra de artefatos (entrega final)
+
+Legenda de status: ✅ feito · 🟡 base pronta (reformatar) · 🔲 a fazer · ⚠️ externo ao Larman
+
+### Documento 1 — Especificação de Requisitos (IEEE 830 ou EOR)
+
+| # | Artefato | Fonte | Status |
+|---|---|---|---|
+| 1.1 | Lista de Requisitos Funcionais e Não Funcionais | Larman cap. 5 (Funções/Atributos) → reformatar p/ RF/RNF | 🟡 |
+| 1.2 | Diagrama de Casos de Uso | Larman cap. 6 _(também item C1)_ | 🔲 |
+| 1.3 | Todos os casos de uso no **formato completo** (expandido) | Larman cap. 6 (+ cap. 16 reais) _(item C2)_ | 🔲 |
+| 1.4 | Protótipo de **todas as telas** + explicação + conexão c/ caso de uso | Larman cap. 16; UI ⚠️ externo _(item C2)_ | 🔲 |
+| 1.5 | Modelo Entidade-Relacionamento (MER) | Larman cap. 9–11 (Modelo Conceitual ≈) / ⚠️ MER externo | 🔲 |
+| 1.6 | Matriz de Rastreabilidade **Horizontal** | ⚠️ externo (requisito↔CdU↔tela↔classe) | 🔲 |
+| 1.7a | Anexo — Entrevistas | Não se aplica — requisitos elicitados em conversa, documentados como RF/RNF (nota em [08](08-analise-sistema-analogo.md)) | ❌ |
+| 1.7b | Anexo — Questionários | Não se aplica (idem 1.7a) | ❌ |
+| 1.7c | Anexo — Síntese e análise do sistema análogo | [08-analise-sistema-analogo.md](08-analise-sistema-analogo.md) — Bigdim + correlatos | ✅ |
+| 1.7d | Anexo — Dicionário de Dados do MER | Larman cap. 11–12 (Atributos + Glossário) ✅ base | 🟡 |
+
+### Documento 2 — Especificação de Arquitetura (ISO 42010 simplificado)
+
+| # | Artefato | Fonte | Status |
+|---|---|---|---|
+| 2.1 | Introdução (propósito + estrutura do documento) | ⚠️ externo (42010) | 🔲 |
+| 2.2 | Stakeholders e seus interesses | Base: Relatório de Investigação Preliminar (Grupos Afetados / Equipes de Ligação) ✅ | 🟡 |
+| 2.3 | Principais RNF atendidos + como tratados na arquitetura | Base: Atributos do sistema ✅ | 🟡 |
+| **2.4 Nível C1** | Explicação geral + **Diagrama de Implantação** (relações externas) + racional | Larman cap. 22 | 🔲 |
+| 2.4b | _(C1)_ Diagrama de **Atividades / BPMN** por processo de negócio | ⚠️ externo (BPMN) | 🔲 |
+| **2.5 Nível C2** | Explicação geral + **Diagrama de Pacotes** + racional | Larman cap. 22 e 29 | 🔲 |
+| **2.6 Nível C3** | Explicação geral + **Diagrama de Componentes por pacote** | Larman cap. 36 + modelo C4 | 🔲 |
+| 2.6b | _(C3)_ **DSeq** com mensagens entre componentes | Larman cap. 13/17 | 🔲 |
+| **2.7 Nível C4** | Explicação geral + **Esquema Operacional de BD** (tabelas, tipos, tamanhos) | ⚠️ físico (deriva do MER); cap. 38 | 🔲 |
+| 2.7b | _(C4)_ **Diagrama de Classes** para cada componente | Larman cap. 21 | 🔲 |
+| 2.7c | _(C4)_ **Diagrama de Sequência por operação** — 2 exemplos | Larman cap. 17 | 🔲 |
+| 2.7d | _(C4)_ **Contrato de operação** — 1 exemplo | Larman **cap. 14** _(disciplina diz cap. 11 = 3ª ed.)_ | 🔲 |
+
+### Anexo final
+
+| # | Artefato | Fonte | Status |
+|---|---|---|---|
+| 3.1 | Matriz de Rastreabilidade **Vertical** | ⚠️ externo | 🔲 |
+
+---
+
+## D. Ordem de produção sugerida (dependências)
+
+1. **Coleta** → entrevistas, questionários, sistema análogo (anexos 1.7a–c). _[externo]_
+2. **Requisitos** → RF/RNF (1.1) a partir das Funções/Atributos já classificadas. ✅→🟡
+3. **Casos de Uso** → diagrama (1.2) + descrições completas (1.3). _[cap. 6–7]_
+4. **Protótipos de tela** por caso de uso (1.4). _[cap. 16]_
+5. **BPMN / Atividades** por processo de negócio (2.4b). _[externo]_
+6. **Modelo Conceitual → MER (1.5) + Dicionário de Dados (1.7d).** _[cap. 9–12]_
+7. **SSD (2.6b) + Contratos (2.7d).** _[cap. 13–14]_
+8. **Arquitetura C1→C4:** Implantação (2.4) → Pacotes (2.5) → Componentes + DSeq (2.6) → Classes de Projeto (2.7b) + Esquema de BD (2.7) + Sequência por operação (2.7c). _[cap. 22 → 29 → 36 → 21 → 14/17]_
+9. **Matrizes de Rastreabilidade** horizontal (1.6) e vertical (3.1).
+10. **Montagem** dos documentos IEEE 830 e 42010 + link no GitHub.
+
+> **Próximo passo natural:** Capítulo 6 — **Casos de Uso** (diagrama + descrições completas), que destrava protótipos, MER e toda a Parte de arquitetura.
+
+## E. Já entregue (pacote caps. 1–5)
+
+- [01-especificacao-requisitos.md](01-especificacao-requisitos.md) — base de **1.1**, **2.2**, **2.3**
+- [02-glossario.md](02-glossario.md) — base de **1.7d** (Dicionário de Dados)
+- [03-relatorio-investigacao-preliminar.md](03-relatorio-investigacao-preliminar.md) — base de **2.2** (stakeholders) e dos anexos de coleta
+
+---
+
+## F. Roadmap em Fases (Larman × Nível C4 × Pesquisa)
+
+| Fase | Larman (caps.) | Produz | Nível C4 | Pesquisa de distribuídos |
+|---|---|---|---|---|
+| **0 · Requisitos** ✅ | 1–5 | SRS IEEE 830, glossário, relatório | — | não |
+| **1 · Análise** | 6–14 | Casos de uso, **MER**+dicionário, SSD, contratos | base de C3 | quase nada (OO/UML) |
+| **2 · Projeto OO** | 15–21 | Casos reais/protótipos, GRASP, **classes de projeto** | **C4** (o "dentro OO" de cada módulo) | pontual |
+| **3 · Arquitetura** | **22, 29, 36, 38** | **Implantação (C1)**, **Pacotes→Contêineres (C2)**, **Componentes (C3)**, esquema de BD | **C1·C2·C3** | **sim — aqui é o forte** |
+| **4 · Montagem** | — | Docs IEEE 830 + 42010, matrizes | consolida C1–C4 | sim (§3 do 42010) |
+
+**Decisões e marcos:**
+- A **arquitetura de contêineres (C2)** vive na **Fase 3** (Larman cap. 22 implantação/pacotes + cap. 29 pacotes); não é "depois do Larman" — é o **terço final** do livro.
+- **Decisão arquitetural:** sistema **distribuído por serviços**, cada serviço **internamente OO** (o método do Larman aplica-se por serviço). OO é **intra-serviço**; integração **entre** serviços é por **API/eventos (EDA)** — objetos não atravessam a rede.
+- **Fronteira de serviço:** agrupar por *bounded context* (os 10 módulos do §4 dos requisitos), nunca "1 serviço por caso de uso".
+- **Pesquisa de sistemas distribuídos:** concentrada na Fase 3 e na §3 do 42010 — fontes em [07-referencias-pesquisa.md](07-referencias-pesquisa.md).
+- **Posição atual:** **caps. 5–7 concluídos** (requisitos, casos de uso, ranqueamento/Ciclo 1); **próximo: cap. 9 — Modelo Conceitual → MER** (Fase 1).

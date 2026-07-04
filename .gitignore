@@ -1,0 +1,19 @@
+# === Material protegido por direitos autorais (uso apenas local) ===
+# Livro-base e páginas escaneadas/OCR — não devem ir para o repositório
+Utilizando UML e padrões (Craig Larman).pdf
+_ocr/
+larman.txt
+
+# === Lixo do sistema operacional (Windows / macOS) ===
+desktop.ini
+Thumbs.db
+ehthumbs.db
+$RECYCLE.BIN/
+.DS_Store
+
+# === Arquivos temporários de editores ===
+*~
+*.tmp
+*.bak
+.vscode/
+.idea/
