@@ -4,6 +4,28 @@ Utilizando UML e padrões (Craig Larman).pdf
 _ocr/
 larman.txt
 
+# === Segredos e credenciais — NUNCA versionar ===
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+*.jks
+credentials.json
+serviceAccount*.json
+secrets.*
+*.secret
+
+# === Dependencias e build (quando o software comecar) ===
+node_modules/
+dist/
+build/
+coverage/
+*.log
+
 # === Lixo do sistema operacional (Windows / macOS) ===
 desktop.ini
 Thumbs.db
