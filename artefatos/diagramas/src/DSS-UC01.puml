@@ -1,0 +1,27 @@
+@startuml DSS-UC01
+title DSS — UC01 Fazer Pedido (curso típico)\nSistema como caixa-preta (Larman cap. 13)
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+actor Cliente
+participant ":Sistema" as S
+
+Cliente -> S : iniciarPedido()
+S --> Cliente : cardápio (categorias, itens disponíveis)
+loop para cada item desejado
+  Cliente -> S : adicionarItem(item, qtd, customizações, obs)
+  S --> Cliente : subtotal atualizado
+end
+Cliente -> S : definirEntrega(tipo, endereço)
+S --> Cliente : cobertura ok, taxa da zona, pedido mínimo ok
+Cliente -> S : definirPagamento(forma, trocoPara)
+S --> Cliente : resumo (subtotal, taxa, total) + tempo estimado
+Cliente -> S : confirmarPedido()
+S --> Cliente : comprovante com nº do pedido
+
+note right of S
+  Cursos alternativos:
+  fora de cobertura / abaixo do mínimo →
+  confirmação bloqueada;
+  Pix → pedido AguardandoPagamento (UC04)
+end note
+@enduml

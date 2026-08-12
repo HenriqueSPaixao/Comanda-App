@@ -1,0 +1,26 @@
+@startuml DSS-UC04
+title DSS — UC04 Pagar Pedido (Pix via gateway)\nSistema como caixa-preta (Larman cap. 13)
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+actor Cliente
+participant ":Sistema" as S
+actor ":GatewayDePagamento" as G
+
+Cliente -> S : definirPagamento(Pix)
+S -> G : solicitarCobranca(valor, referência)
+G --> S : QR Code / instruções
+S --> Cliente : exibe QR Pix
+Cliente -> G : efetua o pagamento (fora do sistema)
+G -> S : confirmarPagamento(idTransacao)  <<webhook>>
+S --> G : reconhecimento (idempotente)
+S --> Cliente : pagamento aprovado — pedido em produção
+
+note right of S
+  Regra: só o webhook confirma (RF-15).
+  Comprovante enviado pelo cliente
+  nunca é aceito.
+  Dinheiro: sem gateway —
+  Pagamento fica PendenteRecebimento
+  até a baixa na entrega (UC17).
+end note
+@enduml

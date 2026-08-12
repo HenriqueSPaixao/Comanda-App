@@ -1,0 +1,223 @@
+@startuml MER-Ciclo1
+!pragma layout smetana
+title MER (lógico) — Ciclo 1 (Comanda)\nderivado do Modelo Conceitual (Larman caps. 9–11)
+hide circle
+skinparam shadowing false
+skinparam linetype ortho
+skinparam class {
+  BackgroundColor #F5FAFF
+  BorderColor #444444
+  ArrowColor #444444
+}
+
+entity TENANT {
+  * id <<PK>>
+  --
+  nome
+  documento <<UK>>
+  dominio <<UK>>
+  status
+  data_cadastro
+}
+entity LOJA {
+  * id <<PK>>
+  --
+  tenant_id <<FK,UK>>
+  nome
+  telefone
+  pedido_minimo
+  tempo_preparo_padrao_min
+  horario_funcionamento
+}
+entity ZONA_ENTREGA {
+  * id <<PK>>
+  --
+  loja_id <<FK>>
+  nome
+  taxa
+}
+entity CARDAPIO {
+  * id <<PK>>
+  --
+  loja_id <<FK,UK>>
+}
+entity CATEGORIA {
+  * id <<PK>>
+  --
+  cardapio_id <<FK>>
+  nome
+  ordem_exibicao
+}
+entity ITEM_CARDAPIO {
+  * id <<PK>>
+  --
+  categoria_id <<FK>>
+  nome
+  descricao
+  preco
+  foto_url
+  disponivel
+}
+entity COMBO {
+  * id <<PK>>
+  --
+  cardapio_id <<FK>>
+  nome
+  preco_promocional
+}
+entity COMBO_ITEM {
+  * combo_id <<PK,FK>>
+  * item_cardapio_id <<PK,FK>>
+  --
+  quantidade
+}
+entity OPCAO_CUSTOMIZACAO {
+  * id <<PK>>
+  --
+  loja_id <<FK>>
+  nome
+  tipo
+  preco_adicional
+  regra_preco
+}
+entity ITEM_OPCAO {
+  * item_cardapio_id <<PK,FK>>
+  * opcao_id <<PK,FK>>
+}
+entity CLIENTE {
+  * id <<PK>>
+  --
+  loja_id <<FK>>
+  nome
+  telefone <<UK loja>>
+}
+entity ENDERECO_ENTREGA {
+  * id <<PK>>
+  --
+  cliente_id <<FK>>
+  zona_id <<FK>>
+  logradouro
+  numero
+  complemento
+  bairro
+  referencia
+}
+entity PEDIDO {
+  * id <<PK>>
+  --
+  loja_id <<FK>>
+  cliente_id <<FK>>
+  endereco_id <<FK, null se retirada>>
+  numero
+  data_hora_criacao
+  tipo
+  status
+  tempo_estimado_min
+  taxa_entrega
+  observacao
+}
+entity LINHA_ITEM {
+  * id <<PK>>
+  --
+  pedido_id <<FK>>
+  item_cardapio_id <<FK>>
+  quantidade
+  preco_unitario
+  observacao
+}
+entity LINHA_CUSTOMIZACAO {
+  * linha_item_id <<PK,FK>>
+  * opcao_id <<PK,FK>>
+  --
+  preco_cobrado
+}
+entity PAGAMENTO {
+  * id <<PK>>
+  --
+  pedido_id <<FK,UK>>
+  gateway_id <<FK, null se dinheiro>>
+  forma
+  valor
+  status
+  troco_para
+  id_transacao_externa
+}
+entity GATEWAY_PAGAMENTO {
+  * id <<PK>>
+  --
+  nome
+}
+entity ETAPA_PRODUCAO {
+  * id <<PK>>
+  --
+  pedido_id <<FK>>
+  etapa
+  iniciada_em
+  concluida_em
+  tempo_previsto_min
+}
+entity ENTREGADOR {
+  * id <<PK>>
+  --
+  loja_id <<FK>>
+  nome
+  telefone
+}
+entity ENTREGA {
+  * id <<PK>>
+  --
+  pedido_id <<FK,UK>>
+  entregador_id <<FK>>
+  saiu_em
+  entregue_em
+  resultado
+  motivo_insucesso
+  link_rota
+}
+entity BAIXA_PAGAMENTO {
+  * id <<PK>>
+  --
+  entrega_id <<FK,UK>>
+  pagamento_id <<FK,UK>>
+  tipo_baixa
+  valor_recebido
+  troco
+  data_hora
+}
+
+TENANT ||--|| LOJA
+LOJA ||--o{ ZONA_ENTREGA
+LOJA ||--|| CARDAPIO
+LOJA ||--o{ CLIENTE
+LOJA ||--o{ ENTREGADOR
+LOJA ||--o{ PEDIDO
+LOJA ||--o{ OPCAO_CUSTOMIZACAO
+CARDAPIO ||--o{ CATEGORIA
+CARDAPIO ||--o{ COMBO
+CATEGORIA ||--o{ ITEM_CARDAPIO
+COMBO ||--o{ COMBO_ITEM
+ITEM_CARDAPIO ||--o{ COMBO_ITEM
+ITEM_CARDAPIO ||--o{ ITEM_OPCAO
+OPCAO_CUSTOMIZACAO ||--o{ ITEM_OPCAO
+CLIENTE ||--o{ ENDERECO_ENTREGA
+ZONA_ENTREGA ||--o{ ENDERECO_ENTREGA
+CLIENTE ||--o{ PEDIDO
+ENDERECO_ENTREGA |o--o{ PEDIDO
+PEDIDO ||--o{ LINHA_ITEM
+ITEM_CARDAPIO ||--o{ LINHA_ITEM
+LINHA_ITEM ||--o{ LINHA_CUSTOMIZACAO
+OPCAO_CUSTOMIZACAO ||--o{ LINHA_CUSTOMIZACAO
+PEDIDO ||--o| PAGAMENTO
+GATEWAY_PAGAMENTO |o--o{ PAGAMENTO
+PEDIDO ||--o{ ETAPA_PRODUCAO
+PEDIDO ||--o| ENTREGA
+ENTREGADOR ||--o{ ENTREGA
+ENTREGA ||--o| BAIXA_PAGAMENTO
+PAGAMENTO ||--o| BAIXA_PAGAMENTO
+
+legend bottom
+  Notação pé-de-galinha: ||=1 · o|=0..1 · o{=0..N
+  Derivados (subtotal, total, estourou_sla) não são persistidos.
+  Isolamento multi-tenant: toda entidade alcança TENANT via LOJA.
+endlegend
+@enduml

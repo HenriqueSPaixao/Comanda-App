@@ -74,16 +74,16 @@ Legenda de status: ✅ feito · 🟡 base pronta (reformatar) · 🔲 a fazer ·
 
 | # | Artefato | Fonte | Status |
 |---|---|---|---|
-| 1.1 | Lista de Requisitos Funcionais e Não Funcionais | Larman cap. 5 (Funções/Atributos) → reformatar p/ RF/RNF | 🟡 |
-| 1.2 | Diagrama de Casos de Uso | Larman cap. 6 _(também item C1)_ | 🔲 |
-| 1.3 | Todos os casos de uso no **formato completo** (expandido) | Larman cap. 6 (+ cap. 16 reais) _(item C2)_ | 🔲 |
+| 1.1 | Lista de Requisitos Funcionais e Não Funcionais | Larman cap. 5 → [06 §3.2.1 (RF) e §3.5 (RNF)](06-especificacao-requisitos-ieee830.md) | ✅ |
+| 1.2 | Diagrama de Casos de Uso | Larman cap. 6 → [06 §3.2.2](06-especificacao-requisitos-ieee830.md) (visão geral + P1–P5, PNGs em `diagramas/`) | ✅ |
+| 1.3 | Todos os casos de uso no **formato completo** (expandido) | Larman cap. 6 → [06 §3.2.3](06-especificacao-requisitos-ieee830.md) (UC01–UC23) _(cap. 16 acrescenta os "reais")_ | ✅ |
 | 1.4 | Protótipo de **todas as telas** + explicação + conexão c/ caso de uso | Larman cap. 16; UI ⚠️ externo _(item C2)_ | 🔲 |
-| 1.5 | Modelo Entidade-Relacionamento (MER) | Larman cap. 9–11 (Modelo Conceitual ≈) / ⚠️ MER externo | 🔲 |
+| 1.5 | Modelo Entidade-Relacionamento (MER) | Larman cap. 9–11 → [10](10-modelo-conceitual.md) + [11](11-mer-dicionario-dados.md) | ✅ (Ciclo 1) |
 | 1.6 | Matriz de Rastreabilidade **Horizontal** | ⚠️ externo (requisito↔CdU↔tela↔classe) | 🔲 |
 | 1.7a | Anexo — Entrevistas | Não se aplica — requisitos elicitados em conversa, documentados como RF/RNF (nota em [08](08-analise-sistema-analogo.md)) | ❌ |
 | 1.7b | Anexo — Questionários | Não se aplica (idem 1.7a) | ❌ |
 | 1.7c | Anexo — Síntese e análise do sistema análogo | [08-analise-sistema-analogo.md](08-analise-sistema-analogo.md) — Bigdim + correlatos | ✅ |
-| 1.7d | Anexo — Dicionário de Dados do MER | Larman cap. 11–12 (Atributos + Glossário) ✅ base | 🟡 |
+| 1.7d | Anexo — Dicionário de Dados do MER | Larman cap. 11–12 → [11 §3](11-mer-dicionario-dados.md) + [02 §Tipos](02-glossario.md) | ✅ (Ciclo 1) |
 
 ### Documento 2 — Especificação de Arquitetura (ISO 42010 simplificado)
 
@@ -96,11 +96,11 @@ Legenda de status: ✅ feito · 🟡 base pronta (reformatar) · 🔲 a fazer ·
 | 2.4b | _(C1)_ Diagrama de **Atividades / BPMN** por processo de negócio | ⚠️ externo (BPMN) | 🔲 |
 | **2.5 Nível C2** | Explicação geral + **Diagrama de Pacotes** + racional | Larman cap. 22 e 29 | 🔲 |
 | **2.6 Nível C3** | Explicação geral + **Diagrama de Componentes por pacote** | Larman cap. 36 + modelo C4 | 🔲 |
-| 2.6b | _(C3)_ **DSeq** com mensagens entre componentes | Larman cap. 13/17 | 🔲 |
+| 2.6b | _(C3)_ **DSeq** com mensagens entre componentes | Larman cap. 13/17 — **DSS (cap. 13) prontos**: [12](12-diagramas-sequencia-sistema.md); entre componentes (cap. 17) a fazer | 🟡 |
 | **2.7 Nível C4** | Explicação geral + **Esquema Operacional de BD** (tabelas, tipos, tamanhos) | ⚠️ físico (deriva do MER); cap. 38 | 🔲 |
 | 2.7b | _(C4)_ **Diagrama de Classes** para cada componente | Larman cap. 21 | 🔲 |
 | 2.7c | _(C4)_ **Diagrama de Sequência por operação** — 2 exemplos | Larman cap. 17 | 🔲 |
-| 2.7d | _(C4)_ **Contrato de operação** — 1 exemplo | Larman **cap. 14** _(disciplina diz cap. 11 = 3ª ed.)_ | 🔲 |
+| 2.7d | _(C4)_ **Contrato de operação** — 1 exemplo | Larman **cap. 14** — **7 contratos prontos**: [13](13-contratos-operacao.md) | ✅ |
 
 ### Anexo final
 
@@ -148,4 +148,4 @@ Legenda de status: ✅ feito · 🟡 base pronta (reformatar) · 🔲 a fazer ·
 - **Decisão arquitetural:** sistema **distribuído por serviços**, cada serviço **internamente OO** (o método do Larman aplica-se por serviço). OO é **intra-serviço**; integração **entre** serviços é por **API/eventos (EDA)** — objetos não atravessam a rede.
 - **Fronteira de serviço:** agrupar por *bounded context* (os 10 módulos do §4 dos requisitos), nunca "1 serviço por caso de uso".
 - **Pesquisa de sistemas distribuídos:** concentrada na Fase 3 e na §3 do 42010 — fontes em [07-referencias-pesquisa.md](07-referencias-pesquisa.md).
-- **Posição atual:** **caps. 5–7 concluídos** (requisitos, casos de uso, ranqueamento/Ciclo 1); **próximo: cap. 9 — Modelo Conceitual → MER** (Fase 1).
+- **Posição atual:** **Fase Analisar (1) concluída — caps. 1–14** (requisitos, casos de uso, ranqueamento, **Modelo Conceitual [10] → MER+Dicionário [11], DSS [12], Contratos [13]**, glossário consolidado [02]); **próximo: cap. 15–16 — Fase Projetar (1)** (casos de uso reais/protótipos → GRASP → classes de projeto) **ou** montagem do Documento 1 (IEEE 830), cujos insumos estão completos.

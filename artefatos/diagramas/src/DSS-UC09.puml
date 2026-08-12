@@ -1,0 +1,22 @@
+@startuml DSS-UC09
+title DSS — UC09 Gerenciar Cardápio (curso típico)\nSistema como caixa-preta (Larman cap. 13)
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+actor Operador
+participant ":Sistema" as S
+
+Operador -> S : consultarCardapio()
+S --> Operador : categorias e itens
+alt criar/editar item
+  Operador -> S : salvarItem(categoria, nome, foto, descrição, preço, customizações)
+  S --> Operador : item validado e persistido
+else marcar esgotado
+  Operador -> S : marcarEsgotado(item)
+  S --> Operador : item indisponível na vitrine (UC01)
+end
+
+note right of S
+  Curso alternativo: dados inválidos
+  (ex.: preço vazio) → não salvar, informar.
+end note
+@enduml

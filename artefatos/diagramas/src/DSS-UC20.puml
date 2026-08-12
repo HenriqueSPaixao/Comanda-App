@@ -1,0 +1,19 @@
+@startuml DSS-UC20
+title DSS — UC20 Provisionar Tenant (curso típico)\nSistema como caixa-preta (Larman cap. 13)
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+actor Provedor
+participant ":Sistema" as S
+
+Provedor -> S : provisionarTenant(dadosContratante, domínio)
+S --> Provedor : tenant criado com espaço de dados isolado
+Provedor -> S : definirAcessoInicial(contratante)
+S --> Provedor : credenciais provisionadas; ambiente disponível
+
+note right of S
+  Curso alternativo: domínio já em uso →
+  rejeitar e solicitar outro.
+  Pós-provisionamento: contratante segue
+  para UC10 (loja) e UC21 (branding).
+end note
+@enduml

@@ -1,7 +1,7 @@
-# Artefatos da Fase Planejar e Elaborar — Forneria Guadalupe
+# Artefatos — Comanda / Forneria Guadalupe
 
 > Referência metodológica: **Craig Larman, _Utilizando UML e Padrões_ (1ª edição, Bookman, 2000)**.
-> Fase atual do processo: **Planejar e Elaborar**. Pacote já entregue: **até o Capítulo 5 (Compreendendo Requisitos)**.
+> Fase atual do processo: **Analisar (1) concluída** (caps. 1–14; falta apenas o cap. 15, que é a transição para Projetar).
 >
 > 📌 **Plano de todo o processo** (todos os artefatos até o fim + entregáveis C1–C4 / IEEE 830 / ISO 42010): [04-plano-de-artefatos.md](04-plano-de-artefatos.md).
 
@@ -44,17 +44,21 @@ Conforme **Figura 3.2** (Cap. 3) e **§5.2 / §5.8** (Cap. 5):
 | 7 | **Referências de Pesquisa** (normas, C4, sistemas distribuídos, roadmap.sh) | [07-referencias-pesquisa.md](07-referencias-pesquisa.md) | Bibliografia |
 | 8 | **Análise de Sistema Análogo** (Bigdim + correlatos) | [08-analise-sistema-analogo.md](08-analise-sistema-analogo.md) | Anexo 1.7c |
 | 9 | **Ranqueamento e Escalonamento** dos casos de uso (Ciclos 1–3) | [09-ranqueamento-escalonamento.md](09-ranqueamento-escalonamento.md) | Larman cap. 7 |
+| 10 | **Modelo Conceitual — Ciclo 1** (conceitos, associações, atributos + diagrama) | [10-modelo-conceitual.md](10-modelo-conceitual.md) | Larman caps. 9–11 |
+| 11 | **MER (Chen) + Modelo Lógico + Dicionário de Dados** (Ciclo 1) | [11-mer-dicionario-dados.md](11-mer-dicionario-dados.md) | Deriva dos caps. 9–11 (itens 1.5/1.7d) |
+| 12 | **Diagramas de Sequência do Sistema (DSS)** + operações do sistema | [12-diagramas-sequencia-sistema.md](12-diagramas-sequencia-sistema.md) | Larman cap. 13 |
+| 13 | **Contratos de Operação** (CO-01…CO-07) | [13-contratos-operacao.md](13-contratos-operacao.md) | Larman cap. 14 |
 
 Fonte dos requisitos brutos: [../requisitos_forneria_guadalupe.md](../requisitos_forneria_guadalupe.md).
 
-## 4. Artefatos adiados (capítulos posteriores — fora deste pacote)
+## 4. Artefatos adiados (próximas fases)
 
 | Artefato | Capítulo | Observação |
 |---|---|---|
-| Casos de Uso (alto nível + essenciais expandidos) | Cap. 6–7 | Próximo passo natural. |
-| Diagramas de Casos de Uso | Cap. 6 | — |
-| Esboço do Modelo Conceitual | Cap. 9–12 | — |
-| Protótipos | (Planejar e Elaborar) | Podem iniciar, mas não modelados aqui. |
+| Casos de uso reais + protótipos de telas | Cap. 16 | Fase Projetar (1) — próximo passo. |
+| Diagramas de Interação (colaboração/sequência de objetos) | Cap. 17 | Realizam os Contratos via GRASP (cap. 18). |
+| Diagramas de Classes de Projeto | Cap. 21 | — |
+| Arquitetura C1–C4 (Implantação, Pacotes, Componentes, BD físico) | Caps. 22, 29, 36, 38 | Fase 3 do [plano](04-plano-de-artefatos.md). |
 | Orçamento / Cronograma | (gestão) | Fora do escopo técnico. |
 
-> **Limite combinado:** não avançamos além do Capítulo 5. Casos de Uso e Modelo Conceitual ficam para a próxima etapa.
+> **Posição:** Fase **Analisar (1) concluída** (caps. 1–14, escopo Ciclo 1). Próxima etapa: **cap. 15–16 (Projetar)** ou montagem do Documento 1 (IEEE 830), que já tem todos os insumos.

@@ -1,0 +1,20 @@
+@startuml DSS-UC17
+title DSS — UC17 Realizar Entrega (curso típico)\nSistema como caixa-preta (Larman cap. 13)
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+actor Entregador
+participant ":Sistema" as S
+
+Entregador -> S : autenticar(telefone, PIN)
+S --> Entregador : pedidos atribuídos (itens, endereço, pagamento)
+Entregador -> S : iniciarEntrega(pedido)
+S --> Entregador : link de rota (Waze/Maps)\nstatus "SaiuParaEntrega" + notificação ao cliente
+Entregador -> S : registrarBaixa(pedido, valorRecebido, troco)
+S --> Entregador : pedido "Entregue"; baixa registrada p/ reconciliação
+
+note right of S
+  Curso alternativo — insucesso:
+  registrarInsucesso(pedido, motivo)
+  → sem baixa; pedido não fecha.
+end note
+@enduml

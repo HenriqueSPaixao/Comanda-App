@@ -1,7 +1,6 @@
-# Glossário — Forneria Guadalupe
+# Glossário — Comanda / Forneria Guadalupe
 
-> Artefato da fase **Planejar e Elaborar** (Larman, 1ª ed., §5.8 — listado entre os artefatos da fase de requisitos).
-> Início da definição dos termos relevantes. Larman aprofunda o Glossário no **Cap. 12 (Registrando Termos no Glossário)**; aqui temos a versão inicial, a ser expandida.
+> Artefato da fase **Planejar e Elaborar** (Larman, 1ª ed., §5.8), **consolidado na fase Analisar** conforme o **Cap. 12 (Registrando Termos no Glossário)**: termos que viraram conceitos/atributos no [Modelo Conceitual](10-modelo-conceitual.md) ganharam **formato e domínio de valores** (ver §Tipos de Dados, ao final).
 
 | Termo | Definição |
 |---|---|
@@ -31,7 +30,34 @@
 | **Troco** | Valor em dinheiro a ser devolvido no pagamento em espécie. |
 | **Marketplace** | Plataforma externa de pedidos (iFood, 99) integrada de forma secundária. |
 
-> **Termos a detalhar em iterações futuras** (com tipo de dado/formato, quando virarem atributos no Modelo Conceitual — Cap. 11/12): valores monetários, telefone, CEP, status do pedido.
+## Termos do Modelo Conceitual (cap. 12 — adicionados na fase Analisar)
+
+| Termo | Definição |
+|---|---|
+| **Linha de Item** | Registro de um item vendido dentro de um pedido: quantidade, preço unitário **congelado** e customizações aplicadas. |
+| **Item de Cardápio (especificação)** | Descrição vendável de um produto (nome, descrição, preço, foto); existe independentemente de haver pedidos (padrão *Especificação de Produto*, Larman §9.9). |
+| **Opção de Customização** | Modificação admitida por um item (borda, meio a meio, extra), com preço adicional ou regra de cálculo. |
+| **Zona de Entrega** | Conceito que materializa "bairro/zona": área com taxa própria; determina cobertura e frete do endereço. |
+| **Etapa de Produção** | Registro de um estágio da cozinha (Preparando → No Forno → Pronto) com horários reais e tempo previsto; alimenta o KDS e os alertas de SLA. |
+| **Baixa de Pagamento (registro)** | Registro criado na entrega ligando Entrega e Pagamento: o que foi recebido, troco e quando — insumo da reconciliação. |
+| **Preço congelado (snapshot)** | Cópia do preço vigente no momento da compra (linha de item, taxa de entrega); mudanças futuras no cardápio não alteram pedidos passados. |
+| **Tempo estimado** | Previsão (min) informada ao cliente na confirmação; derivada do tempo de preparo padrão da loja. |
+
+## Tipos de Dados e Formatos (cap. 11/12 — domínios dos atributos)
+
+| Tipo / Atributo | Formato / Domínio de valores |
+|---|---|
+| **Quantia** | Valor monetário em R$; decimal com 2 casas; ≥ 0; separador ponto (ex.: `49.90`). |
+| **Telefone** | Só dígitos, DDI+DDD+número (ex.: `5561999998888`); 12–13 dígitos. |
+| **Documento** | CNPJ 14 dígitos ou CPF 11 dígitos, sem máscara. |
+| **CEP** | 8 dígitos sem hífen (uso futuro; Ciclo 1 localiza por bairro/zona). |
+| **Data/Hora** | ISO 8601 com fuso (ex.: `2026-07-08T19:30:00-03:00`). |
+| **Status do Pedido** | `EmMontagem → AguardandoPagamento → EmProducao → Pronto → SaiuParaEntrega → Entregue` (+ `Cancelado` de qualquer estado ativo). Ciclo 1 sem aceite manual. |
+| **Status do Pagamento** | `Pendente → Aprovado` (online, **só via webhook**) · `PendenteRecebimento → Recebido` (dinheiro, na baixa) · `Expirado`. |
+| **Etapa de produção** | `Preparando`, `NoForno`, `Pronto`. |
+| **Forma de pagamento** | `Pix`, `Dinheiro`, `Cartao` (Ciclo 1: Pix e Dinheiro). |
+| **Tipo de pedido** | `Entrega`, `Retirada`. |
+| **Domínio do tenant** | Subdomínio (`{tenant}.comanda.app`) ou domínio próprio; minúsculo, DNS-válido, único na plataforma. |
 
 ---
 

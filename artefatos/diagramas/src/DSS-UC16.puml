@@ -1,0 +1,21 @@
+@startuml DSS-UC16
+title DSS — UC16 Acompanhar Produção / KDS (curso típico)\nSistema como caixa-preta (Larman cap. 13)
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+actor Cozinha
+participant ":Sistema" as S
+
+Cozinha -> S : consultarFilaDeProducao()
+S --> Cozinha : fila com tempos e alertas de SLA
+loop enquanto houver pedidos na fila
+  Cozinha -> S : avancarEtapa(pedido)
+  S --> Cozinha : fila atualizada (≤ 2 s) + tempo real da etapa
+end
+
+note right of S
+  Cada avanço registra a EtapaDeProducao
+  e dispara o evento de status (EDA).
+  Pronto + tipo Entrega → habilita UC17.
+  SLA estourado → destaque na fila.
+end note
+@enduml

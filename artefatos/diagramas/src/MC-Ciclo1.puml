@@ -1,0 +1,146 @@
+@startuml MC-Ciclo1
+!pragma layout smetana
+title Modelo Conceitual — Ciclo 1 (Comanda)\nLarman caps. 9–11 · conceitos do mundo real, sem métodos
+hide circle
+hide empty members
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam class {
+  BackgroundColor #FFFDF5
+  BorderColor #555555
+  ArrowColor #555555
+}
+
+class Tenant {
+  nome
+  documento
+  dominio
+  status
+  dataCadastro
+}
+class Loja {
+  nome
+  telefone
+  pedidoMinimo: Quantia
+  tempoPreparoPadraoMin
+  horarioFuncionamento
+}
+class ZonaDeEntrega {
+  nome
+  taxa: Quantia
+}
+class Cardapio
+class CategoriaDeCardapio {
+  nome
+  ordemExibicao
+}
+class ItemDeCardapio {
+  nome
+  descricao
+  preco: Quantia
+  foto
+  disponivel
+}
+class Combo {
+  nome
+  precoPromocional: Quantia
+}
+class OpcaoDeCustomizacao {
+  nome
+  tipo
+  precoAdicional: Quantia
+  regraDePreco
+}
+class Cliente {
+  nome
+  telefone
+}
+class EnderecoDeEntrega {
+  logradouro
+  numero
+  complemento
+  bairro
+  referencia
+}
+class Pedido {
+  numero
+  dataHoraCriacao
+  tipo
+  status
+  tempoEstimadoMin
+  taxaEntrega: Quantia
+  observacao
+  /subtotal
+  /total
+}
+class LinhaDeItem {
+  quantidade
+  precoUnitario: Quantia
+  observacao
+  /subtotalLinha
+}
+class Pagamento {
+  forma
+  valor: Quantia
+  status
+  trocoPara: Quantia
+  idTransacaoExterna
+}
+class EtapaDeProducao {
+  etapa
+  iniciadaEm
+  concluidaEm
+  tempoPrevistoMin
+  /estourouSLA
+}
+class Entrega {
+  saiuEm
+  entregueEm
+  resultado
+  motivoInsucesso
+  linkRota
+}
+class Entregador {
+  nome
+  telefone
+}
+class BaixaDePagamento {
+  tipoBaixa
+  valorRecebido: Quantia
+  troco: Quantia
+  dataHora
+}
+class GatewayDePagamento {
+  nome
+}
+
+Tenant "1" -- "1" Loja : Opera >
+Loja "1" -- "*" ZonaDeEntrega : Define >
+Loja "1" -- "1" Cardapio : Publica >
+Loja "1" -- "*" Pedido : Recebe >
+Cardapio "1" -- "*" CategoriaDeCardapio : Organiza-se-em >
+CategoriaDeCardapio "1" -- "*" ItemDeCardapio : Agrupa >
+Cardapio "1" -- "*" Combo : Oferece >
+Combo "*" -- "2..*" ItemDeCardapio : Composto-de >
+ItemDeCardapio "*" -- "*" OpcaoDeCustomizacao : Admite >
+Cliente "1" -- "*" Pedido : Faz >
+Cliente "1" -- "*" EnderecoDeEntrega : Possui >
+Pedido "1" -- "1..*" LinhaDeItem : Contem >
+LinhaDeItem "*" -- "1" ItemDeCardapio : Registra-venda-de >
+LinhaDeItem "*" -- "*" OpcaoDeCustomizacao : Aplica >
+Pedido "*" -- "0..1" EnderecoDeEntrega : Entregue-em >
+EnderecoDeEntrega "*" -- "1" ZonaDeEntrega : Situa-se-em >
+Pedido "1" -- "0..1" Pagamento : Pago-por >
+Pagamento "*" -- "0..1" GatewayDePagamento : Processado-por >
+Pedido "1" -- "*" EtapaDeProducao : Avanca-por >
+Pedido "1" -- "0..1" Entrega : Cumprido-por >
+Entrega "*" -- "1" Entregador : Conduzida-por >
+Entrega "1" -- "0..1" BaixaDePagamento : Registra >
+BaixaDePagamento "0..1" -- "1" Pagamento : Da-baixa-em >
+
+legend bottom
+  Isolamento multi-tenant (RF-38/39): todo conceito pertence,
+  transitivamente via Loja, a exatamente um Tenant.
+  "/" = atributo derivado · Quantia = valor monetário (R$)
+endlegend
+@enduml
