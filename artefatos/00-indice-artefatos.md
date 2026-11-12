@@ -48,6 +48,7 @@ Conforme **Figura 3.2** (Cap. 3) e **§5.2 / §5.8** (Cap. 5):
 | 11 | **MER (Chen) + Modelo Lógico + Dicionário de Dados** (Ciclo 1) | [11-mer-dicionario-dados.md](11-mer-dicionario-dados.md) | Deriva dos caps. 9–11 (itens 1.5/1.7d) |
 | 12 | **Diagramas de Sequência do Sistema (DSS)** + operações do sistema | [12-diagramas-sequencia-sistema.md](12-diagramas-sequencia-sistema.md) | Larman cap. 13 |
 | 13 | **Contratos de Operação** (CO-01…CO-07) | [13-contratos-operacao.md](13-contratos-operacao.md) | Larman cap. 14 |
+| 14 | **Plano de Iteração — Ciclo 1** (escopo congelado, versões dos CdU, simplificações/objetivos/hipóteses) | [14-plano-iteracao-ciclo1.md](14-plano-iteracao-ciclo1.md) | Larman cap. 8 (+ §7.5.1/§7.6) |
 
 Fonte dos requisitos brutos: [../requisitos_forneria_guadalupe.md](../requisitos_forneria_guadalupe.md).
 
@@ -61,4 +62,6 @@ Fonte dos requisitos brutos: [../requisitos_forneria_guadalupe.md](../requisitos
 | Arquitetura C1–C4 (Implantação, Pacotes, Componentes, BD físico) | Caps. 22, 29, 36, 38 | Fase 3 do [plano](04-plano-de-artefatos.md). |
 | Orçamento / Cronograma | (gestão) | Fora do escopo técnico. |
 
-> **Posição:** Fase **Analisar (1) concluída** (caps. 1–14, escopo Ciclo 1). Próxima etapa: **cap. 15–16 (Projetar)** ou montagem do Documento 1 (IEEE 830), que já tem todos os insumos.
+> **Posição:** Fase **Analisar (1) concluída** (caps. 1–14, escopo Ciclo 1), **sem lacunas de capítulo** — o cap. 8 (Plano de Iteração) foi fechado retroativamente pelo artefato 14. Próxima etapa: **cap. 15–16 (Projetar)**.
+>
+> A numeração dos artefatos segue a **ordem de produção**, não a dos capítulos: por isso o artefato 14 (cap. 8) vem depois do 13 (cap. 14).

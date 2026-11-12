@@ -22,7 +22,7 @@
 | II **5** | **Compreendendo Requisitos** | Planejar/Elaborar | **Especificação de Requisitos (Funções + Atributos)** ✅ |
 | II **6** | **Casos de Uso: Descrevendo Processos** | Planejar/Elaborar | **Diagrama de Casos de Uso + Casos de Uso (alto nível e expandido)** |
 | II 7 | Ordenando e Escalonando Casos de Uso | Planejar/Elaborar | Priorização/ranking dos casos de uso |
-| II 8 | Começando um Ciclo de Desenvolvimento | Planejar/Elaborar | Plano de iteração |
+| II **8** | **Começando um Ciclo de Desenvolvimento** | Planejar/Elaborar | **Plano de Iteração do Ciclo 1** ✅ [14](14-plano-iteracao-ciclo1.md) |
 | **III** 9 | Construindo um Modelo Conceitual | Analisar (1) | **Modelo Conceitual (base do MER / classes c/ atributos)** |
 | III 10 | Modelo Conceitual — Associações | Analisar (1) | Associações |
 | III **11** | **Modelo Conceitual — Atributos** | Analisar (1) | **Atributos (base do Dicionário de Dados)** |
@@ -148,4 +148,5 @@ Legenda de status: ✅ feito · 🟡 base pronta (reformatar) · 🔲 a fazer ·
 - **Decisão arquitetural:** sistema **distribuído por serviços**, cada serviço **internamente OO** (o método do Larman aplica-se por serviço). OO é **intra-serviço**; integração **entre** serviços é por **API/eventos (EDA)** — objetos não atravessam a rede.
 - **Fronteira de serviço:** agrupar por *bounded context* (os 10 módulos do §4 dos requisitos), nunca "1 serviço por caso de uso".
 - **Pesquisa de sistemas distribuídos:** concentrada na Fase 3 e na §3 do 42010 — fontes em [07-referencias-pesquisa.md](07-referencias-pesquisa.md).
-- **Posição atual:** **Fase Analisar (1) concluída — caps. 1–14** (requisitos, casos de uso, ranqueamento, **Modelo Conceitual [10] → MER+Dicionário [11], DSS [12], Contratos [13]**, glossário consolidado [02]); **próximo: cap. 15–16 — Fase Projetar (1)** (casos de uso reais/protótipos → GRASP → classes de projeto) **ou** montagem do Documento 1 (IEEE 830), cujos insumos estão completos.
+- **Posição atual:** **Fase Analisar (1) concluída — caps. 1–14, sem lacunas** (requisitos, casos de uso, ranqueamento, **Plano de Iteração do Ciclo 1 [14]**, **Modelo Conceitual [10] → MER+Dicionário [11], DSS [12], Contratos [13]**, glossário consolidado [02]); **próximo: cap. 15–16 — Fase Projetar (1)** (casos de uso reais/protótipos → GRASP → classes de projeto).
+- **Auditoria de cobertura (feita ao fechar a análise):** o **cap. 8** não tinha artefato — o escopo do Ciclo 1 vinha sendo carregado informalmente pelo §4 do [09](09-ranqueamento-escalonamento.md). Fechado pelo [14](14-plano-iteracao-ciclo1.md), que também aplica o **§7.5.1** (versões dos casos de uso) que não havia sido aplicado. **Regra daqui em diante:** o plano de iteração de um ciclo é escrito **antes** da sua fase Analisar.
