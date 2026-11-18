@@ -1,0 +1,73 @@
+<!-- @dsCard group="Telas" height=1980 width=390 page subtitle="tela de referência com o cardápio real (toque no + para somar à sacola)" -->
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>Tela — Cardápio</title></head>
+<body>
+<div id="root"></div>
+<script>
+  var C = window.Comanda, h = React.createElement;
+  var BASE = 'Todas com mussarela, molho e orégano, salvo indicação.';
+  var SECOES = [
+    {
+      id: 'chef', titulo: 'ESPECIAIS DO CHEF', nota: BASE,
+      precos: [{ tamanho: 'Pequena', preco: 60 }, { tamanho: 'Média', preco: 64 }, { tamanho: 'Grande', preco: 69 }],
+      itens: [
+        { id: 'guadalupe', nome: 'Guadalupe', descricao: 'Calabresa, catupiry, bacon, milho, pimenta seca e azeitona.', preco: 60, aPartirDe: true, imagem: '/_blob/f75c993f2c657c863e46bf9d15b4dc24', selos: [{ tom: 'marca', texto: 'Da casa' }] },
+        { id: 'sertaneja', nome: 'Sertaneja', descricao: 'Carne seca, pimenta biquinho, cebola e azeitona.', preco: 60, aPartirDe: true, imagem: '/_blob/9243bdd3785c9cf1ccf390075a6046d3' },
+        { id: 'camarao', nome: 'Camarão', descricao: 'Camarão e catupiry.', preco: 60, aPartirDe: true }
+      ]
+    },
+    {
+      id: 'tradicionais', titulo: 'PIZZAS TRADICIONAIS', nota: BASE,
+      precos: [{ tamanho: 'Pequena', preco: 43 }, { tamanho: 'Média', preco: 46 }, { tamanho: 'Grande', preco: 49 }],
+      itens: [
+        { id: 'calabresa', nome: 'Calabresa', descricao: 'Calabresa, azeitona e cebola.', preco: 43, aPartirDe: true },
+        { id: 'portuguesa', nome: 'Portuguesa', descricao: 'Presunto, ovo, cebola e azeitona.', preco: 43, aPartirDe: true },
+        { id: 'marguerita', nome: 'Marguerita', descricao: 'Catupiry, tomate-cereja, manjericão e azeitona.', preco: 43, aPartirDe: true }
+      ]
+    },
+    {
+      id: 'doces', titulo: 'PIZZAS DOCES',
+      itens: [
+        { id: 'nutella-mm', nome: 'Nutella com M&M', descricao: 'Base com creme de leite, mussarela, Nutella e M&M.', preco: 49, aPartirDe: true, imagem: '/_blob/f29d9f32c9b98bb2abbfc2105080ea1b' },
+        { id: 'kitkat', nome: 'KitKat', descricao: 'Creme de leite, chocolate ao leite e KitKat.', preco: 43, aPartirDe: true }
+      ]
+    },
+    {
+      id: 'bebidas', titulo: 'BEBIDAS',
+      itens: [
+        { id: 'coca', nome: 'Coca-Cola 2 L', preco: 12 },
+        { id: 'guarana', nome: 'Guaraná Antarctica 2 L', preco: 10 }
+      ]
+    }
+  ];
+
+  function Tela() {
+    var sacola = React.useState({ quantidade: 2, total: 81 });
+    function adicionar(p) {
+      sacola[1](function (s) { return { quantidade: s.quantidade + 1, total: s.total + p.preco }; });
+    }
+    return h('div', { className: 'cm-tela' },
+      h(C.CabecalhoLoja, {
+        nome: 'Forneria Guadalupe',
+        capa: '/_blob/c79d0b51d06a243a41057e8830dd3a7a',
+        logo: '/_blob/d694f093a8ac4c64cb49965d3d6e69f3',
+        aberto: true, horario: 'Hoje, das 19h às 23h',
+        tempoEntrega: '40–60 min', taxaEntrega: 5, pedidoMinimo: 30
+      }),
+      h(C.AbasCategoria, { fixas: true, categorias: ['Especiais do Chef', 'Tradicionais', 'Especiais', 'Pizzas doces', 'Bebidas'] }),
+      SECOES.map(function (s) {
+        return h('section', { key: s.id, className: 'cm-secao' },
+          h(C.TituloSecao, { id: s.id, titulo: s.titulo, precos: s.precos, nota: s.nota }),
+          s.itens.map(function (p) {
+            return h(C.CardProduto, Object.assign({ key: p.id, onAdicionar: function () { adicionar(p); } }, p));
+          }));
+      }),
+      h('div', { className: 'cm-tela__rodape' },
+        h(C.BarraCarrinho, { quantidade: sacola[0].quantidade, total: sacola[0].total })));
+  }
+
+  ReactDOM.createRoot(document.getElementById('root')).render(h(Tela));
+</script>
+</body>
+</html>

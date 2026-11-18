@@ -1,0 +1,18 @@
+<!-- @dsCard group="Status" height=64 subtitle="destaque, marca, sucesso, neutro, forte" -->
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>Selo</title></head>
+<body>
+<div id="root"></div>
+<script>
+  var C = window.Comanda, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h('div', { className: 'cm-demo' },
+      h(C.Selo, { tom: 'destaque' }, 'Mais pedido'),
+      h(C.Selo, { tom: 'marca' }, 'Novo'),
+      h(C.Selo, { tom: 'sucesso', ponto: true }, 'Aberto agora'),
+      h(C.Selo, { tom: 'neutro' }, 'Esgotado'),
+      h(C.Selo, { tom: 'forte' }, 'Obrigatório')));
+</script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+<!-- @dsCard group="Loja" height=320 subtitle="capa com logo branco, status e condições de entrega" -->
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>CabecalhoLoja</title></head>
+<body>
+<div id="root" style="max-width:390px"></div>
+<script>
+  var C = window.Comanda, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h(C.CabecalhoLoja, {
+      nome: 'Forneria Guadalupe',
+      capa: '/_blob/c79d0b51d06a243a41057e8830dd3a7a',
+      logo: '/_blob/d694f093a8ac4c64cb49965d3d6e69f3',
+      aberto: true, horario: 'Hoje, das 19h às 23h',
+      tempoEntrega: '40–60 min', taxaEntrega: 5, pedidoMinimo: 30
+    }));
+</script>
+</body>
+</html>

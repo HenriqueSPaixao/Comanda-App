@@ -1,0 +1,35 @@
+<!-- @dsCard group="Pedido" height=820 subtitle="tamanho (obrigatório) e borda (opcional), com os valores reais" -->
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>GrupoOpcoes</title></head>
+<body>
+<div id="root" style="max-width:390px"></div>
+<script>
+  var C = window.Comanda, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h('div', null,
+      h(C.GrupoOpcoes, {
+        titulo: 'Escolha o tamanho', descricao: 'Escolha 1 opção', obrigatorio: true,
+        opcoes: [
+          { id: 'pequena', nome: 'Pequena', preco: 43 },
+          { id: 'media', nome: 'Média', preco: 46 },
+          { id: 'grande', nome: 'Grande', preco: 49 }
+        ]
+      }),
+      h(C.GrupoOpcoes, {
+        titulo: 'Escolha a borda', descricao: 'Opcional', selecionada: 'sem-borda',
+        opcoes: [
+          { id: 'sem-borda', nome: 'Sem borda recheada' },
+          { id: 'catupiry', nome: 'Catupiry', acrescimo: 10 },
+          { id: 'catupiry-biquinho', nome: 'Catupiry com pimenta biquinho', acrescimo: 10 },
+          { id: 'catupiry-alho-poro', nome: 'Catupiry com alho-poró', acrescimo: 10 },
+          { id: 'mussarela', nome: 'Mussarela', acrescimo: 12 },
+          { id: 'quatro-queijos', nome: '4 Queijos', acrescimo: 10 },
+          { id: 'cheddar', nome: 'Cheddar', acrescimo: 10 },
+          { id: 'cream-cheese', nome: 'Cream Cheese', acrescimo: 15 },
+          { id: 'chocolate', nome: 'Chocolate', acrescimo: 10 }
+        ]
+      })));
+</script>
+</body>
+</html>

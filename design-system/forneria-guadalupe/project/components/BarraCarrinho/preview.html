@@ -1,0 +1,13 @@
+<!-- @dsCard group="Pedido" height=96 subtitle="fixa no rodapé; some com a sacola vazia" -->
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>BarraCarrinho</title></head>
+<body>
+<div id="root" class="cm-demo-col"></div>
+<script>
+  var C = window.Comanda, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h(C.BarraCarrinho, { quantidade: 2, total: 81 }));
+</script>
+</body>
+</html>

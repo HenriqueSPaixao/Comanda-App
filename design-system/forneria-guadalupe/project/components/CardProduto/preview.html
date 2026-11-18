@@ -1,0 +1,32 @@
+<!-- @dsCard group="Cardápio" height=560 subtitle="com foto, sem foto, esgotado" -->
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>CardProduto</title></head>
+<body>
+<div id="root"></div>
+<script>
+  var C = window.Comanda, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h('div', { className: 'cm-demo-col' },
+      h(C.CardProduto, {
+        nome: 'Guadalupe', aPartirDe: true, preco: 60,
+        descricao: 'Calabresa, catupiry, bacon, milho, pimenta seca e azeitona.',
+        imagem: '/_blob/f75c993f2c657c863e46bf9d15b4dc24',
+        selos: [{ tom: 'marca', texto: 'Da casa' }]
+      }),
+      h(C.CardProduto, {
+        nome: 'Nutella com M&M', aPartirDe: true, preco: 49,
+        descricao: 'Base com creme de leite, mussarela, Nutella e M&M.',
+        imagem: '/_blob/f29d9f32c9b98bb2abbfc2105080ea1b'
+      }),
+      h(C.CardProduto, {
+        nome: 'Calabresa', aPartirDe: true, preco: 43,
+        descricao: 'Calabresa, azeitona e cebola.'
+      }),
+      h(C.CardProduto, {
+        nome: 'Camarão', aPartirDe: true, preco: 60, esgotado: true,
+        descricao: 'Camarão e catupiry.'
+      })));
+</script>
+</body>
+</html>

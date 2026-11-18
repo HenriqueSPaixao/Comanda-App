@@ -1,0 +1,43 @@
+{
+  "v": 3,
+  "layout": "files",
+  "createdOnFiles": { "v": 1, "at": "2026-11-12T20:38:05Z" },
+  "title": "Forneria Guadalupe",
+  "namespace": "Comanda",
+  "libraries": [
+    { "name": "react", "version": "18" },
+    { "name": "react-dom", "version": "18" }
+  ],
+  "sections": {},
+  "groups": ["Logos", "Fotos"],
+  "assetGroups": {
+    "Logos": {
+      "name": "Logos",
+      "tile": "l",
+      "order": ["logo-vermelho.png", "logo-branco.png"],
+      "files": {
+        "logo-vermelho.png": { "name": "logo-vermelho.png", "blob": "77a4930e963a4e333ca72f75d995928d", "size": 72784, "type": "image/png" },
+        "logo-branco.png": { "name": "logo-branco.png", "blob": "d694f093a8ac4c64cb49965d3d6e69f3", "size": 72430, "type": "image/png" }
+      }
+    },
+    "Fotos": {
+      "name": "Fotos",
+      "tile": "m",
+      "order": ["foto-forno.jpg", "foto-pizza-1.jpg", "foto-pizza-2.jpg", "foto-pizza-4.jpg", "foto-pizza-doce.jpg"],
+      "files": {
+        "foto-forno.jpg": { "name": "foto-forno.jpg", "blob": "c79d0b51d06a243a41057e8830dd3a7a", "size": 25673, "type": "image/jpeg" },
+        "foto-pizza-1.jpg": { "name": "foto-pizza-1.jpg", "blob": "f75c993f2c657c863e46bf9d15b4dc24", "size": 51774, "type": "image/jpeg" },
+        "foto-pizza-2.jpg": { "name": "foto-pizza-2.jpg", "blob": "402dcb5b5a7590eb29881c34f883738d", "size": 37069, "type": "image/jpeg" },
+        "foto-pizza-4.jpg": { "name": "foto-pizza-4.jpg", "blob": "9243bdd3785c9cf1ccf390075a6046d3", "size": 28189, "type": "image/jpeg" },
+        "foto-pizza-doce.jpg": { "name": "foto-pizza-doce.jpg", "blob": "f29d9f32c9b98bb2abbfc2105080ea1b", "size": 19620, "type": "image/jpeg" }
+      }
+    }
+  },
+  "blobs": {},
+  "docs": { "sections": [] },
+  "lastChange": {
+    "by": "Henrique Paixão",
+    "at": "2026-11-12T20:38:05Z",
+    "note": "Primeira versão: tema da Forneria Guadalupe sobre os componentes da loja Comanda."
+  }
+}

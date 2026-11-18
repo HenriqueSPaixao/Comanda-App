@@ -1,0 +1,15 @@
+<!-- @dsCard group="Pedido" height=80 subtitle="mínimo 1 no item, 0 na sacola" -->
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>SeletorQuantidade</title></head>
+<body>
+<div id="root"></div>
+<script>
+  var C = window.Comanda, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h('div', { className: 'cm-demo' },
+      h(C.SeletorQuantidade, { valor: 1, min: 1, rotulo: 'Especial da Casa' }),
+      h(C.SeletorQuantidade, { valor: 3, min: 0, max: 3, rotulo: 'Refrigerante 2 L' })));
+</script>
+</body>
+</html>

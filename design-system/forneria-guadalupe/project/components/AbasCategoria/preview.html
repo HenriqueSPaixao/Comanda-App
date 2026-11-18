@@ -1,0 +1,13 @@
+<!-- @dsCard group="Navegação" height=72 subtitle="rola na horizontal; ativa em marca-acao" -->
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>AbasCategoria</title></head>
+<body>
+<div id="root"></div>
+<script>
+  var C = window.Comanda, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h(C.AbasCategoria, { categorias: ['Pizzas salgadas', 'Pizzas doces', 'Meio a meio', 'Bebidas', 'Combos'] }));
+</script>
+</body>
+</html>

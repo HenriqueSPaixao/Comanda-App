@@ -1,0 +1,118 @@
+@import url('https://fonts.googleapis.com/css2?family=Anton&family=Montserrat:wght@400;500;600;700;800&family=Yellowtail&display=swap');
+
+/* Base dos previews */
+body { margin: 0; background: var(--fundo); color: var(--texto); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+.cm-demo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espaco-3); padding: var(--espaco-4); }
+.cm-demo-col { display: flex; flex-direction: column; gap: var(--espaco-3); padding: var(--espaco-4); max-width: 390px; box-sizing: border-box; }
+.cm-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.cm-icone { width: 20px; height: 20px; flex: none; }
+
+/* Foco do teclado (todos os controles) */
+.cm-botao:focus-visible, .cm-aba:focus-visible, .cm-produto__mais:focus-visible,
+.cm-qtd button:focus-visible, .cm-carrinho:focus-visible { outline: none; box-shadow: var(--foco); }
+
+/* Botao */
+.cm-botao { display: inline-flex; align-items: center; justify-content: center; gap: var(--espaco-2); min-height: var(--altura-botao); padding: 0 var(--espaco-6); border: 1px solid transparent; border-radius: var(--raio-md); cursor: pointer; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+.cm-botao--primario { background: var(--marca-acao); color: var(--sobre-marca); }
+.cm-botao--primario:active { background: var(--marca-acao-pressionada); }
+.cm-botao--secundario { background: transparent; color: var(--texto); border-color: var(--borda-controle); }
+.cm-botao--fantasma { background: transparent; color: var(--marca-texto); padding: 0 var(--espaco-3); }
+.cm-botao--bloco { display: flex; width: 100%; }
+.cm-botao:disabled { cursor: not-allowed; background: var(--fundo-suave); color: var(--texto-suave); border-color: transparent; }
+
+/* Selo */
+.cm-selo { display: inline-flex; align-items: center; gap: var(--espaco-1); padding: 2px var(--espaco-2); border-radius: var(--raio-sm); white-space: nowrap; }
+.cm-selo--neutro { background: var(--fundo-suave); color: var(--texto-suave); }
+.cm-selo--marca { background: var(--marca-suave); color: var(--marca-texto); }
+.cm-selo--destaque { background: var(--destaque); color: var(--sobre-destaque); }
+.cm-selo--sucesso { background: var(--sucesso-suave); color: var(--sucesso); }
+.cm-selo--forte { background: var(--texto); color: var(--fundo); }
+.cm-selo__ponto { width: 6px; height: 6px; border-radius: var(--raio-pilula); background: currentColor; }
+
+/* AbasCategoria */
+.cm-abas { display: flex; gap: var(--espaco-2); overflow-x: auto; padding: var(--espaco-3) var(--espaco-4); background: var(--fundo); scrollbar-width: none; }
+.cm-abas::-webkit-scrollbar { display: none; }
+.cm-abas--fixas { position: sticky; top: 0; z-index: 2; border-bottom: 1px solid var(--linha); }
+.cm-aba { flex: none; min-height: var(--alvo-toque); padding: 0 var(--espaco-4); border: 0; border-radius: var(--raio-pilula); background: var(--fundo-suave); color: var(--texto); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.cm-aba[aria-pressed="true"] { background: var(--marca-acao); color: var(--sobre-marca); }
+
+/* TituloSecao */
+.cm-titulo-secao { display: flex; flex-direction: column; align-items: flex-start; gap: var(--espaco-2); scroll-margin-top: 72px; }
+.cm-titulo-secao__titulo { margin: 0; color: var(--texto); }
+.cm-titulo-secao__precos { display: flex; margin: 0; border-radius: var(--raio-sm); background: var(--marca-profunda); color: var(--sobre-marca); overflow: hidden; }
+.cm-titulo-secao__preco { display: flex; flex-direction: column; padding: var(--espaco-1) var(--espaco-3); }
+.cm-titulo-secao__preco + .cm-titulo-secao__preco { border-left: 1px solid var(--sobre-marca); }
+.cm-titulo-secao__preco dt { text-transform: uppercase; letter-spacing: .04em; opacity: .85; }
+.cm-titulo-secao__preco dd { margin: 0; }
+.cm-titulo-secao__nota { margin: 0; color: var(--texto-suave); }
+
+/* CardProduto */
+.cm-produto { display: flex; gap: var(--espaco-3); padding: var(--espaco-4); background: var(--fundo-elevado); border-radius: var(--raio-md); box-shadow: var(--sombra-cartao); }
+.cm-produto--clicavel { cursor: pointer; }
+.cm-produto__info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--espaco-1); }
+.cm-produto__selos { display: flex; flex-wrap: wrap; gap: var(--espaco-2); margin-bottom: var(--espaco-1); }
+.cm-produto__nome { margin: 0; color: var(--texto); }
+.cm-produto__desc { margin: 0; color: var(--texto-suave); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cm-produto__precos { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--espaco-2); margin-top: auto; padding-top: var(--espaco-2); }
+.cm-produto__apartir { color: var(--texto-suave); width: 100%; }
+.cm-produto__preco { color: var(--texto); }
+.cm-produto__preco--promo { color: var(--marca-texto); }
+.cm-produto__antigo { color: var(--texto-suave); }
+.cm-produto__midia { position: relative; flex: none; width: var(--foto-produto); height: var(--foto-produto); align-self: flex-start; }
+.cm-produto__foto { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: var(--raio-md); background: var(--fundo-suave); }
+.cm-produto__mais { position: absolute; right: -6px; bottom: -6px; width: var(--alvo-toque); height: var(--alvo-toque); padding: 0; display: grid; place-items: center; border: 3px solid var(--fundo-elevado); border-radius: var(--raio-pilula); background: var(--marca-acao); color: var(--sobre-marca); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.cm-produto__mais:active { background: var(--marca-acao-pressionada); }
+.cm-produto__foto--vazia { display: grid; place-items: center; color: var(--texto-suave); border: 1px dashed var(--linha); box-sizing: border-box; }
+.cm-produto__foto--vazia .cm-icone { width: 28px; height: 28px; }
+.cm-produto--esgotado .cm-produto__foto { filter: grayscale(1); opacity: .45; }
+.cm-produto--esgotado .cm-produto__nome,
+.cm-produto--esgotado .cm-produto__preco { color: var(--texto-suave); }
+
+/* SeletorQuantidade */
+.cm-qtd { display: inline-flex; align-items: center; border: 1px solid var(--borda-controle); border-radius: var(--raio-pilula); background: var(--fundo-elevado); }
+.cm-qtd button { width: var(--alvo-toque); height: var(--alvo-toque); padding: 0; display: grid; place-items: center; border: 0; border-radius: var(--raio-pilula); background: transparent; color: var(--marca-texto); cursor: pointer; }
+.cm-qtd button:disabled { color: var(--texto-suave); cursor: not-allowed; }
+.cm-qtd__valor { min-width: 28px; text-align: center; color: var(--texto); }
+
+/* GrupoOpcoes */
+.cm-opcoes { margin: 0; padding: 0; border: 0; min-width: 0; background: var(--fundo-elevado); }
+.cm-opcoes__legenda { float: left; width: 100%; padding: 0; }
+.cm-opcoes__cab { display: flex; align-items: center; justify-content: space-between; gap: var(--espaco-2); padding: var(--espaco-3) var(--espaco-4); background: var(--fundo-suave); }
+.cm-opcoes__titulo { display: block; color: var(--texto); }
+.cm-opcoes__sub { display: block; color: var(--texto-suave); }
+.cm-opcoes__lista { clear: both; }
+.cm-opcao { position: relative; display: flex; align-items: center; gap: var(--espaco-3); min-height: 56px; padding: var(--espaco-3) var(--espaco-4); border-bottom: 1px solid var(--linha); box-sizing: border-box; cursor: pointer; }
+.cm-opcao__radio { flex: none; width: 22px; height: 22px; display: grid; place-items: center; border: 2px solid var(--borda-controle); border-radius: var(--raio-pilula); box-sizing: border-box; }
+.cm-opcao input:checked + .cm-opcao__radio { border-color: var(--marca-acao); }
+.cm-opcao input:checked + .cm-opcao__radio::after { content: ""; width: 10px; height: 10px; border-radius: var(--raio-pilula); background: var(--marca-acao); }
+.cm-opcao input:focus-visible + .cm-opcao__radio { box-shadow: var(--foco); }
+.cm-opcao__texto { flex: 1; min-width: 0; }
+.cm-opcao__nome { display: block; color: var(--texto); }
+.cm-opcao__detalhe { display: block; color: var(--texto-suave); }
+.cm-opcao__preco { color: var(--texto); white-space: nowrap; }
+
+/* BarraCarrinho */
+.cm-carrinho { display: flex; align-items: center; gap: var(--espaco-3); width: 100%; min-height: var(--altura-barra-carrinho); padding: 0 var(--espaco-4); border: 0; border-radius: var(--raio-md); background: var(--marca-acao); color: var(--sobre-marca); box-shadow: var(--sombra-flutuante); box-sizing: border-box; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.cm-carrinho:active { background: var(--marca-acao-pressionada); }
+.cm-carrinho__icone { position: relative; display: grid; place-items: center; }
+.cm-carrinho__icone .cm-icone { width: 24px; height: 24px; }
+.cm-carrinho__qtd { position: absolute; top: -7px; right: -10px; min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box; border-radius: var(--raio-pilula); background: var(--sobre-marca); color: var(--marca-acao); line-height: 18px; font-weight: 800; text-align: center; }
+.cm-carrinho__rotulo { flex: 1; text-align: center; }
+.cm-carrinho__total { white-space: nowrap; }
+
+/* CabecalhoLoja */
+.cm-loja { background: var(--fundo); }
+.cm-loja__capa { position: relative; height: var(--altura-capa); display: flex; align-items: flex-end; padding: var(--espaco-4); box-sizing: border-box; background-color: var(--fundo-suave); background-size: cover; background-position: center; }
+.cm-loja__capa::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 15%, var(--sobreposicao) 100%); }
+.cm-loja__logo { position: relative; display: block; width: 176px; height: auto; }
+.cm-loja__nome { position: relative; color: var(--sobre-foto); }
+.cm-loja__info { display: flex; flex-direction: column; gap: var(--espaco-2); padding: var(--espaco-3) var(--espaco-4) var(--espaco-4); border-bottom: 1px solid var(--linha); }
+.cm-loja__status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--espaco-2); color: var(--texto-suave); }
+.cm-loja__meta { display: flex; flex-wrap: wrap; gap: var(--espaco-2) var(--espaco-4); color: var(--texto-suave); }
+.cm-loja__meta span { display: inline-flex; align-items: center; gap: var(--espaco-1); }
+.cm-loja__meta .cm-icone { width: 16px; height: 16px; }
+
+/* Tela de referência (showcase) */
+.cm-tela { max-width: 390px; margin: 0 auto; background: var(--fundo); }
+.cm-secao { display: flex; flex-direction: column; gap: var(--espaco-3); padding: var(--espaco-6) var(--espaco-4) 0; }
+.cm-tela__rodape { position: sticky; bottom: 0; padding: var(--espaco-6) var(--espaco-4) var(--espaco-4); background: linear-gradient(180deg, transparent, var(--fundo) 45%); }
