@@ -52,7 +52,8 @@ Coisas que podem levar ao fracasso ou ao atraso:
 |---|---|---|
 | Indisponibilidade no horário de pico | Alto | Escalabilidade/elasticidade; arquitetura orientada a eventos. |
 | Perda ou duplicidade de pedidos/cobranças por instabilidade de rede | Alto | Idempotência, garantia de entrega e sincronização local↔nuvem. |
-| Fraude (Pix por comprovante falso / calote no pagamento na entrega) | Médio | Confirmação só via gateway; flags de risco; bloqueio de número. |
+| Fraude (Pix por comprovante falso / calote no pagamento na entrega) | Médio | Pix automático confirmado só via gateway; Pix manual mantido por preferência dos clientes, com comprovante anexado ao pedido e produção só após a conferência da loja; flags de risco; bloqueio de número; denúncia compartilhada entre lojas. |
+| Escopo amplo (paridade com a Bigdim) atrasar o lançamento | Alto | Fases: MVP só com o necessário para a Forneria migrar; marketing/fidelidade na Fase 2; salão/PDV na Fase 3 (SRS §3.2.1.1). |
 | Dependência de APIs externas (WhatsApp, iFood/99, Maps) com custo/limites | Médio | Tratar como secundárias; usar links externos quando possível. |
 | Não conformidade com a LGPD (dados de clientes) | Médio/Alto | Criptografia, minimização e tokenização. |
 | Latência do KDS acima do alvo (< 2 s) | Médio | EDA e baixa latência como requisito explícito. |

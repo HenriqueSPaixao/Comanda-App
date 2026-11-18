@@ -7,7 +7,7 @@
 | **Pedido** | Solicitação de itens feita por um cliente, com tipo (entrega/retirada), itens, forma de pagamento e, quando entrega, endereço. |
 | **Item** | Produto do cardápio (pizza, bebida, sobremesa, acompanhamento). |
 | **Combo** | Agrupamento de itens vendido como conjunto, possivelmente com preço promocional. |
-| **Meio a meio** | Pizza com dois sabores; preço calculado pelo **maior valor** ou pela **média** dos sabores. |
+| **Meio a meio** | Pizza com dois sabores. O 2º sabor é outro item do cardápio, no mesmo tamanho; o preço segue a regra do meio a meio da loja (**maior valor** ou **média**). |
 | **Borda recheada** | Customização que adiciona recheio à borda da pizza, com custo adicional. |
 | **Bairro / Zona** | Unidade geográfica usada na tabela de taxa de entrega. |
 | **Taxa de entrega (frete)** | Valor cobrado pela entrega, definido por bairro/zona. |
@@ -15,12 +15,16 @@
 | **Retirada no local** | Tipo de pedido em que o cliente busca na loja; não aplica taxa de entrega. |
 | **KDS (Kitchen Display System)** | Painel de produção da cozinha, em tempo real, com a fila de pedidos. |
 | **SLA de cozinha** | Tempo de preparo previsto; ultrapassá-lo gera alerta no KDS. |
-| **Comanda** | Documento de produção do pedido, impresso como backup do KDS. |
+| **Comanda** | (1) Documento de produção do pedido, impresso por setor. (2) No salão (PDV), conta aberta de um cliente ou de uma mesa, que recebe lançamentos até ser paga. |
+| **Setor de produção** | Área da loja que prepara parte dos itens (cozinha, bar, balcão); define onde cada item aparece no KDS e em qual impressora sai. |
 | **Baixa de pagamento** | Registro, na entrega, de que o pedido foi pago (online) ou recebido (dinheiro/troco), para reconciliação. |
 | **Reconciliação financeira** | Conferência entre os pagamentos esperados e os efetivamente recebidos. |
 | **Flag de risco** | Marcação no pedido (ex.: 1º pedido, pagamento na entrega) que apoia a decisão de aceite/recusa. |
 | **Gateway de pagamento** | Serviço externo que processa Pix, cartão de crédito e débito. |
-| **Webhook** | Chamada automática do gateway que confirma o pagamento; fonte da verdade para o Pix. |
+| **Webhook** | Chamada automática do gateway que confirma o pagamento; fonte da verdade para o Pix automático. |
+| **Pix automático** | Pix cobrado pelo gateway; o pedido é confirmado sozinho quando chega o webhook. |
+| **Pix manual** | Pix feito direto na chave da loja; o cliente anexa o comprovante ao pedido e a loja confere antes de liberar a produção. |
+| **Cashback** | Parte do valor da compra devolvida como saldo para usar em pedidos futuros na mesma loja. |
 | **Tokenização** | Substituição dos dados de cartão por um token, evitando armazenar o cartão. |
 | **Idempotência** | Garantia de que reprocessar a mesma mensagem não duplica pedido nem cobrança. |
 | **EDA (Arquitetura Orientada a Eventos)** | Estilo em que mudanças de status disparam eventos, usados para notificações instantâneas. |
@@ -29,6 +33,14 @@
 | **Agendamento de pedido** | Pedido programado para preparo/entrega em horário futuro. |
 | **Troco** | Valor em dinheiro a ser devolvido no pagamento em espécie. |
 | **Marketplace** | Plataforma externa de pedidos (iFood, 99) integrada de forma secundária. |
+| **Fila de pedidos** | Sequência única dos pedidos aptos de uma loja, de todos os canais, na ordem em que serão preparados. Começa pela ordem de chegada; quem tem permissão pode mudar a ordem. Aparece no KDS e no painel da loja. |
+| **Canal de origem** | Por onde o pedido entrou: site/app, atendimento do WhatsApp, marketplace ou lançamento manual. |
+| **Permissão** | Ação que o gestor libera para um usuário da loja (ex.: mudar a ordem da fila, alterar o tempo estimado). |
+| **Trilha de auditoria** | Registro de quem fez cada alteração, quando, e o valor de antes e de depois. |
+| **Link da entrega** | Endereço único enviado ao WhatsApp do entregador; abre a página daquela entrega sem login e expira quando ela fecha. |
+| **Modo de envio** | Como a entrega chega ao WhatsApp do entregador: link (o operador toca em enviar), API oficial ou cliente não oficial (os dois últimos enviam sozinhos). |
+| **Janela de 24 h** | Período depois que o contato manda mensagem à loja. Dentro dele, a loja responde com mensagens de serviço, mais baratas que as que ela inicia; as primeiras 1.000 do mês são grátis. |
+| **Cliente não oficial** | Biblioteca que imita o WhatsApp Web para enviar mensagens sem a API da Meta. Não tem custo, mas viola os termos do WhatsApp e pode levar ao bloqueio do número. |
 
 ## Termos do Modelo Conceitual (cap. 12 — adicionados na fase Analisar)
 
@@ -41,7 +53,7 @@
 | **Etapa de Produção** | Registro de um estágio da cozinha (Preparando → No Forno → Pronto) com horários reais e tempo previsto; alimenta o KDS e os alertas de SLA. |
 | **Baixa de Pagamento (registro)** | Registro criado na entrega ligando Entrega e Pagamento: o que foi recebido, troco e quando — insumo da reconciliação. |
 | **Preço congelado (snapshot)** | Cópia do preço vigente no momento da compra (linha de item, taxa de entrega); mudanças futuras no cardápio não alteram pedidos passados. |
-| **Tempo estimado** | Previsão (min) informada ao cliente na confirmação; derivada do tempo de preparo padrão da loja. |
+| **Tempo estimado** | Previsão (min) informada ao cliente; calculada sozinha quando o pedido entra na fila (tempo de preparo + deslocamento da zona). Quem tem permissão pode alterá-la, e o valor alterado à mão não é recalculado. |
 
 ## Tipos de Dados e Formatos (cap. 11/12 — domínios dos atributos)
 
@@ -49,14 +61,18 @@
 |---|---|
 | **Quantia** | Valor monetário em R$; decimal com 2 casas; ≥ 0; separador ponto (ex.: `49.90`). |
 | **Telefone** | Só dígitos, DDI+DDD+número (ex.: `5561999998888`); 12–13 dígitos. |
-| **Documento** | CNPJ 14 dígitos ou CPF 11 dígitos, sem máscara. |
+| **Documento** | CPF (11 dígitos) ou CNPJ (14 caracteres), sem máscara. O CNPJ pode ser alfanumérico (Receita Federal, desde julho de 2026): 12 caracteres [0-9A-Z] + 2 dígitos verificadores. |
 | **CEP** | 8 dígitos sem hífen (uso futuro; Ciclo 1 localiza por bairro/zona). |
 | **Data/Hora** | ISO 8601 com fuso (ex.: `2026-07-08T19:30:00-03:00`). |
 | **Status do Pedido** | `EmMontagem → AguardandoPagamento → EmProducao → Pronto → SaiuParaEntrega → Entregue` (+ `Cancelado` de qualquer estado ativo). Ciclo 1 sem aceite manual. |
-| **Status do Pagamento** | `Pendente → Aprovado` (online, **só via webhook**) · `PendenteRecebimento → Recebido` (dinheiro, na baixa) · `Expirado`. |
+| **Status do Pagamento** | `Pendente → Aprovado` (Pix automático/cartão, **só via webhook**) · `AguardandoConferencia → Aprovado` ou `Recusado` (Pix manual, pela loja) · `PendenteRecebimento → Recebido` (dinheiro, na baixa) · `Expirado`. |
 | **Etapa de produção** | `Preparando`, `NoForno`, `Pronto`. |
-| **Forma de pagamento** | `Pix`, `Dinheiro`, `Cartao` (Ciclo 1: Pix e Dinheiro). |
-| **Tipo de pedido** | `Entrega`, `Retirada`. |
+| **Tipo de opção** | `Tamanho`, `Borda`, `Extra` (catálogo de opções do cardápio). O tamanho dá o preço final; borda e extra somam. |
+| **Faixa de tamanhos** | Grupo de tamanhos de uma linha de preço: Tradicionais (P 43, M 46, G 49), Especiais (P 60, M 64, G 69). |
+| **Regra do meio a meio** | `MaiorValor` (vale o sabor mais caro, como na Forneria) ou `Media`. Configuração do cardápio. |
+| **Forma de pagamento** | `Pix` (automático), `PixManual`, `Dinheiro`, `Cartao` (Ciclo 1: Pix e Dinheiro; `PixManual` entra no MVP, RF-42). |
+| **Tipo de pedido** | `Entrega`, `Retirada`, `ConsumoNoLocal` (Fase 2, RF-50). |
+| **Canal de origem** | `Site`, `WhatsApp`, `Marketplace`, `Manual` (RF-69). |
 | **Domínio do tenant** | Subdomínio (`{tenant}.comanda.app`) ou domínio próprio; minúsculo, DNS-válido, único na plataforma. |
 
 ---

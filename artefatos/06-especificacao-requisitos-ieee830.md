@@ -49,7 +49,7 @@ Gestão de cardápio; registro e carrinho de pedidos; cadastro de clientes e end
 | Atendente/Operador | Funcionário da loja; registra/gerencia pedidos. |
 | Cozinha | Pizzaiolo; opera o KDS. |
 | Entregador | Próprio ou de marketplace; usa o celular em deslocamento. |
-| Gestor/Proprietário | Configura a loja e acompanha indicadores. |
+| Gestor/Proprietário | Configura a loja, define o que cada usuário pode fazer e acompanha indicadores. |
 
 ## 2.4 Restrições
 - Plataforma **Web/PWA**; **sem** app nativo no MVP.
@@ -86,11 +86,11 @@ Ver [03-relatorio-investigacao-preliminar.md](03-relatorio-investigacao-prelimin
 | RF-08 | Agendar pedido para horário futuro | R2.5 | UC05 |
 | RF-09 | Identificar cliente e manter histórico | R3.1 | UC02 |
 | RF-10 | Manter múltiplos endereços (padrão pré-preenchido, editar/novo) | R3.2 | UC02 |
-| RF-11 | Calcular taxa de entrega por bairro/zona | R4.1 | UC01 |
+| RF-11 | Calcular taxa de entrega (taxa única ou por bairro/zona) | R4.1 | UC01 |
 | RF-12 | Validar pedido mínimo e área de cobertura | R4.2, R4.3 | UC01 |
-| RF-13 | Suportar tipos entrega e retirada (retirada configurável) | R4.4 | UC01, UC10 |
+| RF-13 | Suportar tipos entrega e retirada (retirada configurável; consumo no local em RF-50) | R4.4 | UC01, UC10 |
 | RF-14 | Cadastrar formas de pagamento | R5.1 | UC10 |
-| RF-15 | Processar Pix/cartão via gateway e confirmar por webhook | R5.2, R5.3 | UC04 |
+| RF-15 | Processar Pix automático/cartão via gateway e confirmar por webhook | R5.2, R5.3 | UC04 |
 | RF-16 | Tratar pagamento na entrega (dinheiro/troco) | R5.4 | UC04, UC17 |
 | RF-17 | Aceitar/recusar pedido com motivo | R6.1 | UC07 |
 | RF-18 | Cancelar pedido com motivo obrigatório | R6.2 | UC08 |
@@ -117,6 +117,95 @@ Ver [03-relatorio-investigacao-preliminar.md](03-relatorio-investigacao-prelimin
 | RF-39 | Resolver/rotear o tenant por domínio/subdomínio | R13.4 | todos os UC (suporte) |
 | RF-40 | Suspender/reativar tenant | R13.5 | UC22 |
 | RF-41 | Gerenciar assinatura/plano do tenant (billing) | R13.6 | UC23 |
+
+#### 3.2.1.1 RF incorporados do análogo (paridade com a Bigdim)
+
+Decisão de 12/11/2026: o Comanda incorpora os requisitos da Bigdim, o sistema que a Forneria usa hoje ([08 §3.1](08-analise-sistema-analogo.md)). Cada RF recebe uma **fase**:
+
+- **MVP:** o mínimo para a Forneria trocar a Bigdim pelo Comanda sem perder nada do dia a dia.
+- **Fase 2:** vender mais para quem já é cliente (marketing, fidelidade, cupons).
+- **Fase 3:** salão/PDV e redes de lojas.
+
+A fase é provisória. Ela depende de quais recursos da Bigdim a Forneria usa de fato. "—" na coluna de caso de uso indica caso de uso a escrever quando a fase for escalonada.
+
+| RF | Descrição | Função (Larman) | Caso de uso | Fase |
+|---|---|---|---|---|
+| RF-42 | Aceitar Pix manual (chave/QR da loja, comprovante anexado ao pedido, conferência pela loja) | R5.6 | UC04, UC07 | MVP |
+| RF-43 | Aplicar taxa ou desconto por forma de pagamento | R5.7 | UC04, UC10 | Fase 2 |
+| RF-44 | Definir preço promocional (de/por) por item | R1.7 | UC09 | MVP |
+| RF-45 | Controlar estoque de produtos e adicionais | R1.8, R16.9 | UC09 | Fase 2 |
+| RF-46 | Imprimir pedidos automaticamente (térmica 58/80 mm, por setor, formato completo ou reduzido) | R7.6 | UC16 | MVP |
+| RF-47 | Cadastrar setores de produção e rotear itens por setor (KDS e impressão) | R7.7 | UC10, UC16 | MVP |
+| RF-48 | Aceitar e despachar pedidos automaticamente por tempo (configurável) | R6.6 | UC07, UC12 | Fase 2 |
+| RF-49 | Personalizar as mensagens de status | R6.7 | UC03, UC10 | Fase 2 |
+| RF-50 | Suportar consumo no local e gerar QR Code do cardápio | R4.4, R4.6 | UC01, UC10 | Fase 2 |
+| RF-51 | Calcular taxa por cidade ou por distância (km) | R4.5 | UC01 | Fase 2 |
+| RF-52 | Gerar relatório de acerto com os entregadores | R8.9, R8.11 | UC14 | MVP |
+| RF-53 | Denunciar cliente fraudador com alerta compartilhado entre lojas, sem expor dados pessoais | R11.4 | UC13 | Fase 2 |
+| RF-54 | Integrar Pixel do Facebook e Google Ads | R12.5 | UC10 | Fase 2 |
+| RF-55 | Disparar campanhas no WhatsApp para públicos segmentados, com agendamento, executadas no servidor | R14.1–R14.3, R14.7 | — | Fase 2 |
+| RF-56 | Recuperar clientes inativos automaticamente | R14.4 | — | Fase 2 |
+| RF-57 | Gerenciar opt-out de marketing (lista de não envio e descadastro por link) | R14.5 | — | Fase 2 |
+| RF-58 | Enviar pesquisa de satisfação | R14.6 | — | Fase 2 |
+| RF-59 | Manter programa de fidelidade (cashback ou pontos) pelo telefone, com cartão digital, área do cliente e aviso de saldo | R15.1–R15.3 | — | Fase 2 |
+| RF-60 | Emitir cupons de desconto e promoções automáticas (entrega grátis, primeira compra) | R15.5, R15.6 | — | Fase 2 |
+| RF-61 | Manter loja de prêmios, indicação de clientes e sorteios | R15.4, R15.7 | — | Fase 3 |
+| RF-62 | Emitir cartão presente, cortesia e pré-pago | R15.8 | — | Fase 3 |
+| RF-63 | Gerar relatório de pontos e resgates para o fechamento de caixa | R15.9 | UC14 | Fase 2 |
+| RF-64 | Gerir mesas e comandas (abrir/fechar, várias por mesa, sem mesa, reserva) | R16.1, R16.2 | — | Fase 3 |
+| RF-65 | Lançar pedidos pelo app do garçom e pelo painel local/delivery | R16.3, R16.4 | UC06 | Fase 3 |
+| RF-66 | Receber pagamento parcial ou total de mesa/comanda; abrir e fechar caixa | R16.5, R16.8 | — | Fase 3 |
+| RF-67 | Gerar senha sequencial por pedido; lançar produto por peso e por código de barras | R16.6, R16.7 | — | Fase 3 |
+| RF-68 | Agrupar lojas (matriz/filiais, franquias) compartilhando clientes e fidelidade | R13.7 | — | Fase 3 |
+
+#### 3.2.1.2 Fila de pedidos
+
+Decisão de 12/11/2026, do dono do produto: todo pedido entra sozinho numa fila única da loja, a fila mantém a sequência, e quem tiver permissão pode mudar a ordem e o tempo estimado.
+
+| RF | Descrição | Função (Larman) | Caso de uso | Fase |
+|---|---|---|---|---|
+| RF-69 | Inserir automaticamente na fila da loja todo pedido apto, de qualquer canal (site/app, atendimento do WhatsApp, marketplace, lançamento manual), registrando o canal de origem | R7.8, R2.1 | UC01, UC06, UC18, UC19, UC16 | MVP |
+| RF-70 | Manter a sequência da fila: pedido novo entra no fim, na ordem de chegada, sem desfazer mudanças manuais | R7.9 | UC16 | MVP |
+| RF-71 | Permitir que usuário com permissão mude a posição de um pedido na fila | R7.10 | UC16 | MVP |
+| RF-72 | Calcular e registrar o tempo estimado de cada pedido ao entrar na fila e permitir que usuário com permissão o altere | R7.3, R7.12 | UC16, UC01, UC03 | MVP |
+| RF-73 | Sincronizar a fila (entradas, ordem, tempos e etapas) em todas as telas em tempo real | R7.11 | UC16, UC07 | MVP |
+| RF-74 | Cadastrar os usuários da loja com permissões por ação e registrar quem alterou o quê | R9.4, R9.5 | UC10 | MVP |
+
+**Regras da fila**
+
+1. **Uma fila por loja.** Site/app, atendimento do WhatsApp, marketplace e lançamento manual alimentam a mesma fila. Cada pedido mostra o canal de origem.
+2. **Quando o pedido entra.** Quando fica apto para produção: Pix confirmado, Pix manual conferido ou pagamento na entrega registrado; com aceite manual ligado (UC07), depois do aceite. Pedido aguardando pagamento não ocupa lugar. Pedido agendado entra no horário de começar o preparo (horário marcado − tempo estimado).
+3. **Sequência.** Pedido novo vai para o fim, na ordem de chegada. Uma entrada automática nunca desfaz uma mudança manual.
+4. **Mudar a ordem.** Quem tem permissão sobe, desce ou arrasta um pedido para qualquer posição, enquanto ele não estiver *Pronto*. O sistema registra quem mudou, quando e de qual posição para qual.
+5. **Tempo estimado.** Calculado sozinho na entrada (tempo de preparo + deslocamento da zona) e mostrado ao cliente. Quem tem permissão pode alterá-lo; o valor alterado à mão deixa de ser recalculado pelo sistema, e o cliente vê o novo tempo no acompanhamento.
+6. **Sincronização.** Toda mudança (entrada, ordem, tempo, etapa) aparece em todas as telas abertas em até 2 s (RNF-01). Se duas pessoas mexem ao mesmo tempo, vale a última alteração e todos veem o mesmo resultado. Pedido lançado sem internet entra no fim da fila ao reconectar (RNF-03).
+7. **Permissões.** O gestor decide quem pode mudar a ordem e quem pode alterar tempos. Padrão: gestor e operador podem; cozinha e entregador só se o gestor liberar. Quem não tem permissão não vê as ações.
+
+#### 3.2.1.3 Entrega pelo WhatsApp do entregador
+
+Decisão de 13/11/2026, do dono do produto: no início, o entregador não instala nada. A entrega chega no WhatsApp dele.
+
+| RF | Descrição | Função (Larman) | Caso de uso | Fase |
+|---|---|---|---|---|
+| RF-75 | Enviar a entrega ao WhatsApp do entregador, com endereço, itens, pagamento/troco, link de rota e link da entrega | R8.12, R8.8 | UC12, UC17 | MVP |
+| RF-76 | Oferecer a página da entrega por link, sem login nem instalação, onde o entregador marca saída, entrega, recebimento e insucesso | R8.2, R8.6, R8.7 | UC17 | MVP |
+| RF-77 | Configurar por loja o modo de envio ao entregador (link, API oficial ou cliente não oficial), voltando sozinho para o link quando o modo automático falha | R8.13 | UC10, UC17 | MVP: link · Fase 2: automáticos |
+
+**Regras**
+
+1. **Envio pelo link do WhatsApp (custo zero).** O painel monta a mensagem e abre o WhatsApp da própria loja (`wa.me`) já com o número do entregador e o texto prontos; o operador só toca em enviar. Não usa a API paga da Meta nem precisa de modelo de mensagem aprovado.
+2. **Link da entrega.** A mensagem leva um link único por entrega. Ele abre uma página simples onde o entregador toca em "Saí para entrega", "Entreguei" (com o valor recebido e o troco, se for dinheiro) ou "Não consegui entregar" (com o motivo). O link vale só para aquela entrega e expira quando ela fecha.
+3. **Sem login no início.** O link substitui o login com telefone e PIN (R8.2), que fica para quando houver o app do entregador.
+4. **Canal de envio trocável.** O envio ao entregador passa por uma interface única, com três modos configuráveis por loja (RF-77). Trocar de modo não muda o resto do sistema.
+
+   | Modo | Como funciona | Custo | Risco |
+   |---|---|---|---|
+   | **Link** (padrão, MVP) | O painel abre o WhatsApp da loja com a mensagem pronta; o operador toca em enviar. | Zero | Nenhum |
+   | **API oficial** | O sistema envia sozinho pela WhatsApp Business Platform. O entregador manda uma mensagem ao começar o turno, o que abre a janela de 24 h, e as entregas do turno saem como mensagens de serviço. | 1.000 mensagens de serviço grátis por mês por número (regra da Meta desde 01/10/2026); acima disso, cobrança por mensagem. | Nenhum |
+   | **Cliente não oficial** | O sistema envia sozinho por uma biblioteca que imita o WhatsApp Web. | Zero com a Meta | Bloqueio do número sem aviso, mesmo sem denúncia; a biblioteca pode parar de funcionar quando o WhatsApp se atualiza. |
+
+5. **Regras do modo não oficial.** Vem desligado; o dono da loja liga na configuração e aceita o risco registrado ali. Só com um **número exclusivo de entregas**, nunca o número de vendas. Só para entregadores cadastrados que já trocaram mensagem com esse número. Só mensagens de entrega, uma por pedido, no ritmo da operação: nunca marketing, aviso a cliente ou envio em massa (R14). O painel mostra se a conexão está ativa.
+6. **Volta automática para o link.** Se o modo automático falhar (sessão caída, número bloqueado, API fora do ar), o painel volta na hora para o botão de link e avisa o operador. A entrega nunca fica parada esperando o canal.
 
 ### 3.2.2 Diagrama de Casos de Uso (modularizado)
 
@@ -341,9 +430,9 @@ UC20 ..> UC21 : <<include>>
 #### UC04 — Pagar Pedido
 - **Atores:** Cliente (iniciador); Gateway de Pagamento.
 - **Propósito:** Receber o pagamento de forma segura, confirmando-o pela fonte correta.
-- **Visão geral:** Para Pix/cartão, o sistema integra-se ao gateway e só confirma o pedido com o **webhook**; para dinheiro, registra como pagamento na entrega.
+- **Visão geral:** Para Pix automático/cartão, o sistema integra-se ao gateway e só confirma o pedido com o **webhook**. Para Pix manual, exibe a chave da loja, recebe o comprovante e aguarda a conferência da loja. Para dinheiro, registra como pagamento na entrega.
 - **Tipo:** Primário; essencial.
-- **Referências cruzadas:** RF-14, RF-15, RF-16; UC01, UC17.
+- **Referências cruzadas:** RF-14, RF-15, RF-16, RF-42; UC01, UC07, UC17.
 
 | # | Ação do Ator | Resposta do Sistema |
 |---|---|---|
@@ -354,7 +443,8 @@ UC20 ..> UC21 : <<include>>
 - **Cursos alternativos:**
   - *Linha 1:* pagamento na entrega (dinheiro) → registrar como pendente de recebimento; sinalizar flag de risco (ver UC13); confirmar na baixa (UC17).
   - *Linha 4:* webhook não recebido no prazo → manter pendente, não liberar produção, notificar o operador.
-  - *Comprovante enviado pelo cliente:* **nunca** aceito como confirmação (regra de negócio).
+  - *Linha 1:* Pix manual (chave da loja) → exibir a chave e o QR da loja com botão de copiar; o cliente anexa o comprovante no próprio pedido; o pagamento fica *Aguardando conferência* e o pedido não entra em produção até a loja confirmar no painel (UC07). Comprovante ausente ou divergente → a loja recusa com motivo (RF-17).
+  - *Pix automático:* o comprovante enviado pelo cliente **nunca** substitui o webhook (regra de negócio).
 
 #### UC07 — Aceitar/Recusar Pedido
 - **Atores:** Operador (iniciador).
@@ -389,11 +479,11 @@ UC20 ..> UC21 : <<include>>
   - *Linha 4:* dados inválidos (ex.: preço vazio) → informar e não salvar.
 
 #### UC16 — Acompanhar Produção (KDS)
-- **Atores:** Cozinha (iniciador).
+- **Atores:** Cozinha (iniciador); Operador e Gestor (mudam a ordem e os tempos, com permissão).
 - **Propósito:** Gerenciar a fila de produção em tempo real e registrar o avanço das etapas.
-- **Visão geral:** A cozinha vê os pedidos aceitos e avança o status (Preparando → No Forno → Pronto/Despachado), com alertas de SLA.
+- **Visão geral:** A cozinha vê os pedidos aptos de todos os canais, na ordem da fila, e avança o status (Preparando → No Forno → Pronto/Despachado), com alertas de SLA. Quem tem permissão muda a ordem e o tempo estimado.
 - **Tipo:** Primário; essencial.
-- **Referências cruzadas:** RF-21, RF-23; UC07, UC17.
+- **Referências cruzadas:** RF-21, RF-23, RF-69–RF-73; UC06, UC07, UC17.
 
 | # | Ação do Ator | Resposta do Sistema |
 |---|---|---|
@@ -403,22 +493,27 @@ UC20 ..> UC21 : <<include>>
 - **Cursos alternativos:**
   - *Linha 2:* tela do KDS indisponível → imprimir comanda de produção (backup, opcional).
   - *Linha 4:* pedido ultrapassa o tempo previsto → destacar com alerta de SLA.
+  - *Linha 2:* chega pedido novo de qualquer canal → inserir no fim da fila, com o canal de origem, em todas as telas (≤ 2 s).
+  - *Linha 3:* usuário com permissão muda a posição de um pedido → reordenar a fila, registrar quem mudou e atualizar todas as telas.
+  - *Linha 3:* usuário com permissão altera o tempo estimado → registrar o novo tempo, que deixa de ser recalculado, e mostrá-lo no acompanhamento do cliente.
 
 #### UC17 — Realizar Entrega
 - **Atores:** Entregador (iniciador); Serviço de Mapas; Cliente.
 - **Propósito:** Conduzir a entrega, dar baixa do pagamento e atualizar o status.
-- **Visão geral:** O entregador vê os pedidos atribuídos, abre a rota, entrega, registra a baixa (pago online ou recebido em dinheiro/troco) e o resultado.
+- **Visão geral:** O entregador recebe a entrega no WhatsApp, abre o link da entrega, abre a rota, entrega, registra a baixa (pago online ou recebido em dinheiro/troco) e o resultado.
 - **Tipo:** Primário; essencial.
-- **Referências cruzadas:** RF-24, RF-26, RF-27, RF-28, RF-16; UC12, UC04.
+- **Referências cruzadas:** RF-24, RF-26, RF-27, RF-28, RF-16, RF-75, RF-76; UC12, UC04.
 
 | # | Ação do Ator | Resposta do Sistema |
 |---|---|---|
-| 1 | O entregador faz login (tel+PIN/link). | 2. Exibe os pedidos atribuídos com itens, endereço e forma de pagamento. |
+| 1 | O entregador recebe a entrega no WhatsApp e abre o link da entrega. | 2. Exibe a entrega com itens, endereço, forma de pagamento e troco, sem pedir login. |
 | 3 | Inicia a entrega e abre a rota. | 4. Gera o link de rota (Waze/Maps) e marca "Saiu para entrega" (notifica o cliente). |
 | 5 | Entrega e registra a baixa (pago/recebido + troco). | 6. Marca "Entregue", registra a baixa para reconciliação e fecha o pedido. |
 
 - **Cursos alternativos:**
   - *Linha 5:* insucesso (cliente ausente/endereço incorreto/recusa) → registrar motivo; não dar baixa.
+  - *Linha 2:* link expirado ou de entrega já fechada → informar e não permitir alteração.
+  - *Linha 1:* com o app do entregador (fase posterior) → login com telefone e PIN e lista dos pedidos atribuídos.
 
 #### UC02 — Gerenciar Cliente/Endereços
 - **Atores:** Cliente (iniciador).
@@ -479,7 +574,7 @@ UC20 ..> UC21 : <<include>>
 |---|---|---|
 | 1 | Inicia um novo pedido manual. | 2. Exibe o cardápio e a busca de cliente. |
 | 3 | Identifica o cliente e adiciona itens. | 4. Calcula a taxa e o total. |
-| 5 | Confirma o pedido. | 6. Registra e encaminha ao fluxo de aceite/produção. |
+| 5 | Confirma o pedido. | 6. Registra e encaminha ao fluxo de aceite/produção; quando apto, o pedido entra no fim da fila com origem *Manual* (RF-69). |
 
 - **Cursos alternativos:**
   - *Linha 2:* sem internet → registrar localmente (offline) e sincronizar ao reconectar.
@@ -686,7 +781,7 @@ UC20 ..> UC21 : <<include>>
 ## 3.3 Requisitos de Desempenho
 | RNF | Descrição | Restrição |
 |---|---|---|
-| RNF-01 | Latência do KDS | Atualização **≤ 2 s** desde a finalização do pedido. |
+| RNF-01 | Latência do KDS e da fila | Atualização **≤ 2 s** desde a finalização do pedido e desde qualquer mudança na fila (entrada, ordem, tempo), em todas as telas abertas. |
 | RNF-02 | Escalabilidade em pico | Sem degradação sob surto (sex./dom., 19h–22h). |
 
 ## 3.4 Restrições de Projeto
@@ -698,7 +793,7 @@ UC20 ..> UC21 : <<include>>
 | RNF | Atributo | Descrição | Cat. |
 |---|---|---|---|
 | RNF-03 | Confiabilidade/Disponibilidade | Operação offline parcial (pedido manual + KDS); sincroniza ao reconectar; idempotência (sem duplicidade). | Obrigatório |
-| RNF-04 | Segurança | HTTPS/TLS em trânsito e repouso; LGPD; tokenização; confirmação de pagamento só via gateway. | Obrigatório |
+| RNF-04 | Segurança | HTTPS/TLS em trânsito e repouso; LGPD; tokenização; Pix automático confirmado só via gateway; Pix manual só após conferência da loja, com o comprovante anexado ao pedido. | Obrigatório |
 | RNF-05 | Usabilidade | Mobile-first; fluxo de poucos passos; sem triagem que bloqueie o cliente. | Obrigatório |
 | RNF-06 | Portabilidade | Navegadores móveis modernos (Web/PWA). | Obrigatório |
 | RNF-07 | Manutenibilidade | Arquitetura modular/EDA, pronta para microsserviços. | Desejado |
