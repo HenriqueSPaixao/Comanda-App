@@ -1,0 +1,13 @@
+{
+  "name": "comanda",
+  "private": true,
+  "packageManager": "pnpm@10.34.9",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "preparar": "node scripts/preparar-ambiente.mjs",
+    "test": "corepack pnpm -r test",
+    "typecheck": "corepack pnpm -r typecheck"
+  }
+}

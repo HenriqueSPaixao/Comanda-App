@@ -18,6 +18,8 @@ credentials.json
 serviceAccount*.json
 secrets.*
 *.secret
+# Pasta do WAHA no protótipo: senhas (.env) e a sessão do WhatsApp conectado
+prototipo/envio-entregador/waha/
 
 # === Dependencias e build (quando o software comecar) ===
 node_modules/
@@ -39,3 +41,6 @@ $RECYCLE.BIN/
 *.bak
 .vscode/
 .idea/
+
+# === Gerados no build ===
+apps/web/src/estilos/tokens.gerado.css

@@ -1,0 +1,53 @@
+# Ambiente local do Comanda: disposição física atual do artefato 18 (§8.1).
+# Uso: `corepack pnpm preparar` (uma vez) e depois `docker compose up --build`.
+# Loja: http://forneria.localhost:8080 · Painel: http://forneria.localhost:8080/painel
+name: comanda
+
+services:
+  banco:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: comanda
+    volumes:
+      - dados-banco:/var/lib/postgresql
+    ports:
+      # Só para ferramentas na sua máquina (testes de integração); fechado para a rede.
+      - "127.0.0.1:5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d comanda"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    env_file: .env
+    environment:
+      BANCO_HOST: banco
+      BANCO_PORTA: "5432"
+      BANCO_NOME: comanda
+      PORTA: "3000"
+    depends_on:
+      banco:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    # Caddy sem root (DA-04): porta alta e pastas de trabalho em /tmp.
+    user: "1000:1000"
+    environment:
+      XDG_DATA_HOME: /tmp/caddy-dados
+      XDG_CONFIG_HOME: /tmp/caddy-config
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      - api
+
+volumes:
+  dados-banco:

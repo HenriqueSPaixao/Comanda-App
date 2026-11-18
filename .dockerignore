@@ -1,0 +1,16 @@
+# Fora das imagens: dependências locais, builds, segredos e material que não é código.
+**/node_modules
+**/dist
+.git
+.env
+.env.*
+!.env.example
+*.pdf
+larman.txt
+_ocr
+artefatos
+prototipo
+design-system/**/assets-src
+design-system/**/apresentacao
+design-system/**/logo-final
+design-system/**/fila-src
