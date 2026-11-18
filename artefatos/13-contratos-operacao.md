@@ -17,11 +17,11 @@
 | **Responsabilidades** | Registrar um item (e suas customizações) no pedido em montagem e atualizar o subtotal. |
 | **Tipo** | Sistema |
 | **Ref. cruzadas** | RF-01, RF-04, RF-05; UC01; DSS-UC01 |
-| **Anotações** | Preço cobrado = preço vigente da especificação + resultado das regras de customização (maior valor/média para meio a meio). |
+| **Anotações** | Preço cobrado = preço do tamanho (ou do item) + regra do meio a meio (o 2º sabor é outro item, no mesmo tamanho; maior valor ou média, conforme o cardápio) + bordas e extras. *(Revisado na construção, 16/11.)* |
 | **Exceções** | Item indisponível (`disponivel = falso`) → rejeitar. Quantidade < 1 → rejeitar. Customização não admitida pelo item → rejeitar. |
 | **Saída** | Subtotal atualizado. |
 | **Pré-condições** | Existe um Pedido em `EmMontagem` para a sessão; o item pertence ao Cardápio da Loja do tenant corrente. |
-| **Pós-condições** | • Uma **LinhaDeItem** `li` foi **criada**.<br>• `li` foi **associada** ao Pedido corrente (*Contém*) e ao ItemDeCardapio (*Registra-venda-de*).<br>• `li.quantidade`, `li.observacao` foram **definidos**; `li.precoUnitario` recebeu **cópia congelada** do preço vigente.<br>• Para cada customização escolhida, a **associação** `li`—OpcaoDeCustomizacao (*Aplica*) foi **formada**, com preço cobrado congelado. |
+| **Pós-condições** | • Uma **LinhaDeItem** `li` foi **criada**.<br>• `li` foi **associada** ao Pedido corrente (*Contém*) e ao ItemDeCardapio (*Registra-venda-de*).<br>• `li.quantidade`, `li.observacao` foram **definidos**; `li.precoUnitario` recebeu **cópia congelada** do preço vigente.<br>• Para cada customização escolhida, a **associação** `li`—OpcaoDeCustomizacao (*Aplica*) foi **formada**, com preço cobrado congelado.<br>• No meio a meio, a **associação** `li`—ItemDeCardapio do 2º sabor (*Combina-com*) foi **formada**. |
 
 ## CO-02 — confirmarPedido
 
@@ -109,4 +109,4 @@
 
 ---
 
-> **Rastreabilidade:** DSS → operações → contratos em [12 §2](12-diagramas-sequencia-sistema.md). Estes contratos são a entrada da fase **Projetar** (cap. 15+): cada pós-condição vira responsabilidade atribuída a objetos via GRASP (caps. 17–18).
+> **Rastreabilidade:** DSS → operações → contratos em [12 §2](12-diagramas-sequencia-sistema.md). Estes contratos são a entrada da fase **Projetar** (cap. 15+): cada pós-condição vira responsabilidade de objetos nos [diagramas de colaboração](16-diagramas-colaboracao.md) (cap. 17). A verificação pós-condição → mensagem está em [16 §6](16-diagramas-colaboracao.md).

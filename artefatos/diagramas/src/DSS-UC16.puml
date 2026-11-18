@@ -16,6 +16,10 @@ note right of S
   Cada avanço registra a EtapaDeProducao
   e dispara o evento de status (EDA).
   Pronto + tipo Entrega → habilita UC17.
+  Pronto + tipo Retirada → o balcão faz
+  registrarRetirada(pedido) (Operador).
+  Saída ou retirada tiram o pedido da
+  faixa de prontos.
   SLA estourado → destaque na fila.
 end note
 @enduml

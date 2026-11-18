@@ -11,7 +11,11 @@ loop para cada item desejado
   Cliente -> S : adicionarItem(item, qtd, customizações, obs)
   S --> Cliente : subtotal atualizado
 end
-Cliente -> S : definirEntrega(tipo, endereço)
+opt remover um item do carrinho (RF-06)
+  Cliente -> S : removerItem(linha)
+  S --> Cliente : subtotal atualizado
+end
+Cliente -> S : definirEntrega(tipo, endereço, contato)
 S --> Cliente : cobertura ok, taxa da zona, pedido mínimo ok
 Cliente -> S : definirPagamento(forma, trocoPara)
 S --> Cliente : resumo (subtotal, taxa, total) + tempo estimado

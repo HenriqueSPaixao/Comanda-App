@@ -2,19 +2,26 @@
 title DSS — UC17 Realizar Entrega (curso típico)\nSistema como caixa-preta (Larman cap. 13)
 skinparam shadowing false
 skinparam sequenceMessageAlign center
+actor Operador
 actor Entregador
 participant ":Sistema" as S
 
-Entregador -> S : autenticar(telefone, PIN)
-S --> Entregador : pedidos atribuídos (itens, endereço, pagamento)
-Entregador -> S : iniciarEntrega(pedido)
-S --> Entregador : link de rota (Waze/Maps)\nstatus "SaiuParaEntrega" + notificação ao cliente
-Entregador -> S : registrarBaixa(pedido, valorRecebido, troco)
+Operador -> S : enviarEntrega(pedido, nomeEntregador, telefoneEntregador)
+S --> Operador : link wa.me com a mensagem pronta\n(endereço, itens, pagamento, rota, link da entrega)
+Entregador -> S : abrirEntrega(token)
+S --> Entregador : entrega (itens, endereço, pagamento e troco), sem login
+Entregador -> S : iniciarEntrega(token)
+S --> Entregador : status "SaiuParaEntrega"
+Entregador -> S : registrarBaixa(token, valorRecebido, troco)
 S --> Entregador : pedido "Entregue"; baixa registrada p/ reconciliação
 
 note right of S
+  O link único da entrega substitui
+  autenticar(telefone, PIN) (RF-24, modo link;
+  RF-75, RF-76). O token expira quando a
+  entrega fecha.
   Curso alternativo — insucesso:
-  registrarInsucesso(pedido, motivo)
+  registrarInsucesso(token, motivo)
   → sem baixa; pedido não fecha.
 end note
 @enduml

@@ -7,7 +7,10 @@ participant ":Sistema" as S
 
 Operador -> S : consultarCardapio()
 S --> Operador : categorias e itens
-alt criar/editar item
+alt criar/editar categoria
+  Operador -> S : salvarCategoria(categoria, nome, ordemExibicao)
+  S --> Operador : categoria validada e persistida
+else criar/editar item
   Operador -> S : salvarItem(categoria, nome, foto, descrição, preço, customizações)
   S --> Operador : item validado e persistido
 else marcar esgotado

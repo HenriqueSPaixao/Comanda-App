@@ -17,7 +17,7 @@ Técnicas combinadas (§9.4): **Lista de Categorias de Conceitos** + **identific
 | Transações | **Pedido**, **Pagamento**, **Entrega**, **BaixaDePagamento** |
 | Linhas de itens de transações | **LinhaDeItem** |
 | Especificações/descrições de coisas | **ItemDeCardapio**, **Combo**, **OpcaoDeCustomizacao** |
-| Catálogos | **Cardapio**, **CategoriaDeCardapio** |
+| Catálogos | **Cardapio**, **CategoriaDeCardapio**; o Cardapio também cataloga as **OpcaoDeCustomizacao** (revisão de 14/11, §5) |
 | Lugares | **Loja**, **EnderecoDeEntrega**, **ZonaDeEntrega** |
 | Papéis de pessoas | **Cliente**, **Entregador** |
 | Organizações | **Tenant (Contratante)** |
@@ -62,11 +62,13 @@ Critério (§10): registrar apenas associações **cujo conhecimento precisa ser
 | CategoriaDeCardapio **Agrupa** ItemDeCardapio | 1 — \* | A está contido em B |
 | Cardapio **Oferece** Combo | 1 — \* | A está contido em B |
 | Combo **Composto-de** ItemDeCardapio | \* — 2..\* | A é parte de B |
+| Cardapio **Cataloga** OpcaoDeCustomizacao | 1 — \* | A está contido em B *(catálogo de tamanhos, bordas, sabores do meio a meio e extras; revisão de 14/11)* |
 | ItemDeCardapio **Admite** OpcaoDeCustomizacao | \* — \* | A é capaz de usar B |
 | Cliente **Faz** Pedido | 1 — \* | A é transação de B |
 | Cliente **Possui** EnderecoDeEntrega | 1 — \* | A possui B |
 | Pedido **Contém** LinhaDeItem | 1 — 1..\* | A está contido em B (composição lógica) |
 | LinhaDeItem **Registra-venda-de** ItemDeCardapio | \* — 1 | A é descrição de B (§9.9) |
+| LinhaDeItem **Combina-com** ItemDeCardapio | \* — 0..1 | A usa B *(meio a meio: o 2º sabor é outro item; revisão de 16/11, §6)* |
 | LinhaDeItem **Aplica** OpcaoDeCustomizacao | \* — \* | A usa B |
 | Pedido **Entregue-em** EnderecoDeEntrega | \* — 0..1 | A usa B *(0..1: retirada não tem endereço)* |
 | EnderecoDeEntrega **Situa-se-em** ZonaDeEntrega | \* — 1 | A está contido em B (determina a taxa) |
@@ -89,21 +91,21 @@ Diretrizes aplicadas (§11): atributos são **tipos de dados simples** (texto, n
 | Conceito | Atributos |
 |---|---|
 | **Tenant** | nome, documento (CNPJ/CPF), dominio, status (`Ativo`/`Suspenso`), dataCadastro |
-| **Loja** | nome, telefone, pedidoMinimo: Quantia, tempoPreparoPadraoMin, horarioFuncionamento |
+| **Loja** | nome, telefone, pedidoMinimo: Quantia, tempoPreparoPadraoMin, horarioFuncionamento, ultimoNumeroDoDia |
 | **ZonaDeEntrega** | nome (bairro/zona), taxa: Quantia |
-| **Cardapio** | *(sem atributos — válido, §9.4: papel estrutural)* |
+| **Cardapio** | regraMeioAMeio (`MaiorValor`/`Media`) *(revisão de 16/11)* |
 | **CategoriaDeCardapio** | nome, ordemExibicao |
-| **ItemDeCardapio** | nome, descricao, preco: Quantia, foto, disponivel: Booleano |
+| **ItemDeCardapio** | nome, descricao, preco: Quantia *(preço "a partir de": o do menor tamanho)*, foto, disponivel: Booleano, admiteMeioAMeio: Booleano |
 | **Combo** | nome, precoPromocional: Quantia |
-| **OpcaoDeCustomizacao** | nome, tipo (`Borda`/`MeioAMeio`/`Extra`), precoAdicional: Quantia, regraDePreco (`MaiorValor`/`Media`/`Fixo`) |
+| **OpcaoDeCustomizacao** | nome, tipo (`Tamanho`/`Borda`/`Extra`), precoAdicional: Quantia, faixa *(só tamanho: "Tradicionais", "Especiais")* |
 | **Cliente** | nome, telefone |
 | **EnderecoDeEntrega** | logradouro, numero, complemento, bairro, referencia |
-| **Pedido** | numero, dataHoraCriacao, tipo (`Entrega`/`Retirada`), status, tempoEstimadoMin, taxaEntrega: Quantia *(congelada)*, observacao, /subtotal, /total |
+| **Pedido** | numero, dataHoraCriacao, tipo (`Entrega`/`Retirada`), status, tempoEstimadoMin, taxaEntrega: Quantia *(congelada)*, observacao, formaDePagamento (`Pix`/`Dinheiro`), trocoPara: Quantia, /subtotal, /total |
 | **LinhaDeItem** | quantidade, precoUnitario: Quantia *(congelado)*, observacao, /subtotalLinha |
 | **Pagamento** | forma (`Pix`/`Dinheiro`/`Cartao`), valor: Quantia, status (`Pendente`/`Aprovado`/`PendenteRecebimento`/`Recebido`), trocoPara: Quantia, idTransacaoExterna |
 | **EtapaDeProducao** | etapa (`Preparando`/`NoForno`/`Pronto`), iniciadaEm, concluidaEm, tempoPrevistoMin, /estourouSLA |
-| **Entrega** | saiuEm, entregueEm, resultado (`Sucesso`/`Insucesso`), motivoInsucesso, linkRota |
-| **Entregador** | nome, telefone |
+| **Entrega** | enviadaEm, linkDaEntrega, saiuEm, entregueEm, resultado (`Sucesso`/`Insucesso`), motivoInsucesso, linkRota |
+| **Entregador** | nome, telefone *(WhatsApp que recebe a entrega)* |
 | **BaixaDePagamento** | tipoBaixa (`JaPagoOnline`/`RecebidoDinheiro`), valorRecebido: Quantia, troco: Quantia, dataHora |
 | **GatewayDePagamento** | nome |
 
@@ -122,6 +124,33 @@ Diretrizes aplicadas (§11): atributos são **tipos de dados simples** (texto, n
 | UC04 Pagar Pedido | Pagamento, GatewayDePagamento |
 | UC16 Acompanhar Produção | EtapaDeProducao |
 | UC17 Realizar Entrega | Entrega, Entregador, BaixaDePagamento |
+
+## 5. Revisão de 14/11/2026 — sincronização com o projeto
+
+O §14.17 do livro prevê que o trabalho posterior revele ajustes no modelo conceitual. Os [casos de uso reais](15-casos-de-uso-reais.md) e as [classes de projeto](17-classes-de-projeto.md) revelaram estes:
+
+| Mudança | O que é, no mundo real | Por quê |
+|---|---|---|
+| **Cardapio Cataloga OpcaoDeCustomizacao** (1 — \*) | A lista de opções que a loja oferece: os tamanhos (Pequena, Média, Grande), as bordas (Catupiry, Catupiry com pimenta biquinho), os sabores aceitos no meio a meio e os extras. Cada item escolhe quais dessas opções admite (*Admite*). | Sem o catálogo, não havia de onde o item tirar as opções que admite (correção do DC-06, [17 §1.2](17-classes-de-projeto.md)). |
+| Tipo de opção **`Tamanho`** e regra de preço **`PrecoFinal`** | O cardápio real cobra por tamanho: Tradicionais P R$ 43, M R$ 46, G R$ 49. A opção de tamanho tem o **preço final** do item naquele tamanho e substitui o preço base. | O modelo do Ciclo 1 não tinha tamanho ([15 §5](15-casos-de-uso-reais.md)). |
+| **ItemDeCardapio.preco** = preço "a partir de" | É o preço do menor tamanho, mostrado no cartão do produto. | Consequência do tamanho como opção. |
+| **Loja.ultimoNumeroDoDia** | O último número de comanda usado no dia. O próximo pedido recebe o seguinte, e a contagem recomeça a cada dia. | O número do pedido é "sequencial diário por loja"; alguém precisa saber qual foi o último (DC-14, mensagem 3.2). |
+| **Pedido.formaDePagamento** e **Pedido.trocoPara** | O que o cliente escolheu no checkout: Pix ou Dinheiro e, no dinheiro, para quanto precisa de troco. | Entre `definirPagamento` e `confirmarPedido` o Pagamento ainda não existe, e a escolha precisava ficar em algum lugar. O Pagamento nasce na confirmação com esses valores ([CO-02](13-contratos-operacao.md)). |
+| **Entrega.enviadaEm** e **Entrega.linkDaEntrega** | O momento em que a loja mandou a entrega ao WhatsApp do entregador e o link único que ele abre, sem login. | Entrega por link ([15 §2](15-casos-de-uso-reais.md), decisão 4). A Entrega passa a nascer no envio; `saiuEm` só é preenchido quando o entregador toca em "Saí para entrega". |
+| **Entregador.telefone** = WhatsApp de envio | O número que recebe a mensagem da entrega. | Deixa de ser login por telefone e PIN no Ciclo 1. |
+
+## 6. Revisão de 16/11/2026 — o que a construção revelou
+
+Ao programar o preço do meio a meio (fase Construir, §23.2.1 do Larman: "serão descobertos e resolvidos problemas com os detalhes"), o modelo mostrou um furo. A opção "meio a meio" tinha um preço fixo para o 2º sabor, mas no cardápio real o preço do 2º sabor muda com o tamanho. Decisão do dono do produto: **o 2º sabor é outro item do cardápio**.
+
+| Mudança | O que é, no mundo real | Por quê |
+|---|---|---|
+| **LinhaDeItem Combina-com ItemDeCardapio** (\* — 0..1) | O 2º sabor de uma pizza meio a meio: meia Calabresa, meia Guadalupe. | O preço do 2º sabor depende do tamanho e da faixa dele. Só o próprio item sabe esse preço. |
+| **Cardapio.regraMeioAMeio** (`MaiorValor`/`Media`) | Como a loja cobra o meio a meio. A Forneria cobra o sabor mais caro. | Era um atributo de cada opção; é uma regra da loja. |
+| **ItemDeCardapio.admiteMeioAMeio** | Se o item pode ser um dos sabores: pizza pode, bebida não. | Substitui a opção do tipo `MeioAMeio`. |
+| **OpcaoDeCustomizacao.faixa**; tipo `MeioAMeio` e atributo `regraDePreco` saem | A faixa agrupa os tamanhos de uma linha de preço: Tradicionais (P 43, M 46, G 49) e Especiais (P 60, M 64, G 69). O tamanho dá o preço final; borda e extra somam. | O 2º sabor acha "o mesmo tamanho" na faixa dele pelo nome ("Média"). Sem regra própria por opção, o tipo já diz como aplicar o preço. |
+
+Exemplo: meia Calabresa (Tradicionais) + meia Guadalupe (Especiais), tamanho Média, borda Catupiry: Calabresa M = R$ 46, Guadalupe M = R$ 64, vale o mais caro = R$ 64, + R$ 10 da borda = **R$ 74**.
 
 > **Próximos artefatos que derivam deste:** [MER + Dicionário de Dados](11-mer-dicionario-dados.md) · [DSS](12-diagramas-sequencia-sistema.md) · [Contratos](13-contratos-operacao.md).
 > Fonte do diagrama: [diagramas/src/MC-Ciclo1.puml](diagramas/src/MC-Ciclo1.puml).

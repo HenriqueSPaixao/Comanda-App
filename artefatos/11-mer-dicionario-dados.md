@@ -51,12 +51,14 @@ flowchart LR
   L4([pedido_minimo])
   L5([tempo_preparo_padrao_min])
   L6([horario_funcionamento])
+  L7([ultimo_numero_dia])
+  L8([data_ultimo_numero])
   Z1([id]):::pk
   Z2([nome])
   Z3([taxa])
 
   TENANT --- T1 & T2 & T3 & T4 & T5 & T6
-  LOJA --- L1 & L2 & L3 & L4 & L5 & L6
+  LOJA --- L1 & L2 & L3 & L4 & L5 & L6 & L7 & L8
   ZONA --- Z1 & Z2 & Z3
 
   TENANT ---|1| OPERA
@@ -73,7 +75,7 @@ flowchart LR
 
 ### 1.2 Cardápio
 
-`Composto-de` carrega o atributo de relacionamento `quantidade`; `Admite` e `Composto-de` são **N:M** (um único losango cada).
+`Composto-de` carrega o atributo de relacionamento `quantidade`; `Admite` e `Composto-de` são **N:M** (um único losango cada). `Cataloga` (revisão de 14/11) liga o cardápio ao seu catálogo de opções: tamanhos, bordas, sabores do meio a meio e extras.
 
 ```mermaid
 flowchart TB
@@ -90,8 +92,10 @@ flowchart TB
   OFERECE{Oferece}
   COMPOE{Composto-de}
   ADMITE{Admite}
+  CATALOGA{Cataloga}
 
   CA1([id]):::pk
+  CA2([regra_meio_a_meio])
   CT1([id]):::pk
   CT2([nome])
   CT3([ordem_exibicao])
@@ -101,6 +105,7 @@ flowchart TB
   IT4([preco])
   IT5([foto_url])
   IT6([disponivel])
+  IT7([admite_meio_a_meio])
   CO1([id]):::pk
   CO2([nome])
   CO3([preco_promocional])
@@ -108,12 +113,12 @@ flowchart TB
   OP2([nome])
   OP3([tipo])
   OP4([preco_adicional])
-  OP5([regra_preco])
+  OP5([faixa])
   QTD([quantidade]):::relattr
 
-  CARDAPIO --- CA1
+  CARDAPIO --- CA1 & CA2
   CATEGORIA --- CT1 & CT2 & CT3
-  ITEM --- IT1 & IT2 & IT3 & IT4 & IT5 & IT6
+  ITEM --- IT1 & IT2 & IT3 & IT4 & IT5 & IT6 & IT7
   COMBO --- CO1 & CO2 & CO3
   OPCAO --- OP1 & OP2 & OP3 & OP4 & OP5
   COMPOE --- QTD
@@ -130,9 +135,11 @@ flowchart TB
   COMPOE ---|2..N| ITEM
   ITEM ---|N| ADMITE
   ADMITE ---|M| OPCAO
+  CARDAPIO ---|1| CATALOGA
+  CATALOGA ---|N| OPCAO
 
   class CARDAPIO,CATEGORIA,ITEM,COMBO,OPCAO ent
-  class PUBLICA,ORGANIZA,AGRUPA,OFERECE,COMPOE,ADMITE rel
+  class PUBLICA,ORGANIZA,AGRUPA,OFERECE,COMPOE,ADMITE,CATALOGA rel
   classDef ent fill:#dbeafe,stroke:#1e3a5f,color:#111;
   classDef rel fill:#fde68a,stroke:#7a5b00,color:#111;
   classDef pk fill:#fca5a5,stroke:#333,stroke-width:2px,color:#111;
@@ -142,7 +149,7 @@ flowchart TB
 
 ### 1.3 Pedido, Cliente e Endereço
 
-`Aplica` (N:M) carrega o atributo de relacionamento `preco_cobrado`; `/subtotal` e `/total` são derivados (elipses tracejadas).
+`Aplica` (N:M) carrega o atributo de relacionamento `preco_cobrado`; `Combina-com` liga a linha ao 2º sabor do meio a meio (revisão de 16/11); `/subtotal` e `/total` são derivados (elipses tracejadas).
 
 ```mermaid
 flowchart TB
@@ -162,6 +169,7 @@ flowchart TB
   ENTREGUE{Entregue-em}
   CONTEM{Contem}
   REGISTRAV{Registra-venda-de}
+  COMBINA{Combina-com}
   APLICA{Aplica}
 
   CL1([id]):::pk
@@ -181,6 +189,8 @@ flowchart TB
   PE6([tempo_estimado_min])
   PE7([taxa_entrega])
   PE8([observacao])
+  PE11([forma_pagamento])
+  PE12([troco_para])
   PE9(["/subtotal"]):::deriv
   PE10(["/total"]):::deriv
   LI1([id]):::pk
@@ -191,7 +201,7 @@ flowchart TB
 
   CLIENTE --- CL1 & CL2 & CL3
   ENDERECO --- EN1 & EN2 & EN3 & EN4 & EN5 & EN6
-  PEDIDO --- PE1 & PE2 & PE3 & PE4 & PE5 & PE6 & PE7 & PE8 & PE9 & PE10
+  PEDIDO --- PE1 & PE2 & PE3 & PE4 & PE5 & PE6 & PE7 & PE8 & PE11 & PE12 & PE9 & PE10
   LINHA --- LI1 & LI2 & LI3 & LI4
   APLICA --- PCOB
 
@@ -209,11 +219,13 @@ flowchart TB
   CONTEM ---|1..N| LINHA
   LINHA ---|N| REGISTRAV
   REGISTRAV ---|1| ITEM
+  LINHA ---|N| COMBINA
+  COMBINA ---|0..1| ITEM
   LINHA ---|N| APLICA
   APLICA ---|M| OPCAO
 
   class CLIENTE,ENDERECO,PEDIDO,LINHA ent
-  class RECEBE,FAZ,POSSUI,SITUA,ENTREGUE,CONTEM,REGISTRAV,APLICA rel
+  class RECEBE,FAZ,POSSUI,SITUA,ENTREGUE,CONTEM,REGISTRAV,COMBINA,APLICA rel
   classDef ent fill:#dbeafe,stroke:#1e3a5f,color:#111;
   classDef rel fill:#fde68a,stroke:#7a5b00,color:#111;
   classDef pk fill:#fca5a5,stroke:#333,stroke-width:2px,color:#111;
@@ -284,6 +296,8 @@ flowchart TB
   ET5([tempo_previsto_min])
   ET6(["/estourou_sla"]):::deriv
   EG1([id]):::pk
+  EG7([enviada_em])
+  EG8([token_hash])
   EG2([saiu_em])
   EG3([entregue_em])
   EG4([resultado])
@@ -299,7 +313,7 @@ flowchart TB
   BX5([data_hora])
 
   ETAPA --- ET1 & ET2 & ET3 & ET4 & ET5 & ET6
-  ENTREGA --- EG1 & EG2 & EG3 & EG4 & EG5 & EG6
+  ENTREGA --- EG1 & EG7 & EG8 & EG2 & EG3 & EG4 & EG5 & EG6
   ENTREGADOR --- ER1 & ER2 & ER3
   BAIXA --- BX1 & BX2 & BX3 & BX4 & BX5
 
@@ -325,7 +339,7 @@ flowchart TB
 
 ### 1.6 Visão integrada (nível de relacionamentos)
 
-Todas as 18 entidades e os 23 relacionamentos, sem as elipses de atributo (que ficam nos mapas §1.1–§1.5).
+Todas as 18 entidades e os 25 relacionamentos, sem as elipses de atributo (que ficam nos mapas §1.1–§1.5).
 
 ```mermaid
 flowchart LR
@@ -371,6 +385,8 @@ flowchart LR
   R21{Conduzida-por}
   R22{Registra}
   R23{Da-baixa-em}
+  R24{Cataloga}
+  R25{Combina-com}
 
   TENANT ---|1| R1
   R1 ---|1| LOJA
@@ -418,9 +434,13 @@ flowchart LR
   R22 ---|0..1| BAIXA
   BAIXA ---|0..1| R23
   R23 ---|1| PAGAMENTO
+  CARDAPIO ---|1| R24
+  R24 ---|N| OPCAO
+  LINHA ---|N| R25
+  R25 ---|0..1| ITEM
 
   class TENANT,LOJA,ZONA,CARDAPIO,CATEGORIA,ITEM,COMBO,OPCAO,CLIENTE,ENDERECO,PEDIDO,LINHA,PAGAMENTO,GATEWAY,ETAPA,ENTREGA,ENTREGADOR,BAIXA ent
-  class R1,R2,R3,R4,R5,R6,R7,R8,R9,R10,R11,R12,R13,R14,R15,R16,R17,R18,R19,R20,R21,R22,R23 rel
+  class R1,R2,R3,R4,R5,R6,R7,R8,R9,R10,R11,R12,R13,R14,R15,R16,R17,R18,R19,R20,R21,R22,R23,R24,R25 rel
   classDef ent fill:#dbeafe,stroke:#1e3a5f,color:#111;
   classDef rel fill:#fde68a,stroke:#7a5b00,color:#111;
 ```
@@ -449,7 +469,8 @@ flowchart LR
 ```
 TENANT ──1:1── LOJA ──1:N── ZONA_ENTREGA
                 │ ├──1:1── CARDAPIO ──1:N── CATEGORIA ──1:N── ITEM_CARDAPIO
-                │ │            └──1:N── COMBO ──N:M(COMBO_ITEM)── ITEM_CARDAPIO
+                │ │            ├──1:N── COMBO ──N:M(COMBO_ITEM)── ITEM_CARDAPIO
+                │ │            └──1:N── OPCAO_CUSTOMIZACAO (catálogo de opções)
                 │ │            ITEM_CARDAPIO ──N:M(ITEM_OPCAO)── OPCAO_CUSTOMIZACAO
                 │ ├──1:N── CLIENTE ──1:N── ENDERECO_ENTREGA ──N:1── ZONA_ENTREGA
                 │ ├──1:N── ENTREGADOR
@@ -463,14 +484,18 @@ TENANT ──1:1── LOJA ──1:N── ZONA_ENTREGA
 
 ## 4. Dicionário de Dados (nível lógico)
 
-Convenções: **PK** chave primária · **FK** chave estrangeira · **UK** único · tipos lógicos (`INT`, `TEXTO(n)`, `QUANTIA` = decimal(10,2) R$, `DATAHORA`, `BOOL`, `ENUM{…}`).
+Convenções: **PK** chave primária · **FK** chave estrangeira · **UK** único · tipos lógicos (`INT`, `TEXTO(n)`, `QUANTIA` = decimal(10,2) R$, `DATA`, `DATAHORA`, `BOOL`, `ENUM{…}`).
+
+> **Revisão de 16/11/2026 (construção):** meio a meio como 2º item (`LINHA_ITEM.segundo_sabor_id`, `CARDAPIO.regra_meio_a_meio`, `ITEM_CARDAPIO.admite_meio_a_meio`), `OPCAO_CUSTOMIZACAO.faixa` no lugar de `regra_preco`, tipo `MeioAMeio` removido, CNPJ alfanumérico. Motivos em [10 §6](10-modelo-conceitual.md).
+>
+> **Revisão de 14/11/2026 (sincronização com o projeto):** catálogo de opções (`OPCAO_CUSTOMIZACAO.cardapio_id`, tipo `Tamanho`, regra `PrecoFinal`), `LOJA.ultimo_numero_dia` e `data_ultimo_numero`, `PEDIDO.forma_pagamento` e `troco_para`, `ENTREGA.enviada_em` e `token_hash`, `ENTREGA.saiu_em` opcional e novo sentido de `ENTREGADOR.telefone`. Motivos em [10 §5](10-modelo-conceitual.md).
 
 ### TENANT — contratante white-label
 | Atributo | Tipo | Obrig. | Descrição / Domínio |
 |---|---|:--:|---|
 | id | INT **PK** | ✔ | Identificador |
 | nome | TEXTO(120) | ✔ | Razão social/fantasia do contratante |
-| documento | TEXTO(14) UK | ✔ | CNPJ (14) ou CPF (11), só dígitos |
+| documento | TEXTO(14) UK | ✔ | CPF (11 dígitos) ou CNPJ (14 caracteres, inclusive o alfanumérico da Receita, em vigor desde julho de 2026: 12 caracteres [0-9A-Z] + 2 dígitos verificadores), sem máscara |
 | dominio | TEXTO(120) UK | ✔ | Domínio/subdomínio de roteamento (ex.: `forneria.comanda.app`) |
 | status | ENUM{Ativo, Suspenso} | ✔ | Suspenso bloqueia novos pedidos (UC22) |
 | data_cadastro | DATAHORA | ✔ | Provisionamento (UC20) |
@@ -485,6 +510,8 @@ Convenções: **PK** chave primária · **FK** chave estrangeira · **UK** únic
 | pedido_minimo | QUANTIA | ✔ | Subtotal mínimo p/ entrega (RF-13); 0 = sem mínimo |
 | tempo_preparo_padrao_min | INT | ✔ | Base do tempo estimado e do SLA (min) |
 | horario_funcionamento | TEXTO(200) | ✔ | Faixas por dia da semana |
+| ultimo_numero_dia | INT | ✔ | Último número de pedido usado no dia; o próximo pedido recebe +1. Começa em 0 |
+| data_ultimo_numero | DATA | ✔ | Dia a que `ultimo_numero_dia` se refere. Em outro dia, a contagem recomeça em 1 |
 
 ### ZONA_ENTREGA — bairro/zona com taxa
 | Atributo | Tipo | Obrig. | Descrição / Domínio |
@@ -499,6 +526,7 @@ Convenções: **PK** chave primária · **FK** chave estrangeira · **UK** únic
 |---|---|:--:|---|
 | id | INT **PK** | ✔ | |
 | loja_id | INT **FK**→LOJA UK | ✔ | Um cardápio por loja (Ciclo 1) |
+| regra_meio_a_meio | ENUM{MaiorValor, Media} | ✔ | Como a loja cobra o meio a meio; a Forneria usa `MaiorValor` (revisão de 16/11) |
 
 ### CATEGORIA — seção do cardápio
 | Atributo | Tipo | Obrig. | Descrição |
@@ -515,9 +543,10 @@ Convenções: **PK** chave primária · **FK** chave estrangeira · **UK** únic
 | categoria_id | INT **FK**→CATEGORIA | ✔ | |
 | nome | TEXTO(80) | ✔ | |
 | descricao | TEXTO(400) | — | Ingredientes/observações |
-| preco | QUANTIA | ✔ | Preço vigente (> 0) |
+| preco | QUANTIA | ✔ | Preço vigente "a partir de" (> 0): o do menor tamanho, quando o item tem opções de tamanho |
 | foto_url | TEXTO(300) | — | Imagem do item |
 | disponivel | BOOL | ✔ | `falso` = "esgotado hoje" (UC09) |
+| admite_meio_a_meio | BOOL | ✔ | Pode ser um dos sabores do meio a meio (revisão de 16/11) |
 
 ### COMBO
 | Atributo | Tipo | Obrig. | Descrição |
@@ -534,15 +563,30 @@ Convenções: **PK** chave primária · **FK** chave estrangeira · **UK** únic
 | item_cardapio_id | INT **FK**→ITEM_CARDAPIO **PK*** | ✔ | |
 | quantidade | INT | ✔ | Unidades do item no combo (≥ 1) |
 
-### OPCAO_CUSTOMIZACAO — borda, meio a meio, extras
+### OPCAO_CUSTOMIZACAO — catálogo de opções do cardápio: tamanho, borda, extras
 | Atributo | Tipo | Obrig. | Descrição / Domínio |
 |---|---|:--:|---|
 | id | INT **PK** | ✔ | |
-| loja_id | INT **FK**→LOJA | ✔ | |
-| nome | TEXTO(80) | ✔ | Ex.: "Borda catupiry" |
-| tipo | ENUM{Borda, MeioAMeio, Extra} | ✔ | |
-| preco_adicional | QUANTIA | ✔ | 0 quando a regra calcula (meio a meio) |
-| regra_preco | ENUM{MaiorValor, Media, Fixo} | ✔ | Regra do meio a meio (RF-05) |
+| cardapio_id | INT **FK**→CARDAPIO | ✔ | Catálogo a que a opção pertence (*Cataloga*; revisão de 14/11, antes `loja_id`) |
+| nome | TEXTO(80) | ✔ | Ex.: "Média", "Catupiry". UK por cardápio, tipo e faixa |
+| tipo | ENUM{Tamanho, Borda, Extra} | ✔ | O meio a meio deixou de ser opção na revisão de 16/11: o 2º sabor é outro item (LINHA_ITEM.segundo_sabor_id) |
+| preco_adicional | QUANTIA | ✔ | `Tamanho`: preço final do item naquele tamanho (> 0). `Borda`, `Extra`: valor somado |
+| faixa | TEXTO(40) | — | Só tamanho: agrupa os tamanhos de uma linha de preço. O nome do tamanho se repete entre faixas, e é por ele que o 2º sabor acha o seu preço (revisão de 16/11) |
+| ~~regra_preco~~ | *removido* | — | Revisão de 16/11: o tipo já diz como aplicar o preço, e a regra do meio a meio passou para CARDAPIO.regra_meio_a_meio |
+
+**Exemplos do cardápio real:**
+
+| nome | tipo | faixa | preco_adicional |
+|---|---|---|---|
+| Pequena | Tamanho | Tradicionais | 43,00 |
+| Média | Tamanho | Tradicionais | 46,00 |
+| Grande | Tamanho | Tradicionais | 49,00 |
+| Pequena | Tamanho | Especiais | 60,00 |
+| Média | Tamanho | Especiais | 64,00 |
+| Grande | Tamanho | Especiais | 69,00 |
+| Catupiry | Borda | — | 10,00 |
+
+> O item só admite (*Admite*) os tamanhos de uma faixa. Meia Calabresa (Tradicionais) + meia Guadalupe (Especiais), Média: R$ 46 × R$ 64 → pela regra `MaiorValor` da Forneria, R$ 64.
 
 ### ITEM_OPCAO — associativa Item × Opção admitida
 | Atributo | Tipo | Obrig. | Descrição |
@@ -584,6 +628,8 @@ Convenções: **PK** chave primária · **FK** chave estrangeira · **UK** únic
 | tempo_estimado_min | INT | ✔ | Informado ao confirmar |
 | taxa_entrega | QUANTIA | ✔ | **Congelada** da zona na confirmação; 0 se retirada |
 | observacao | TEXTO(300) | — | |
+| forma_pagamento | ENUM{Pix, Dinheiro} | — | Escolha do cliente no checkout (`definirPagamento`). Nula em montagem; obrigatória para confirmar. Copiada para PAGAMENTO na confirmação |
+| troco_para | QUANTIA | — | Só dinheiro; ≥ total |
 | ~~subtotal, total~~ | *derivados* | — | Σ linhas (+ taxa); **não persistidos** |
 
 ### LINHA_ITEM
@@ -592,8 +638,9 @@ Convenções: **PK** chave primária · **FK** chave estrangeira · **UK** únic
 | id | INT **PK** | ✔ | |
 | pedido_id | INT **FK**→PEDIDO | ✔ | |
 | item_cardapio_id | INT **FK**→ITEM_CARDAPIO | ✔ | Especificação vendida |
+| segundo_sabor_id | INT **FK**→ITEM_CARDAPIO | — | Meio a meio: o 2º sabor (*Combina-com*, revisão de 16/11) |
 | quantidade | INT | ✔ | ≥ 1 |
-| preco_unitario | QUANTIA | ✔ | **Congelado** no momento da adição |
+| preco_unitario | QUANTIA | ✔ | **Congelado** no momento da adição, já com tamanho, meio a meio e acréscimos |
 | observacao | TEXTO(200) | — | Ex.: "sem cebola" |
 
 ### LINHA_CUSTOMIZACAO — associativa Linha × Opção aplicada
@@ -638,7 +685,7 @@ Convenções: **PK** chave primária · **FK** chave estrangeira · **UK** únic
 | id | INT **PK** | ✔ | |
 | loja_id | INT **FK**→LOJA | ✔ | |
 | nome | TEXTO(120) | ✔ | |
-| telefone | TEXTO(13) | ✔ | Login tel+PIN (UC17) |
+| telefone | TEXTO(13) | ✔ | WhatsApp que recebe a entrega (UC17, RF-75); UK por loja. O login por telefone e PIN fica para o app do entregador |
 
 ### ENTREGA
 | Atributo | Tipo | Obrig. | Descrição / Domínio |
@@ -646,7 +693,9 @@ Convenções: **PK** chave primária · **FK** chave estrangeira · **UK** únic
 | id | INT **PK** | ✔ | |
 | pedido_id | INT **FK**→PEDIDO UK | ✔ | |
 | entregador_id | INT **FK**→ENTREGADOR | ✔ | |
-| saiu_em | DATAHORA | ✔ | Dispara "Saiu para entrega" |
+| enviada_em | DATAHORA | ✔ | Quando a loja enviou a entrega ao WhatsApp do entregador; a entrega nasce aqui (revisão de 14/11) |
+| token_hash | TEXTO(64) UK | ✔ | Hash do token do link da entrega. O token em si só existe no link, para que um vazamento do banco não abra entregas. Deixa de valer quando `resultado` é preenchido (RF-76) |
+| saiu_em | DATAHORA | — | Dispara "Saiu para entrega". Nulo até o entregador tocar em "Saí para entrega" (antes da revisão de 14/11 era obrigatório) |
 | entregue_em | DATAHORA | — | |
 | resultado | ENUM{Sucesso, Insucesso} | — | Nulo = em curso |
 | motivo_insucesso | TEXTO(200) | — | Obrigatório se `Insucesso` |

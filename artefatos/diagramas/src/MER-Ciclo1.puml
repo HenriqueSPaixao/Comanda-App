@@ -28,6 +28,8 @@ entity LOJA {
   pedido_minimo
   tempo_preparo_padrao_min
   horario_funcionamento
+  ultimo_numero_dia
+  data_ultimo_numero
 }
 entity ZONA_ENTREGA {
   * id <<PK>>
@@ -40,6 +42,7 @@ entity CARDAPIO {
   * id <<PK>>
   --
   loja_id <<FK,UK>>
+  regra_meio_a_meio
 }
 entity CATEGORIA {
   * id <<PK>>
@@ -57,6 +60,7 @@ entity ITEM_CARDAPIO {
   preco
   foto_url
   disponivel
+  admite_meio_a_meio
 }
 entity COMBO {
   * id <<PK>>
@@ -74,11 +78,11 @@ entity COMBO_ITEM {
 entity OPCAO_CUSTOMIZACAO {
   * id <<PK>>
   --
-  loja_id <<FK>>
+  cardapio_id <<FK>>
   nome
   tipo
   preco_adicional
-  regra_preco
+  faixa
 }
 entity ITEM_OPCAO {
   * item_cardapio_id <<PK,FK>>
@@ -115,12 +119,15 @@ entity PEDIDO {
   tempo_estimado_min
   taxa_entrega
   observacao
+  forma_pagamento
+  troco_para
 }
 entity LINHA_ITEM {
   * id <<PK>>
   --
   pedido_id <<FK>>
   item_cardapio_id <<FK>>
+  segundo_sabor_id <<FK, meio a meio>>
   quantidade
   preco_unitario
   observacao
@@ -168,6 +175,8 @@ entity ENTREGA {
   --
   pedido_id <<FK,UK>>
   entregador_id <<FK>>
+  enviada_em
+  token_hash <<UK>>
   saiu_em
   entregue_em
   resultado
@@ -191,7 +200,7 @@ LOJA ||--|| CARDAPIO
 LOJA ||--o{ CLIENTE
 LOJA ||--o{ ENTREGADOR
 LOJA ||--o{ PEDIDO
-LOJA ||--o{ OPCAO_CUSTOMIZACAO
+CARDAPIO ||--o{ OPCAO_CUSTOMIZACAO
 CARDAPIO ||--o{ CATEGORIA
 CARDAPIO ||--o{ COMBO
 CATEGORIA ||--o{ ITEM_CARDAPIO
@@ -205,6 +214,7 @@ CLIENTE ||--o{ PEDIDO
 ENDERECO_ENTREGA |o--o{ PEDIDO
 PEDIDO ||--o{ LINHA_ITEM
 ITEM_CARDAPIO ||--o{ LINHA_ITEM
+ITEM_CARDAPIO |o--o{ LINHA_ITEM
 LINHA_ITEM ||--o{ LINHA_CUSTOMIZACAO
 OPCAO_CUSTOMIZACAO ||--o{ LINHA_CUSTOMIZACAO
 PEDIDO ||--o| PAGAMENTO

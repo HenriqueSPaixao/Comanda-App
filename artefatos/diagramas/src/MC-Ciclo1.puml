@@ -24,12 +24,15 @@ class Loja {
   pedidoMinimo: Quantia
   tempoPreparoPadraoMin
   horarioFuncionamento
+  ultimoNumeroDoDia
 }
 class ZonaDeEntrega {
   nome
   taxa: Quantia
 }
-class Cardapio
+class Cardapio {
+  regraMeioAMeio
+}
 class CategoriaDeCardapio {
   nome
   ordemExibicao
@@ -40,6 +43,7 @@ class ItemDeCardapio {
   preco: Quantia
   foto
   disponivel
+  admiteMeioAMeio
 }
 class Combo {
   nome
@@ -49,7 +53,7 @@ class OpcaoDeCustomizacao {
   nome
   tipo
   precoAdicional: Quantia
-  regraDePreco
+  faixa
 }
 class Cliente {
   nome
@@ -70,6 +74,8 @@ class Pedido {
   tempoEstimadoMin
   taxaEntrega: Quantia
   observacao
+  formaDePagamento
+  trocoPara: Quantia
   /subtotal
   /total
 }
@@ -94,6 +100,8 @@ class EtapaDeProducao {
   /estourouSLA
 }
 class Entrega {
+  enviadaEm
+  linkDaEntrega
   saiuEm
   entregueEm
   resultado
@@ -122,11 +130,13 @@ Cardapio "1" -- "*" CategoriaDeCardapio : Organiza-se-em >
 CategoriaDeCardapio "1" -- "*" ItemDeCardapio : Agrupa >
 Cardapio "1" -- "*" Combo : Oferece >
 Combo "*" -- "2..*" ItemDeCardapio : Composto-de >
+Cardapio "1" -- "*" OpcaoDeCustomizacao : Cataloga >
 ItemDeCardapio "*" -- "*" OpcaoDeCustomizacao : Admite >
 Cliente "1" -- "*" Pedido : Faz >
 Cliente "1" -- "*" EnderecoDeEntrega : Possui >
 Pedido "1" -- "1..*" LinhaDeItem : Contem >
 LinhaDeItem "*" -- "1" ItemDeCardapio : Registra-venda-de >
+LinhaDeItem "*" -- "0..1" ItemDeCardapio : Combina-com >
 LinhaDeItem "*" -- "*" OpcaoDeCustomizacao : Aplica >
 Pedido "*" -- "0..1" EnderecoDeEntrega : Entregue-em >
 EnderecoDeEntrega "*" -- "1" ZonaDeEntrega : Situa-se-em >
@@ -142,5 +152,10 @@ legend bottom
   Isolamento multi-tenant (RF-38/39): todo conceito pertence,
   transitivamente via Loja, a exatamente um Tenant.
   "/" = atributo derivado · Quantia = valor monetário (R$)
+  Revisão 14/11/2026 (sincronização com o projeto): Cataloga,
+  tipo Tamanho e regra PrecoFinal, Loja.ultimoNumeroDoDia,
+  Pedido.formaDePagamento/trocoPara, Entrega.enviadaEm/linkDaEntrega.
+  Construção (16/11): meio a meio = 2º item (Combina-com) +
+  Cardapio.regraMeioAMeio; OpcaoDeCustomizacao.faixa; sem regraDePreco.
 endlegend
 @enduml
