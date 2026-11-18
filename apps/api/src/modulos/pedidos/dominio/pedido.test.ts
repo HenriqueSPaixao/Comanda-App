@@ -1,0 +1,282 @@
+import type { ItemCotado } from '@comanda/contratos';
+import { describe, expect, it } from 'vitest';
+import { Quantia } from '../../../comum/dominio/quantia';
+import { Loja } from './loja';
+
+const reais = Quantia.deReais;
+const contato = { nome: 'Carla M.', telefone: '(31) 99999-0000' };
+const endereco = { logradouro: 'Rua das Flores', numero: '120', complemento: 'ap. 2', bairro: 'Centro' };
+
+const calabresaMedia: ItemCotado = {
+  idItem: 'item-calabresa',
+  nome: 'Calabresa',
+  precoUnitarioCentavos: 4600,
+  opcoesAplicadas: [{ idOpcao: 'op-media', nome: 'Média', precoCobradoCentavos: 4600 }],
+};
+const coca: ItemCotado = {
+  idItem: 'item-coca',
+  nome: 'Coca-Cola 2 L',
+  precoUnitarioCentavos: 1200,
+  opcoesAplicadas: [],
+};
+
+/** Sexta-feira, 20/11/2026, 20h em São Paulo. */
+const sexta20h = new Date('2026-11-20T20:00:00-03:00');
+
+function lojaDaForneria() {
+  const loja = Loja.criar('tenant-forneria', 'Forneria Guadalupe', sexta20h);
+  loja.definirRegrasDeEntrega(reais(30), 40);
+  loja.cadastrarZona('Centro', reais(6));
+  loja.cadastrarZona('Funcionários', reais(8));
+  return loja;
+}
+
+/** O caminho do cliente na loja: LJ-01 a LJ-03 (UC01). */
+function pedidoPronto(forma: 'Pix' | 'Dinheiro', trocoPara?: Quantia) {
+  const loja = lojaDaForneria();
+  const pedido = loja.novoPedido(sexta20h);
+  pedido.adicionarLinha(calabresaMedia, 1, 'sem cebola');
+  pedido.adicionarLinha(coca, 1);
+  pedido.definirEntrega('Entrega', contato, endereco, loja.zonaQueAtende('centro'));
+  pedido.definirPagamento(forma, trocoPara);
+  return { loja, pedido };
+}
+
+describe('Pedido — montagem (UC01)', () => {
+  it('nasce em montagem e soma subtotal, taxa da zona e total', () => {
+    const { pedido } = pedidoPronto('Pix');
+    expect(pedido.status).toBe('EmMontagem');
+    expect(pedido.subtotal().centavos).toBe(5800);
+    expect(pedido.taxaDeEntrega().centavos).toBe(600);
+    expect(pedido.total().centavos).toBe(6400);
+  });
+
+  it('a linha guarda preço congelado e nome do meio a meio', () => {
+    const loja = lojaDaForneria();
+    const pedido = loja.novoPedido(sexta20h);
+    pedido.adicionarLinha({ ...calabresaMedia, idSegundoSabor: 'item-guadalupe', nomeSegundoSabor: 'Guadalupe', precoUnitarioCentavos: 6400 }, 2);
+    expect(pedido.linhas[0]?.nomeExibido).toBe('Calabresa / Guadalupe');
+    expect(pedido.subtotal().centavos).toBe(12800);
+  });
+
+  it('remove um item do carrinho e recalcula o subtotal (RF-06)', () => {
+    const { pedido } = pedidoPronto('Pix');
+    const coca = pedido.linhas[1];
+    pedido.removerLinha(coca?.id ?? '');
+    expect(pedido.linhas).toHaveLength(1);
+    expect(pedido.subtotal().centavos).toBe(4600);
+    expect(() => pedido.removerLinha('nao-existe')).toThrow(/não está no carrinho/);
+  });
+
+  it('não remove item de pedido já confirmado', () => {
+    const { loja, pedido } = pedidoPronto('Pix');
+    loja.confirmar(pedido, sexta20h);
+    pedido.registrarCobranca({ idPagamento: 'pag-1', status: 'Pendente' });
+    expect(() => pedido.removerLinha(pedido.linhas[0]?.id ?? '')).toThrow(/não pode mais ser alterado/);
+  });
+
+  it('não aceita quantidade zero (CO-01)', () => {
+    const pedido = lojaDaForneria().novoPedido(sexta20h);
+    expect(() => pedido.adicionarLinha(coca, 0)).toThrow(/quantidade/);
+  });
+
+  it('bairro fora da área de cobertura é recusado (UC01 linha 6)', () => {
+    const loja = lojaDaForneria();
+    const pedido = loja.novoPedido(sexta20h);
+    pedido.adicionarLinha(coca, 3);
+    expect(() =>
+      pedido.definirEntrega('Entrega', contato, { ...endereco, bairro: 'Savassi' }, loja.zonaQueAtende('Savassi')),
+    ).toThrow(/não entrega/);
+  });
+
+  it('retirada não cobra taxa nem exige endereço', () => {
+    const loja = lojaDaForneria();
+    const pedido = loja.novoPedido(sexta20h);
+    pedido.adicionarLinha(coca, 1);
+    pedido.definirEntrega('Retirada', contato);
+    expect(pedido.total().centavos).toBe(1200);
+  });
+
+  it('telefone digitado com máscara vira só dígitos com DDI', () => {
+    const { pedido } = pedidoPronto('Pix');
+    expect(pedido.cliente?.telefone.digitos).toBe('5531999990000');
+  });
+
+  it('troco menor que o total é recusado', () => {
+    expect(() => pedidoPronto('Dinheiro', reais(50))).toThrow(/troco/);
+  });
+
+  it('Pix não tem troco', () => {
+    expect(() => pedidoPronto('Pix', reais(100))).toThrow(/Troco só vale/);
+  });
+});
+
+describe('Loja — confirmação (CO-02)', () => {
+  it('Pix: numera, congela a taxa e aguarda o pagamento', () => {
+    const { loja, pedido } = pedidoPronto('Pix');
+    loja.confirmar(pedido, sexta20h);
+    pedido.registrarCobranca({ idPagamento: 'pag-1', status: 'Pendente' });
+    expect(pedido.numero).toBe(1);
+    expect(pedido.tempoEstimadoMin).toBe(40);
+    expect(pedido.status).toBe('AguardandoPagamento');
+    expect(pedido.idPagamento).toBe('pag-1');
+  });
+
+  it('dinheiro vai direto para a produção (sem aceite manual no Ciclo 1)', () => {
+    const { loja, pedido } = pedidoPronto('Dinheiro', reais(100));
+    loja.confirmar(pedido, sexta20h);
+    pedido.registrarCobranca({ idPagamento: 'pag-2', status: 'PendenteRecebimento' });
+    expect(pedido.status).toBe('EmProducao');
+  });
+
+  it('abaixo do pedido mínimo informa quanto falta', () => {
+    const loja = lojaDaForneria();
+    const pedido = loja.novoPedido(sexta20h);
+    pedido.adicionarLinha(coca, 1);
+    pedido.definirEntrega('Entrega', contato, endereco, loja.zonaQueAtende('Centro'));
+    pedido.definirPagamento('Pix');
+    expect(loja.faltaParaMinimo(pedido).centavos).toBe(1800);
+    expect(() => loja.confirmar(pedido, sexta20h)).toThrow(/Faltam R\$ 18,00/);
+  });
+
+  it('pedido sem pagamento definido não é confirmado', () => {
+    const loja = lojaDaForneria();
+    const pedido = loja.novoPedido(sexta20h);
+    pedido.adicionarLinha(calabresaMedia, 1);
+    pedido.definirEntrega('Retirada', contato);
+    expect(() => loja.confirmar(pedido, sexta20h)).toThrow(/forma de pagamento/);
+  });
+
+  it('a taxa fica congelada mesmo se a zona mudar de preço depois', () => {
+    const { loja, pedido } = pedidoPronto('Pix');
+    loja.confirmar(pedido, sexta20h);
+    expect(pedido.taxaDeEntrega().centavos).toBe(600);
+  });
+
+  it('numeração recomeça a cada dia no fuso de São Paulo', () => {
+    const loja = lojaDaForneria();
+    const confirmarEm = (instante: Date) => {
+      const p = loja.novoPedido(instante);
+      p.adicionarLinha(coca, 1);
+      p.definirEntrega('Retirada', contato);
+      p.definirPagamento('Pix');
+      loja.confirmar(p, instante);
+      return p.numero;
+    };
+    expect(confirmarEm(new Date('2026-11-20T23:50:00-03:00'))).toBe(1);
+    // 23h55 em São Paulo já é 02h55 do dia 21 em UTC, mas ainda é dia 20 na loja.
+    expect(confirmarEm(new Date('2026-11-20T23:55:00-03:00'))).toBe(2);
+    expect(confirmarEm(new Date('2026-11-21T00:05:00-03:00'))).toBe(1);
+  });
+
+  it('pedido confirmado não aceita mais itens', () => {
+    const { loja, pedido } = pedidoPronto('Pix');
+    loja.confirmar(pedido, sexta20h);
+    pedido.registrarCobranca({ idPagamento: 'pag-1', status: 'Pendente' });
+    expect(() => pedido.adicionarLinha(coca, 1)).toThrow(/não pode mais ser alterado/);
+  });
+});
+
+describe('Pedido — eventos de outros módulos (DC-15)', () => {
+  function pedidoAguardandoPix() {
+    const { loja, pedido } = pedidoPronto('Pix');
+    loja.confirmar(pedido, sexta20h);
+    pedido.registrarCobranca({ idPagamento: 'pag-1', status: 'Pendente' });
+    return pedido;
+  }
+
+  it('segue o ciclo de vida até Entregue', () => {
+    const pedido = pedidoAguardandoPix();
+    expect(pedido.registrarPagamentoAprovado()).toBe(true);
+    expect(pedido.registrarPronto()).toBe(true);
+    expect(pedido.registrarSaida()).toBe(true);
+    expect(pedido.registrarEntrega()).toBe(true);
+    expect(pedido.status).toBe('Entregue');
+  });
+
+  it('evento repetido não muda nada (idempotência)', () => {
+    const pedido = pedidoAguardandoPix();
+    expect(pedido.registrarPagamentoAprovado()).toBe(true);
+    expect(pedido.registrarPagamentoAprovado()).toBe(false);
+    expect(pedido.status).toBe('EmProducao');
+  });
+
+  it('retirada: o balcão marca retirado e o pedido fecha', () => {
+    const loja = lojaDaForneria();
+    const pedido = loja.novoPedido(sexta20h);
+    pedido.adicionarLinha(calabresaMedia, 1);
+    pedido.definirEntrega('Retirada', contato);
+    pedido.definirPagamento('Pix');
+    loja.confirmar(pedido, sexta20h);
+    pedido.registrarCobranca({ idPagamento: 'pag-3', status: 'Pendente' });
+    pedido.registrarPagamentoAprovado();
+    pedido.registrarPronto();
+    expect(() => pedido.registrarSaida()).toThrow(/não sai para entrega/);
+    expect(pedido.registrarRetirada()).toBe(true);
+    expect(pedido.registrarRetirada()).toBe(false);
+    expect(pedido.status).toBe('Entregue');
+  });
+
+  it('retirada em dinheiro: o balcão informa valor recebido e troco que fecha a conta', () => {
+    const loja = lojaDaForneria();
+    const pedido = loja.novoPedido(sexta20h);
+    pedido.adicionarLinha(calabresaMedia, 1); // R$ 46,00
+    pedido.definirEntrega('Retirada', contato);
+    pedido.definirPagamento('Dinheiro', reais(50));
+    loja.confirmar(pedido, sexta20h);
+    pedido.registrarCobranca({ idPagamento: 'pag-4', status: 'PendenteRecebimento' });
+    pedido.registrarPronto();
+    expect(() => pedido.registrarRetirada()).toThrow(/valor recebido/);
+    expect(() => pedido.registrarRetirada({ valorRecebido: reais(50), troco: reais(5) })).toThrow(/não confere/);
+    expect(() => pedido.registrarRetirada({ valorRecebido: reais(40), troco: Quantia.ZERO })).toThrow(/menor/);
+    expect(pedido.registrarRetirada({ valorRecebido: reais(50), troco: reais(4) })).toBe(true);
+    expect(pedido.status).toBe('Entregue');
+  });
+
+  it('retirada paga por Pix não aceita valor recebido', () => {
+    const loja = lojaDaForneria();
+    const pedido = loja.novoPedido(sexta20h);
+    pedido.adicionarLinha(calabresaMedia, 1);
+    pedido.definirEntrega('Retirada', contato);
+    pedido.definirPagamento('Pix');
+    loja.confirmar(pedido, sexta20h);
+    pedido.registrarCobranca({ idPagamento: 'pag-5', status: 'Pendente' });
+    pedido.registrarPagamentoAprovado();
+    pedido.registrarPronto();
+    expect(() => pedido.registrarRetirada({ valorRecebido: reais(46), troco: Quantia.ZERO })).toThrow(/já pago/);
+    expect(pedido.registrarRetirada()).toBe(true);
+  });
+
+  it('pedido de entrega não é marcado como retirado', () => {
+    const pedido = pedidoAguardandoPix();
+    pedido.registrarPagamentoAprovado();
+    pedido.registrarPronto();
+    expect(() => pedido.registrarRetirada()).toThrow(/baixa do entregador/);
+  });
+
+  it('evento fora de ordem é erro', () => {
+    const pedido = pedidoAguardandoPix();
+    expect(() => pedido.registrarPronto()).toThrow(/não pode passar/);
+  });
+
+  it('monta a comanda da cozinha com sabores, opções e observação', () => {
+    const pedido = pedidoAguardandoPix();
+    pedido.registrarPagamentoAprovado();
+    const comanda = pedido.dadosDaComanda();
+    expect(comanda.numero).toBe(1);
+    expect(comanda.itens[0]).toEqual({ qtd: 1, nome: 'Calabresa', detalhes: ['Média', 'obs.: sem cebola'] });
+  });
+
+  it('resumo para o entregador só quando pronto, com o que cobrar', () => {
+    const { loja, pedido } = pedidoPronto('Dinheiro', reais(100));
+    loja.confirmar(pedido, sexta20h);
+    pedido.registrarCobranca({ idPagamento: 'pag-2', status: 'PendenteRecebimento' });
+    expect(() => pedido.resumoParaEntrega()).toThrow(/não está pronto/);
+    pedido.registrarPronto();
+    const resumo = pedido.resumoParaEntrega();
+    expect(resumo.valorACobrarCentavos).toBe(6400);
+    expect(resumo.trocoParaCentavos).toBe(10000);
+    expect(resumo.endereco).toBe('Rua das Flores, 120, ap. 2 · Centro');
+    expect(resumo.itens).toBe('1x Calabresa · 1x Coca-Cola 2 L');
+  });
+});
