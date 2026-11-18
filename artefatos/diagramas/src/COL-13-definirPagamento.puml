@@ -1,0 +1,36 @@
+@startuml COL-13-definirPagamento
+!include _estilo-colaboracao.iuml
+title DC-13 · definirPagamento — serviço Pedidos\nUC01 linhas 7–8 e UC04 linha 1 · origem: LJ-03, campos F e G
+
+label " " as ini
+rectangle "<u>:ControladorDePedidos</u>" as ctrl
+rectangle "<u>:RepositorioDePedidos</u>" as repP
+rectangle "<u>p : Pedido</u>" as p
+rectangle "<u>e : EnderecoDeEntrega</u>" as e
+rectangle "<u>z : ZonaDeEntrega</u>" as z
+rectangle "<u>:RepositorioDeLojas</u>" as repL
+rectangle "<u>loja : Loja</u>" as loja
+
+ini --> ctrl : definirPagamento(idPedido, forma, trocoPara)
+ctrl --> repP : 1: p := obter(idPedido) : Pedido\n6: salvar(p)
+ctrl --> p : 2: definirPagamento(forma, trocoPara)\n3: t := total() : Quantia
+p --> p : 2.1: [forma = Dinheiro] t := total()\n3.1: s := subtotal()
+p --> e : 3.2: [tipo = Entrega] taxa := taxaDaZona() : Quantia
+e --> z : 3.2.1: taxa := taxa() : Quantia
+ctrl --> repL : 4: loja := obter() : Loja
+ctrl --> loja : 5: tempo := tempoEstimado(p) : Inteiro
+
+note bottom of p
+  Forma e troco ficam no Pedido até a
+  confirmação: o Pagamento só nasce em
+  confirmarPedido, no serviço Pagamentos
+  (DC-16). Troco menor que o total →
+  exceção (2.1).
+end note
+note bottom of loja
+  Tempo estimado simples (RF-22 parcial):
+  tempo de preparo padrão da loja.
+  Volta para a tela o resumo: subtotal,
+  taxa, total e tempo (linha 8).
+end note
+@enduml

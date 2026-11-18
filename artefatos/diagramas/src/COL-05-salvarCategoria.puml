@@ -1,0 +1,23 @@
+@startuml COL-05-salvarCategoria
+!include _estilo-colaboracao.iuml
+title DC-05 · salvarCategoria — serviço Cardápio\nUC09 linhas 3–4 · origem: PN-01, botão F
+
+label " " as ini
+rectangle "<u>:ControladorDoCardapio</u>" as ctrl
+rectangle "<u>:RepositorioDeCardapios</u>" as rep
+rectangle "<u>c : Cardapio</u>" as c
+collections "<u>:CategoriaDeCardapio</u>" as cats
+rectangle "<u>cat : CategoriaDeCardapio</u>" as cat
+
+ini --> ctrl : salvarCategoria(idCategoria, nome, ordemExibicao)
+ctrl --> rep : 1: c := obter() : Cardapio\n3: salvar(c)
+ctrl --> c : 2: salvarCategoria(idCategoria, nome, ordemExibicao)
+c --> cat : 2.1a: [idCategoria nulo] «create» criar(nome, ordemExibicao)\n2.2b: [existente] alterar(nome, ordemExibicao)
+c --> cats : 2.2a: [idCategoria nulo] adicionar(cat)\n2.1b: [existente] cat := buscar(idCategoria)
+
+note bottom of cat
+  Caminho a: categoria nova.
+  Caminho b: categoria existente.
+  Nome vazio → exceção, nada é salvo.
+end note
+@enduml

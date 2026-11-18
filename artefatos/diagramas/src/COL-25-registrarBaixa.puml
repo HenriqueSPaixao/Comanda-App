@@ -1,0 +1,35 @@
+@startuml COL-25-registrarBaixa
+!include _estilo-colaboracao.iuml
+title DC-25 · registrarBaixa — serviço Entregas\nUC17 linhas 5–6 · CO-06 · origem: EN-01, botão J
+
+label " " as ini
+rectangle "<u>:ControladorDeEntregas</u>" as ctrl
+rectangle "<u>:RepositorioDeEntregas</u>" as rep
+rectangle "<u>e : Entrega</u>" as e
+rectangle "<u>b : BaixaDePagamento</u>" as b
+rectangle "<u>:PublicadorDeEventos</u>" <<mensageria>> as pub
+
+ini --> ctrl : registrarBaixa(token, valorRecebido, troco)
+ctrl --> rep : 1: e := obterPorToken(token) : Entrega\n3: salvar(e)
+ctrl --> e : 2: concluir(valorRecebido, troco, agora)
+e --> b : 2.1: «create» criar(tipoBaixa, valorRecebido, troco, agora)
+ctrl --> pub : 4: publicar(EntregaConcluida(e.idPedido, e.idPagamento,\nb.tipoBaixa, valorRecebido, troco))
+
+note bottom of e
+  CO-06: entregueEm := agora e
+  resultado = Sucesso. Entrega não
+  iniciada → exceção. Depois de
+  concluir, o token expira (RF-76).
+end note
+note bottom of b
+  CO-06: baixa criada e associada à
+  Entrega (Registra) e ao Pagamento
+  pelo idPagamento (Dá-baixa-em).
+  Pix: JaPagoOnline, valorRecebido = 0.
+  Dinheiro: RecebidoDinheiro.
+end note
+note bottom of pub
+  Pagamentos passa a Recebido (DC-18);
+  Pedidos passa a Entregue (DC-15, 2d).
+end note
+@enduml

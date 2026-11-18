@@ -1,0 +1,52 @@
+@startuml COL-14-confirmarPedido
+!include _estilo-colaboracao.iuml
+title DC-14 · confirmarPedido — serviço Pedidos\nUC01 linhas 9–10 · CO-02 · origem: LJ-03, botão I
+
+label " " as ini
+rectangle "<u>:ControladorDePedidos</u>" as ctrl
+rectangle "<u>:RepositorioDePedidos</u>" as repP
+rectangle "<u>:RepositorioDeLojas</u>" as repL
+rectangle "<u>loja : Loja</u>" as loja
+rectangle "<u>p : Pedido</u>" as p
+rectangle "<u>e : EnderecoDeEntrega</u>" as e
+rectangle "<u>z : ZonaDeEntrega</u>" as z
+rectangle "<u>:PagamentosRemoto</u>" <<serviço remoto>> as pag
+rectangle "<u>:PublicadorDeEventos</u>" <<mensageria>> as pub
+
+ini --> ctrl : confirmarPedido(idPedido)
+ctrl --> repP : 1: p := obter(idPedido) : Pedido\n6: salvar(p)
+ctrl --> repL : 2: loja := obter() : Loja
+ctrl --> loja : 3: confirmar(p)
+loja --> loja : 3.1: validar(p)\n3.2: n := proximoNumero() : Inteiro\n3.3: tempo := tempoEstimado(p) : Inteiro
+loja --> p : 3.4: confirmar(n, tempo, agora)
+p --> e : 3.4.1: [tipo = Entrega] taxa := taxaDaZona() : Quantia
+e --> z : 3.4.1.1: taxa := taxa() : Quantia
+ctrl --> pag : 4: cob := solicitarCobranca(p.id, p.total(), p.forma, p.trocoPara) : Cobranca
+ctrl --> p : 5: registrarCobranca(cob)
+ctrl --> pub : 7: [p.status = EmProducao] publicar(PedidoAptoParaProducao(p))
+
+note bottom of loja
+  validar: pedido com ≥ 1 linha, endereço
+  coberto e subtotal ≥ pedido mínimo (Entrega).
+  Falha → exceção e nada muda (exceções do CO-02).
+end note
+note bottom of p
+  CO-02 — 3.4: número, data/hora e tempo
+  estimado definidos; taxaEntrega recebe
+  cópia congelada da taxa da zona (0 na
+  retirada). 5: guarda o idPagamento;
+  Pix → AguardandoPagamento,
+  Dinheiro → EmProducao (sem aceite manual).
+end note
+note bottom of pag
+  Chama solicitarCobranca (DC-16): o Pagamento
+  nasce no serviço Pagamentos com valor = total.
+  Pix devolve o QR. Idempotente por idPedido:
+  repetir após falha devolve a mesma cobrança.
+end note
+note bottom of pub
+  O evento leva número, itens, observações e
+  tempo para a fila da cozinha (DC-19). Pix só
+  entra na fila depois do webhook (DC-15, 2a).
+end note
+@enduml

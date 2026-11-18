@@ -1,0 +1,29 @@
+@startuml TELA-PN-03
+title PN-03 · Fila de pedidos — painel da loja (UC16 consulta; UC17 linha 1), opção C "lista"
+salt
+{+
+  {* <b>Comanda</b> · Forneria Guadalupe | <b>Fila</b> | Cardápio }
+  ==
+  { [<b>Todos</b>] | [Em preparo] | [Prontos] | <b>(A)</b> }
+  {
+    {#
+      <b>Pos.</b> | <b>Nº</b> | <b>Cliente</b> | <b>Status</b> | <b>Tempo</b> | <b>Valor</b>
+      1 | 1039 | Ana S. | Em preparo | 24 min | R$ 119,00
+      2 | 1041 | João P. | No forno | 11 min | R$ 92,00
+      3 | 1042 | Carla M. | Novo | 3 min | R$ 64,00
+      — | 1038 | Pedro L. | <b>Pronto</b> | 2 min | R$ 80,00
+      — | 1040 | Lia R. · retirada | <b>Pronto</b> | 5 min | R$ 49,00
+    } | <b>(B)</b> | {+
+      { <b>Pedido nº 1038</b> · Pronto | <b>(C)</b>
+        Pedro L. · (31) 98888-1111 | .
+        Av. Brasil, 455 · Funcionários | .
+        1x Sertaneja média · 1x Guaraná 2 L | .
+        Dinheiro · troco para R$ 100,00 | . }
+      ..
+      { [ Enviar ao entregador ] | <b>(D)</b> }
+      { <i>Retirada no dinheiro:</i> recebido "R$ 50,00" · troco R$ 1,00 | <b>(F)</b> }
+      { <i>Pedido de retirada:</i> [ Marcar como retirado ] | <b>(E)</b> }
+    }
+  }
+}
+@enduml

@@ -1,0 +1,23 @@
+@startuml TELA-PN-02
+title PN-02 · Item do cardápio — painel da loja (UC09, linhas 3–4)
+salt
+{+
+  {* <b>Comanda</b> · Forneria Guadalupe | Fila | <b>Cardápio</b> }
+  ==
+  <b>Editar item</b>
+  {
+    Nome | "Calabresa                    " | <b>(A)</b>
+    Descrição | "(texto do cardápio impresso)  " | <b>(B)</b>
+    Categoria | ^Pizzas tradicionais   ^ | <b>(C)</b>
+    Faixa de tamanhos | ^Tradicionais · P 43 · M 46 · G 49^ | <b>(D)</b>
+    Foto | [ Enviar foto ] | <b>(E)</b>
+  }
+  ..
+  { <b>Opções admitidas</b> | <b>(F)</b>
+    [X] Pode ser um dos sabores do meio a meio | .
+    [X] Borda Catupiry · + R$ 10,00 | .
+    [ ] Borda Catupiry com pimenta biquinho | . }
+  { <i>Escolha a faixa de tamanhos ou informe o preço.</i> | <b>(G)</b> }
+  { [   Salvar   ] | [ Cancelar ] | <b>(H)</b> e <b>(I)</b> }
+}
+@enduml

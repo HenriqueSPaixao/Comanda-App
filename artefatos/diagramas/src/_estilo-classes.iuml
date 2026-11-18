@@ -1,0 +1,20 @@
+' Estilo comum dos diagramas de classes de projeto (Larman cap. 21)
+skinparam shadowing false
+skinparam roundCorner 0
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+skinparam titleFontSize 13
+skinparam classAttributeIconSize 0
+skinparam ArrowColor black
+skinparam class {
+  BackgroundColor white
+  BorderColor black
+  StereotypeFontSize 10
+}
+skinparam note {
+  BackgroundColor #FFFDE7
+  BorderColor #888888
+  FontSize 10
+}
+hide circle
+hide empty members

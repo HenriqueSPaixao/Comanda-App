@@ -1,0 +1,45 @@
+@startuml COL-12-definirEntrega
+!include _estilo-colaboracao.iuml
+title DC-12 · definirEntrega — serviço Pedidos\nUC01 linhas 5–6 · origem: LJ-03, campos A a E
+
+label " " as ini
+rectangle "<u>:ControladorDePedidos</u>" as ctrl
+rectangle "<u>:RepositorioDePedidos</u>" as repP
+rectangle "<u>:RepositorioDeLojas</u>" as repL
+rectangle "<u>loja : Loja</u>" as loja
+collections "<u>:ZonaDeEntrega</u>" as zonas
+rectangle "<u>p : Pedido</u>" as p
+rectangle "<u>c : Cliente</u>" as cli
+rectangle "<u>e : EnderecoDeEntrega</u>" as e
+
+ini --> ctrl : definirEntrega(idPedido, tipo,\nendereco, contato)
+ctrl --> repP : 1: p := obter(idPedido) : Pedido\n5: salvar(p)
+ctrl --> repL : 2: loja := obter() : Loja
+ctrl --> loja : 3: [tipo = Entrega] z := zonaQueAtende(endereco.bairro) : ZonaDeEntrega\n6: falta := faltaParaMinimo(p) : Quantia
+loja --> zonas : 3.1: z := buscar(bairro)
+ctrl --> p : 4: definirEntrega(tipo, endereco, contato, z)
+p --> cli : 4.1: «create» criar(contato.nome, contato.telefone)
+p --> e : 4.2: [tipo = Entrega] «create» criar(endereco, z)
+loja --> p : 6.1: s := subtotal() : Quantia
+
+note bottom of zonas
+  z nulo → fora da área de cobertura:
+  exceção, a tela mostra o aviso J
+  (curso alternativo, linha 6).
+end note
+note bottom of e
+  O endereço fica associado à zona
+  (Situa-se-em). Retirada não cria
+  endereço (Entregue-em 0..1).
+end note
+note bottom of cli
+  Captura mínima de cliente do Ciclo 1:
+  só nome e telefone, sem conta
+  (14 §4; UC02 vem no Ciclo 2).
+end note
+note bottom of loja
+  falta > 0 (só para Entrega) → a tela
+  bloqueia o botão I e mostra quanto
+  falta (curso alternativo, linha 6).
+end note
+@enduml

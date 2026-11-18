@@ -1,0 +1,42 @@
+@startuml COL-22-enviarEntrega
+!include _estilo-colaboracao.iuml
+title DC-22 · enviarEntrega — serviço Entregas\nUC17 linha 1 · RF-75 · origem: PN-04, botão D
+
+label " " as ini
+rectangle "<u>:ControladorDeEntregas</u>" as ctrl
+rectangle "<u>:PedidosRemoto</u>" <<serviço remoto>> as ped
+rectangle "<u>:RepositorioDeEntregadores</u>" as repE
+rectangle "<u>e : Entrega</u>" as e
+rectangle "<u>:RepositorioDeEntregas</u>" as rep
+rectangle "<u>:CanalDeEnvio</u>" <<interface>> as canal
+
+ini --> ctrl : enviarEntrega(idPedido, nomeEntregador, telefoneEntregador)
+ctrl --> ped : 1: r := obterResumoParaEntrega(idPedido) : ResumoParaEntrega
+ctrl --> repE : 2: ent := obterOuCriar(telefoneEntregador, nomeEntregador) : Entregador
+ctrl --> e : 3: «create» criar(r, ent)
+e --> e : 3.1: token := gerarToken()\n3.2: linkRota := montarLinkDeRota(r.endereco)
+ctrl --> rep : 4: salvar(e)
+ctrl --> canal : 5: url := prepararEnvio(e) : URL
+
+note bottom of ped
+  Resumo com endereço, itens, total,
+  forma de pagamento, troco e idPagamento.
+  Pedido que não está Pronto → exceção.
+end note
+note bottom of repE
+  Sem cadastro formal no Ciclo 1: nome e
+  telefone digitados viram o registro do
+  entregador (UC11 é do Ciclo 3).
+end note
+note bottom of e
+  O link de rota é uma busca no Maps
+  pelo endereço em texto, sem
+  geocodificação (14 §5.1).
+end note
+note bottom of canal
+  Ciclo 1: modo link (wa.me). A tela abre o
+  WhatsApp da loja com a mensagem pronta e
+  o operador toca em enviar; custo zero
+  (RF-77, regra 1).
+end note
+@enduml

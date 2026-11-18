@@ -1,0 +1,45 @@
+@startuml IMP-02-implantacao-alvo
+!include _estilo-arquitetura.iuml
+left to right direction
+title Disposição física ALVO — serviços separados (quando os sinais de migração aparecerem)\nmesmas imagens OCI; muda só onde e como rodam
+
+node "Clientes, cozinha, balcão,\nentregador, provedor\n(navegadores)" as USR
+
+node "Cluster de containers (Kubernetes gerenciado, ou PaaS / Cloud Run)" as K8S {
+  node "Ingress / API Gateway\n(HTTPS, roteamento por caminho)" as ING
+  node "plataforma\n(N cópias)" as sPLA
+  node "cardapio\n(N cópias)" as sCAR
+  node "pedidos\n(N cópias)" as sPED
+  node "pagamentos\n(N cópias)" as sPAG
+  node "cozinha + tempo real\n(N cópias)" as sCOZ
+  node "entregas\n(N cópias)" as sENT
+  node "Observabilidade\n(métricas, logs, rastreamento)" as OBS
+}
+
+node "RabbitMQ\n(broker de eventos, gerenciado)" as MQ
+node "Redis\n(WebSocket entre cópias)" as RD
+database "PostgreSQL gerenciado\n1 banco por serviço" as PG
+cloud "Mercado Pago" as MP
+
+USR --> ING : HTTPS + WSS
+ING --> sPLA
+ING --> sCAR
+ING --> sPED
+ING --> sPAG
+ING --> sCOZ
+ING --> sENT
+sPED --> sCAR : HTTP (cotar)
+sPED --> sPAG : HTTP (solicitarCobranca)
+sENT --> sPED : HTTP (resumo)
+K8S --> MQ : eventos\n(publica / assina)
+K8S --> PG : cada serviço\nno seu banco
+sCOZ --> RD : sessões WebSocket
+sPAG --> MP : HTTPS
+MP --> ING : webhook
+
+note bottom of MQ
+  A outbox de cada serviço passa a
+  entregar ao broker em vez do
+  distribuidor interno.
+end note
+@enduml

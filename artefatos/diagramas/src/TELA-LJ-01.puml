@@ -1,0 +1,19 @@
+@startuml TELA-LJ-01
+title LJ-01 · Cardápio — loja do cliente (UC01, linhas 1–2)
+salt
+{+
+  { <b>FORNERIA GUADALUPE</b> | <b>(A)</b>
+    Aberto · 40–50 min · mínimo R$ 30,00 | . }
+  ==
+  { [Especiais] | [<b>Tradicionais</b>] | [Doces] | [Bebidas] | <b>(B)</b> }
+  ..
+  <b>PIZZAS TRADICIONAIS</b> · P R$ 43 · M R$ 46 · G R$ 49
+  {
+    [ foto ] | <b>Calabresa</b> | a partir de R$ 43,00 | [ + ] | <b>(C)</b>
+    [ foto ] | <b>Portuguesa</b> | a partir de R$ 43,00 | [ + ] | .
+    [ foto ] | <b>Marguerita</b> | <i>Esgotado hoje</i> | . | <b>(D)</b>
+  }
+  ..
+  { [  2 itens · Ver carrinho · R$ 58,00  ] | <b>(E)</b> }
+}
+@enduml

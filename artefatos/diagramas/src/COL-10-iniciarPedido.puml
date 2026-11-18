@@ -1,0 +1,29 @@
+@startuml COL-10-iniciarPedido
+!include _estilo-colaboracao.iuml
+title DC-10 · iniciarPedido — serviço Pedidos\nUC01 linha 1 · origem: abrir LJ-01
+
+label " " as ini
+rectangle "<u>:ControladorDePedidos</u>" as ctrl
+rectangle "<u>:RepositorioDeLojas</u>" as repL
+rectangle "<u>loja : Loja</u>" as loja
+rectangle "<u>p : Pedido</u>" as p
+rectangle "<u>:RepositorioDePedidos</u>" as repP
+
+ini --> ctrl : iniciarPedido()
+ctrl --> repL : 1: loja := obter() : Loja
+ctrl --> loja : 2: p := novoPedido() : Pedido
+loja --> p : 2.1: «create» criar()
+ctrl --> repP : 3: salvar(p)
+
+note bottom of p
+  Nasce com status = EmMontagem
+  (é o "carrinho", modelo conceitual §1.2).
+  O idPedido volta para a tela, que o guarda
+  na sessão do navegador.
+end note
+note bottom of loja
+  O cardápio exibido em LJ-01 vem de
+  consultarCardapio (DC-04), no serviço
+  Cardápio, chamado em paralelo.
+end note
+@enduml

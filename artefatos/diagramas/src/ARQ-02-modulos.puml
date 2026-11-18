@@ -1,0 +1,52 @@
+@startuml ARQ-02-modulos
+!include _estilo-arquitetura.iuml
+title Partições — os 6 módulos do back-end e como conversam (Ciclo 1)\nLarman §22.6–22.8 · preto tracejado = dependência por Fachada · cinza = fluxo de evento (publicar-assinar)
+
+package "Plataforma" as PLA {
+}
+package "Cardápio" as CAR {
+}
+package "Pedidos" as PED {
+}
+package "Pagamentos" as PAG {
+}
+package "Cozinha" as COZ {
+}
+package "Entregas" as ENT {
+}
+package "Contratos compartilhados\n(dados «dado» e eventos)" as CON {
+}
+PED ..> CAR : cotar\n«Fachada»
+PED ..> PAG : solicitarCobranca\n«Fachada»
+ENT ..> PED : obterResumoParaEntrega\n«Fachada»
+
+PLA -[#888888]-> CAR : TenantProvisionado
+PLA -[#888888]-> PED : TenantProvisionado
+PED -[#888888]-> COZ : PedidoAptoParaProducao\nPedidoRetirado
+ENT -[#888888]-> COZ : EntregaIniciada
+PAG -[#888888]-> PED : PagamentoAprovado
+COZ -[#888888]-> PED : PedidoPronto
+ENT -[#888888]-> PED : EntregaIniciada\nEntregaConcluida
+ENT -[#888888]-> PAG : EntregaConcluida
+PED -[#888888]-> PAG : PedidoRetirado
+
+PLA ..> CON
+CAR ..> CON
+PED ..> CON
+PAG ..> CON
+COZ ..> CON
+ENT ..> CON
+
+note bottom of CON
+  Única coisa que os módulos compartilham:
+  os tipos de dados que atravessam a Fachada
+  e os eventos. Nenhum módulo importa classe
+  interna de outro (regra checada no build).
+end note
+note right of PAG
+  Evento não é dependência: quem
+  publica não conhece quem assina.
+  Quem assina depende só do contrato
+  do evento.
+end note
+@enduml

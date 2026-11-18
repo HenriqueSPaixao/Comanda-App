@@ -1,0 +1,17 @@
+@startuml TELA-CP-01
+title CP-01 · Novo contratante — console do provedor (UC20, linhas 1–2)
+salt
+{+
+  {* <b>Comanda</b> · Console do provedor | Tenants | <b>Novo contratante</b> }
+  ==
+  {
+    Nome do contratante | "Forneria Guadalupe Ltda.     " | <b>(A)</b>
+    CNPJ ou CPF | "00.000.000/0001-00      " | <b>(B)</b>
+    Nome da loja | "Forneria Guadalupe          " | <b>(C)</b>
+    Endereço de acesso | { "forneria          " | .comanda.app } | <b>(D)</b>
+  }
+  ..
+  { [     Criar tenant     ] | <b>(E)</b> }
+  { <i>Tenant criado: forneria.comanda.app</i> | <b>(F)</b> }
+}
+@enduml

@@ -1,7 +1,7 @@
 # Artefatos — Comanda / Forneria Guadalupe
 
 > Referência metodológica: **Craig Larman, _Utilizando UML e Padrões_ (1ª edição, Bookman, 2000)**.
-> Fase atual do processo: **Analisar (1) concluída** (caps. 1–14; falta apenas o cap. 15, que é a transição para Projetar).
+> Fase atual do processo: **Construir (1) em andamento**. Projetar (1) concluída (caps. 15–17, 20–22 e esquema físico do cap. 38); GRASP (caps. 18–19) adiado. Caps. 23–24: camada de domínio programada e testada ([20](20-construcao-dominio.md)).
 >
 > 📌 **Plano de todo o processo** (todos os artefatos até o fim + entregáveis C1–C4 / IEEE 830 / ISO 42010): [04-plano-de-artefatos.md](04-plano-de-artefatos.md).
 
@@ -49,6 +49,12 @@ Conforme **Figura 3.2** (Cap. 3) e **§5.2 / §5.8** (Cap. 5):
 | 12 | **Diagramas de Sequência do Sistema (DSS)** + operações do sistema | [12-diagramas-sequencia-sistema.md](12-diagramas-sequencia-sistema.md) | Larman cap. 13 |
 | 13 | **Contratos de Operação** (CO-01…CO-07) | [13-contratos-operacao.md](13-contratos-operacao.md) | Larman cap. 14 |
 | 14 | **Plano de Iteração — Ciclo 1** (escopo congelado, versões dos CdU, simplificações/objetivos/hipóteses) | [14-plano-iteracao-ciclo1.md](14-plano-iteracao-ciclo1.md) | Larman cap. 8 (+ §7.5.1/§7.6) |
+| 15 | **Casos de Uso Reais — Ciclo 1** (transição análise→projeto, 12 telas com *widgets* por letra, inventário de telas) | [15-casos-de-uso-reais.md](15-casos-de-uso-reais.md) | Larman caps. 15–16 |
+| 16 | **Diagramas de Colaboração — Ciclo 1** (26 diagramas, serviços, eventos, verificação dos contratos) | [16-diagramas-colaboracao.md](16-diagramas-colaboracao.md) | Larman cap. 17 |
+| 17 | **Visibilidade e Classes de Projeto — Ciclo 1** (visibilidade de cada ligação, 6 diagramas de classes, um por serviço) | [17-classes-de-projeto.md](17-classes-de-projeto.md) | Larman caps. 20–21 |
+| 18 | **Arquitetura: Camadas, Pacotes e Disposição Física** (decisões de stack e de implantação, camadas, módulos, regras de fronteira, implantação atual e alvo) | [18-arquitetura-camadas-implantacao.md](18-arquitetura-camadas-implantacao.md) | Larman cap. 22 |
+| 19 | **Esquema Físico do Banco** (PostgreSQL 18, schema por módulo, UUID, RLS por tenant, outbox/inbox; SQL executável e testado) | [19-esquema-fisico-banco.md](19-esquema-fisico-banco.md) · [migracoes/](../apps/api/migracoes/) | Larman cap. 38 (atividade 6 da fase Projetar) |
+| 20 | **Construção — Mapeamento para Código e Camada de Domínio** (decisões da construção, ordem de implementação, mudanças no projeto, 65 testes) | [20-construcao-dominio.md](20-construcao-dominio.md) · [código](../apps/api/src/) | Larman caps. 23–24 |
 
 Fonte dos requisitos brutos: [../requisitos_forneria_guadalupe.md](../requisitos_forneria_guadalupe.md).
 
@@ -56,12 +62,11 @@ Fonte dos requisitos brutos: [../requisitos_forneria_guadalupe.md](../requisitos
 
 | Artefato | Capítulo | Observação |
 |---|---|---|
-| Casos de uso reais + protótipos de telas | Cap. 16 | Fase Projetar (1) — próximo passo. |
-| Diagramas de Interação (colaboração/sequência de objetos) | Cap. 17 | Realizam os Contratos via GRASP (cap. 18). |
-| Diagramas de Classes de Projeto | Cap. 21 | — |
-| Arquitetura C1–C4 (Implantação, Pacotes, Componentes, BD físico) | Caps. 22, 29, 36, 38 | Fase 3 do [plano](04-plano-de-artefatos.md). |
+| GRASP: revisão das responsabilidades | Caps. 18–19 | Adiado por decisão de 14/11/2026. |
+| Rodadas 2 a 6 do Ciclo 1 (pedido, Pix, cozinha, entrega, cadastro e login) | Fase Construir (1) | Próximo: rodada 2, pedido. Ver [20 §7](20-construcao-dominio.md). |
+| Componentes (C3) e montagem do documento 42010 | Caps. 29, 36 | Fase 3 do [plano](04-plano-de-artefatos.md); a base de C1 e C2 já está no [18](18-arquitetura-camadas-implantacao.md). |
 | Orçamento / Cronograma | (gestão) | Fora do escopo técnico. |
 
-> **Posição:** Fase **Analisar (1) concluída** (caps. 1–14, escopo Ciclo 1), **sem lacunas de capítulo** — o cap. 8 (Plano de Iteração) foi fechado retroativamente pelo artefato 14. Próxima etapa: **cap. 15–16 (Projetar)**.
+> **Posição:** Fase **Analisar (1) concluída** (caps. 1–14). Fase **Projetar (1)** com caps. 15–17 e 20–22 feitos ([15](15-casos-de-uso-reais.md), [16](16-diagramas-colaboracao.md), [17](17-classes-de-projeto.md), [18](18-arquitetura-camadas-implantacao.md)). GRASP (caps. 18–19) adiado. Stack: TypeScript; implantação: monólito modular. Esquema físico pronto e testado ([19](19-esquema-fisico-banco.md)). Fase **Construir (1)** em rodadas, um caso de uso de ponta a ponta por vez ([20 §7](20-construcao-dominio.md)): rodada 1, o **cardápio**, já roda no Docker (loja e painel). Próxima: **pedido**.
 >
 > A numeração dos artefatos segue a **ordem de produção**, não a dos capítulos: por isso o artefato 14 (cap. 8) vem depois do 13 (cap. 14).

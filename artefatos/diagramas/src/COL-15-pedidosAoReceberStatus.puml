@@ -1,0 +1,36 @@
+@startuml COL-15-pedidosAoReceberStatus
+!include _estilo-colaboracao.iuml
+title DC-15 · aoReceber(evento de outro serviço) — serviço Pedidos\nUC04, UC16, UC17 · CO-03, CO-05, CO-06 · origem: eventos de DC-17, DC-21, DC-24 e DC-25
+
+label " " as ini
+rectangle "<u>:ControladorDePedidos</u>" as ctrl
+rectangle "<u>p : Pedido</u>" as p
+rectangle "<u>:RepositorioDePedidos</u>" as rep
+rectangle "<u>:PublicadorDeEventos</u>" <<mensageria>> as pub
+rectangle "<u>:CanalTempoReal</u>" <<push>> as canal
+
+ini --> ctrl : aoReceber(e)
+ctrl --> rep : 1: p := obter(e.idPedido) : Pedido\n3: [mudou] salvar(p)
+ctrl --> p : 2a: [e = PagamentoAprovado] mudou := registrarPagamentoAprovado()\n2b: [e = PedidoPronto] mudou := registrarPronto()\n2c: [e = EntregaIniciada] mudou := registrarSaida()\n2d: [e = EntregaConcluida] mudou := registrarEntrega()
+ctrl --> pub : 4: [caminho 2a e mudou] publicar(PedidoAptoParaProducao(p))
+ctrl --> canal : 5: [mudou] notificar(StatusDoPedido(p.id, p.status))
+
+note bottom of p
+  Cada registrar só avança se o status atual
+  permitir: AguardandoPagamento → EmProducao
+  → Pronto → SaiuParaEntrega → Entregue.
+  Evento repetido devolve mudou = falso e
+  nada é salvo nem publicado (idempotência).
+end note
+note bottom of canal
+  5 atualiza a tela do cliente (LJ-04 troca
+  "Aguardando pagamento" por "Pagamento
+  confirmado") sem recarregar a página.
+end note
+note bottom of pub
+  Pós-condições atendidas aqui:
+  2a → CO-03 (EmProducao)
+  2b → CO-05 (Pronto)
+  2d → CO-06 (Entregue)
+end note
+@enduml

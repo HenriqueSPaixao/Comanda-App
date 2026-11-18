@@ -1,0 +1,45 @@
+@startuml CLS-01-plataforma
+!include _estilo-classes.iuml
+title Classes de projeto — serviço Plataforma (Ciclo 1)\nfonte: DC-01, DC-02
+
+class ControladorDaPlataforma {
+  +provisionarTenant(dados : DadosDoContratante, dominio : Texto)
+  +definirAcessoInicial(idTenant : Inteiro, emailDoGestor : Texto) : Texto
+}
+class RepositorioDeTenants {
+  +dominioLivre(dominio : Texto) : Booleano
+  +obter(id : Inteiro) : Tenant
+  +salvar(t : Tenant)
+}
+class PublicadorDeEventos <<mensageria>> {
+  +publicar(e : Evento)
+}
+class Tenant {
+  -id : Inteiro
+  -nome : Texto
+  -documento : Documento
+  -dominio : Texto
+  -status : StatusDoTenant
+  -dataCadastro : DataHora
+  +criarAcessoDoGestor(email : Texto) : Texto
+}
+class ContaDeAcesso {
+  -email : Texto
+  -papel : Papel
+  -hashDaSenha : Texto
+  -trocarNoProximoAcesso : Booleano
+  +senhaTemporaria() : Texto
+}
+
+ControladorDaPlataforma --> "1" RepositorioDeTenants : Usa
+ControladorDaPlataforma --> "1" PublicadorDeEventos : Usa
+ControladorDaPlataforma ..> Tenant
+Tenant "1" --> "*" ContaDeAcesso : Possui
+
+note right of ContaDeAcesso
+  Classe nova do projeto (não está no
+  modelo conceitual). Só o hash da senha
+  é guardado; a senha temporária existe
+  apenas na criação.
+end note
+@enduml

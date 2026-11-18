@@ -1,0 +1,47 @@
+@startuml ARQ-03-modulo-pedidos
+!include _estilo-arquitetura.iuml
+title Estrutura interna de um módulo — exemplo: Pedidos\nclasses do diagrama de classes de projeto (CLS-03) distribuídas pelas camadas
+
+package "pedidos" as M {
+  package "api" as A {
+    rectangle "RotasDePedidos\n(HTTP)" as R
+    rectangle "AssinanteDePedidos\n(eventos de outros módulos)" as S
+  }
+  package "aplicacao" as AP {
+    rectangle "ControladorDePedidos\n«Fachada do módulo»" as C
+  }
+  package "dominio" as D {
+    rectangle "Loja · ZonaDeEntrega · Pedido\nLinhaDeItem · Cliente · EnderecoDeEntrega" as DOM
+  }
+  package "infra" as I {
+    rectangle "RepositorioDePedidos\nRepositorioDeLojas" as REP
+    rectangle "CardapioRemoto\nPagamentosRemoto" as REM
+    rectangle "PublicadorDeEventos (outbox)\nCanalTempoReal" as PUB
+  }
+}
+package "contratos" as CON {
+}
+package "cardapio · pagamentos\n(Fachadas)" as OUT {
+}
+database "schema pedidos\n(usuário próprio no PostgreSQL)" as DB
+
+R ..> C
+S ..> C
+C ..> DOM
+C ..> REP
+C ..> REM
+C ..> PUB
+REP ..> DOM
+REP ..> DB
+PUB ..> DB
+REM ..> OUT : monólito: chamada interna\ndistribuído: HTTP
+C ..> CON
+S ..> CON
+
+note right of REM
+  Separar o módulo depois é trocar
+  só esta peça (e o distribuidor de
+  eventos): o domínio e o controlador
+  não mudam.
+end note
+@enduml

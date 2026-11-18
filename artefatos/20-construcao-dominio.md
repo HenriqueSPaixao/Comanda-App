@@ -1,0 +1,221 @@
+# Construção — Mapeamento para Código e Camada de Domínio — Ciclo 1 (Comanda / Forneria Guadalupe)
+
+> Artefato dos **Capítulos 23 e 24 (Larman, 1ª ed.)**: Mapeando Projetos para Código · A Solução Programada. Primeiro passo da fase **Construir (1)**.
+> Entradas: [classes de projeto](17-classes-de-projeto.md) (definições de classes) e [diagramas de colaboração](16-diagramas-colaboracao.md) (corpos dos métodos), como manda o §23.1.
+> **Código:** [`apps/api/src/`](../apps/api/src/), com os contratos em [`packages/contratos/`](../packages/contratos/). **75 testes de unidade e 4 de integração passando**, checagem de tipos limpa (§6). O cardápio já roda de ponta a ponta no Docker (§8).
+
+## 1. Onde estamos na fase Construir
+
+O livro divide a fase Construir de um ciclo em seis atividades, cuja "ordem e paralelismo variam bastante" (figura da p. 290):
+
+| # | Atividade | Situação |
+|---|---|:--:|
+| 1 | Implementar definições de classes e interfaces | ✅ camada de domínio dos 6 módulos |
+| 2 | Implementar métodos | ✅ camada de domínio |
+| 3 | Implementar janelas | 🟡 LJ-01 e PN-01 rodando (§8); as demais telas do [15](15-casos-de-uso-reais.md) nas próximas rodadas |
+| 4 | Implementar relatórios | — não há relatórios no Ciclo 1 |
+| 5 | Implementar o esquema do banco | ✅ migração 0001, aplicada na subida do container (§8) |
+| 6 | Escrever código de teste | ✅ 75 testes de unidade e de fronteira + 4 de integração com o banco |
+
+Como no cap. 24, este passo programa **só a camada de domínio**: as classes que representam o negócio, sem banco, HTTP ou telas.
+
+## 2. Decisões da construção
+
+| # | Decisão | Quem decidiu | Motivo |
+|---|---|---|---|
+| **CO-D1** | **Monorepo pnpm no mesmo repositório**: `apps/api` (back), `apps/web` (PWAs, a seguir), `packages/contratos` | Dono do produto | Diagramas e código andam juntos, o que facilita a sincronização que o §23.2.2 pede. O pnpm é rígido com dependências e ajuda a manter as fronteiras. |
+| **CO-D2** | **Nomes do código em português**, iguais aos diagramas | Dono do produto | Rastreabilidade direta: `Pedido.adicionarLinha` no código = `adicionarLinha` no DC-11. Termos das bibliotecas ficam em inglês. |
+| **CO-D3** | **Domínio primeiro, com testes**, do menos para o mais acoplado (§23.10) | Dono do produto | É a ordem do livro e valida as regras de negócio antes de banco e telas. |
+| **CO-D4** | **Kysely** como biblioteca de persistência | Dono do produto | Os repositórios montam os objetos à mão (o *Database Broker* do §38.10) e o domínio fica sem nada do banco. Entra na próxima etapa. |
+| **CO-D5** | **Meio a meio: o 2º sabor é outro item do cardápio**; a regra do preço (`MaiorValor` ou `Media`) é configuração do cardápio | Dono do produto | O teste do preço mostrou que o preço do 2º sabor muda com o tamanho ([10 §6](10-modelo-conceitual.md)). |
+| **CO-D6** | **Faixa de tamanhos** na opção do catálogo ("Tradicionais", "Especiais") | Consequência da CO-D5 | Para o 2º sabor achar "o mesmo tamanho" na sua faixa, o nome do tamanho ("Média") se repete entre faixas. Achado pelo teste. |
+| **CO-D7** | **Dinheiro em centavos inteiros** (classe `Quantia`) | Padrão técnico | O §23.4.1 mostra o livro trocando `Quantidade` por `float`; aqui não, porque ponto flutuante perde centavos. |
+| **CO-D8** | **Ids gerados pelo domínio** (`novoId()`, UUID v7) | Padrão técnico | O objeto tem id desde o `criar`, como o OID do §38.9; o evento já pode citá-lo antes de salvar. |
+| **CO-D9** | **CNPJ alfanumérico aceito** | Obrigação legal | A Receita Federal emite CNPJ com letras desde julho de 2026. A validação foi conferida com o exemplo oficial `12.ABC.345/01DE-35`. |
+| **CO-D10** | **Na baixa em dinheiro, o troco tem de fechar a conta**: troco = valor recebido − valor do pedido | Dono do produto (confirmado em 16/11) | Evita baixa com valores que não batem na reconciliação. Na tela EN-01, o troco é calculado sozinho a partir do valor recebido. |
+| **CO-D11** | **Regras de fronteira checadas por um teste**, sem ferramenta nova | Padrão técnico | O teste lê os imports e falha se um módulo usar o interior de outro (R1) ou se o domínio depender de fora. Foi provado com um import proibido temporário. |
+| **CO-D12** | **Remover item do carrinho** (`removerItem`, DC-27) | Dono do produto | O RF-06 pede "adicionar, remover e quantidade", e nenhuma operação de remover tinha sido projetada. Mudar a quantidade = remover e adicionar de novo. |
+| **CO-D13** | **O pronto sai da faixa do KDS quando o pedido sai para entrega ou é retirado.** Na retirada, o balcão marca "retirado" (`registrarRetirada`, DC-28) e a Cozinha despacha a comanda (DC-29) | Dono do produto | A faixa de prontos crescia sem fim. Também fecha o pedido de retirada, que não tinha como chegar a Entregue. |
+| **CO-D14** | **Retirada paga em dinheiro: ao marcar retirado, o balcão informa o valor recebido e o troco**, com a mesma regra da CO-D10. O evento `PedidoRetirado` leva os valores e Pagamentos registra o recebimento (DC-18) | Dono do produto (17/11) | Sem isso, o pagamento em dinheiro de uma retirada ficava pendente para sempre: o recebimento só era registrado na baixa do entregador. A conferência é feita no Pedido, antes do evento, para Pagamentos nunca receber valores que não fecham. |
+
+## 3. Como o projeto vira código (§23.4–23.5)
+
+| Elemento do projeto | Como fica no TypeScript | Exemplo |
+|---|---|---|
+| Classe do diagrama de classes de projeto | `class` exportada, um arquivo por classe | `ItemDeCardapio` → `cardapio/dominio/item-de-cardapio.ts` |
+| Atributo privado (`-`) | campo `private` ou `readonly` | `Pedido.estado.status` |
+| Método público (`+`) | método público | `Pedido.registrarPronto(): boolean` |
+| Mensagem `«create» criar(...)` (§23.4.1) | `static criar(...)` com construtor privado | `LinhaDeItem.criar(cotado, qtd, obs)` |
+| Objeto que volta do banco (materialização, §38.12) | `static reconstituir(estado)`, usado só pelo repositório | `Loja.reconstituir(...)` |
+| Associação com navegação (nome de papel, §23.4.3) | atributo com o nome do papel | `Entrega.entregador`, `EnderecoDeEntrega.zona` |
+| Multiplicidade `*` (§23.7) | lista (`Array`) | `Cardapio.categorias`, `Pedido.linhas` |
+| Mensagens de um diagrama de colaboração (§23.5) | corpo do método, na ordem da numeração | DC-08 → `Cardapio.cotar` (abaixo) |
+| Exceção de contrato | `ErroDeDominio` com código estável | `ABAIXO_DO_MINIMO`, `FORA_DA_COBERTURA` |
+| Objeto de valor `«dado»` | `interface` em `@comanda/contratos` | `ItemCotado`, `ResumoParaEntrega` |
+
+**Do diagrama ao método.** As mensagens 2.1 a 2.6 do DC-08 viram, na ordem, os passos de `Cardapio.cotar`:
+
+```ts
+cotar(idItem, idsOpcoes, idSegundoSabor?) {
+  const item = this.item(idItem);                                   // 2.1
+  const escolhidas = idsOpcoes.map((id) => item.opcaoAdmitida(id)); // 2.2*
+  let preco = tamanho ? tamanho.aplicar(item.preco) : item.preco;   // 2.3
+  if (idSegundoSabor) {
+    const segundo = this.item(idSegundoSabor);                      // 2.4
+    const p2 = segundo.precoNoTamanho(tamanho?.nome);               // 2.5
+    preco = regra === 'MaiorValor' ? Quantia.maior(preco, p2) : Quantia.media(preco, p2);
+  }
+  for (const o of escolhidas) if (o.tipo !== 'Tamanho') preco = o.aplicar(preco); // 2.6*
+  ...
+}
+```
+
+## 4. Ordem de implementação (§23.10)
+
+Do menos para o mais acoplado, como na Figura 23.11:
+
+| # | Classe | Depende de |
+|---|---|---|
+| 1 | `ErroDeDominio`, `Quantia`, `Telefone`, `novoId`, `diaNaLoja` (`comum/dominio`) | nada |
+| 2 | `OpcaoDeCustomizacao` | Quantia |
+| 3 | `ItemDeCardapio` | Opção |
+| 4 | `CategoriaDeCardapio` | Item |
+| 5 | `Cardapio` | Categoria, Opção, `ItemCotado` |
+| 6 | `ZonaDeEntrega`, `Cliente` | Quantia, Telefone |
+| 7 | `EnderecoDeEntrega`, `LinhaDeItem` | Zona, `ItemCotado` |
+| 8 | `Pedido` | Linha, Cliente, Endereço |
+| 9 | `Loja` | Pedido, Zona |
+| 10 | `Pagamento` | Quantia |
+| 11 | `EtapaDeProducao` → `ComandaDeProducao` → `FilaDeProducao` | `DadosDaComanda` |
+| 12 | `Entregador`, `BaixaDePagamento` → `Entrega` | `ResumoParaEntrega` |
+| 13 | `Documento`, `ContaDeAcesso` → `Tenant` | — |
+
+## 5. Mudanças em relação ao projeto (§23.6)
+
+"Mudanças ocorrerão inevitavelmente durante a programação" (§23.5.2). O que mudou, e onde o projeto foi atualizado:
+
+| Mudança | Motivo | Atualizado em |
+|---|---|---|
+| Meio a meio como 2º item; `regraMeioAMeio` no `Cardapio`; `admiteMeioAMeio` no item; `faixa` na opção; sai `regraDePreco` | CO-D5 e CO-D6 | [10 §6](10-modelo-conceitual.md), [11](11-mer-dicionario-dados.md), [CLS-02](diagramas/CLS-02-cardapio.png), [CLS-03](diagramas/CLS-03-pedidos.png), [DC-08](diagramas/COL-08-cotar.png), [DC-11](diagramas/COL-11-adicionarItem.png), [SQL](../apps/api/migracoes/0001-esquema-ciclo1.sql), telas [PN-02](diagramas/TELA-PN-02.png) e [LJ-02](diagramas/TELA-LJ-02.png), [glossário](02-glossario.md), [CO-01](13-contratos-operacao.md) |
+| `cotar` saiu de `ItemDeCardapio` para `Cardapio` | Com o meio a meio, a cotação envolve dois itens; quem conhece os dois é o cardápio | CLS-02, DC-08 |
+| Métodos novos para a carga inicial: `Cardapio.cadastrarOpcao`, `Loja.definirRegrasDeEntrega`, `Loja.cadastrarZona`, `FilaDeProducao.definirTemposPrevistos` | Configurar a loja (UC10) é do Ciclo 2; no Ciclo 1 os dados entram por carga | CLS-02, CLS-03 |
+| `Pedido.dadosDaComanda()` e `Pedido.resumoParaEntrega()` | Montam o conteúdo do evento para a Cozinha (DC-14, 7) e o resumo para Entregas (DC-22, 1) | CLS-03 |
+| `Pedido.taxaDeEntrega()` e `LinhaDeItem.nomeExibido()` | Auxiliares para o resumo e a comanda | CLS-03 |
+| `Entrega.criar` devolve o token uma vez; `Entrega.hashDoToken` é estático | Só o hash é guardado (DF do [19](19-esquema-fisico-banco.md)) | — (detalhe interno) |
+| `ContaDeAcesso.verificarSenha`; `Pagamento.comoCobranca` | Login do gestor (próxima etapa) e resposta do DC-16 | — (detalhe interno) |
+| `CNPJ` alfanumérico | CO-D9 | [glossário](02-glossario.md), [11](11-mer-dicionario-dados.md), [SQL](../apps/api/migracoes/0001-esquema-ciclo1.sql) |
+| `Pedido.removerLinha`; operação `removerItem` | CO-D12 | [12](12-diagramas-sequencia-sistema.md), [DSS-UC01](diagramas/DSS-UC01.png), [DC-27](diagramas/COL-27-removerItem.png), [CLS-03](diagramas/CLS-03-pedidos.png), tela [LJ-03](diagramas/TELA-LJ-03.png) (botão K), [15](15-casos-de-uso-reais.md) |
+| `Pedido.registrarRetirada` (com valor recebido e troco no dinheiro, CO-D14); `FilaDeProducao.despachar` e `ComandaDeProducao.despachar`; evento `PedidoRetirado` (Cozinha e Pagamentos assinam); Cozinha assina `EntregaIniciada`; `registrarSaida` recusa pedido de retirada | CO-D13, CO-D14 | [DC-18](diagramas/COL-18-pagamentosAoReceberEntrega.png), [CLS-04](diagramas/CLS-04-pagamentos.png), [12](12-diagramas-sequencia-sistema.md), [DSS-UC16](diagramas/DSS-UC16.png), [DC-28](diagramas/COL-28-registrarRetirada.png), [DC-29](diagramas/COL-29-cozinhaAoDespachar.png), [CLS-03](diagramas/CLS-03-pedidos.png), [CLS-05](diagramas/CLS-05-cozinha.png), [ARQ-02](diagramas/ARQ-02-modulos.png), telas [PN-03](diagramas/TELA-PN-03.png) (botão E) e [KD-01](diagramas/TELA-KD-01.png), [SQL](../apps/api/migracoes/0001-esquema-ciclo1.sql) (`despachada_em`), [15](15-casos-de-uso-reais.md), [16](16-diagramas-colaboracao.md) |
+
+Os diagramas CLS-01 e CLS-06 não foram redesenhados: as mudanças neles são métodos auxiliares (lista acima). Ficam para a sincronização do início do Ciclo 2 (§23.2.2).
+
+## 6. A solução programada (cap. 24)
+
+```
+Comanda-App/
+├─ package.json, pnpm-workspace.yaml, tsconfig.base.json
+├─ packages/contratos/src/index.ts     dados e eventos entre módulos
+└─ apps/api/src/
+   ├─ comum/dominio/                   Quantia, Telefone, ErroDeDominio, novoId, diaNaLoja
+   ├─ modulos/
+   │  ├─ plataforma/dominio/           Tenant, ContaDeAcesso, Documento
+   │  ├─ cardapio/dominio/             Cardapio, CategoriaDeCardapio, ItemDeCardapio, OpcaoDeCustomizacao
+   │  ├─ pedidos/dominio/              Loja, Pedido, LinhaDeItem, Cliente, EnderecoDeEntrega, ZonaDeEntrega
+   │  ├─ pagamentos/dominio/           Pagamento
+   │  ├─ cozinha/dominio/              FilaDeProducao, ComandaDeProducao, EtapaDeProducao
+   │  └─ entregas/dominio/             Entrega, Entregador, BaixaDePagamento
+   └─ fronteiras.test.ts               regras de fronteira (R1)
+```
+
+**Ferramentas:** Node.js 24, TypeScript 7, Vitest 5, pnpm 10 (pelo corepack).
+
+**Como rodar:**
+
+```
+corepack pnpm install
+corepack pnpm test        # 73 testes
+corepack pnpm typecheck   # checagem de tipos
+```
+
+> O `corepack enable` precisa de permissão de administrador nesta máquina. Sem ele, use o prefixo `corepack` como acima. Com ele (rodando uma vez num terminal como administrador), basta `pnpm test`.
+
+**Testes (17/11/2026): 73 passando.**
+
+| Arquivo | Testes | O que garante |
+|---|---:|---|
+| `cardapio.test.ts` | 18 | Preço por tamanho, borda, meio a meio pelo maior valor e pela média com o cardápio real; esgotado; tamanho obrigatório; faixas; categorias |
+| `pedido.test.ts` | 26 | Subtotal, taxa da zona e total; remover item; cobertura; pedido mínimo com o valor que falta; troco; numeração diária no fuso de São Paulo (pedido às 23h55); Pix × dinheiro; ciclo de vida e idempotência dos eventos; retirada no balcão, com valor recebido e troco no dinheiro; comanda e resumo para o entregador |
+| `pagamento.test.ts` | 6 | Webhook idempotente; transação única; troco que fecha a conta |
+| `fila-de-producao.test.ts` | 8 | Fila em ordem de chegada; evento repetido; Preparando → No forno → pronta; tempo real das etapas; alerta de SLA; pronto sai da faixa ao sair ou ser retirado |
+| `entrega.test.ts` | 6 | Só o hash do token; link de rota; baixa Pix e dinheiro; não concluir sem sair; insucesso fecha o link |
+| `tenant.test.ts` | 7 | CPF, CNPJ numérico e alfanumérico; domínio; senha temporária guardada só como hash |
+| `fronteiras.test.ts` | 2 | Nenhum módulo usa o interior de outro; o domínio não depende de fora |
+
+## 7. Próximos passos
+
+Decisão do dono do produto (17/11/2026): construir o Ciclo 1 **um caso de uso de ponta a ponta por vez** (banco, API e telas), em vez de camada por camada. Assim, cada rodada termina com algo que se abre no navegador.
+
+| Rodada | O que entra |
+|---|---|
+| ✅ **1. Cardápio** | UC09 + consulta do UC01: banco, API, telas LJ-01 e PN-01 (§8) |
+| **2. Pedido** | Montar o carrinho e confirmar (UC01): telas LJ-02 a LJ-04, módulo Pedidos, horário e regras da loja |
+| **3. Pix** | Pagamento com webhook (UC04), outbox e distribuidor de eventos |
+| **4. Cozinha** | KDS em tempo real (UC16), WebSocket, fila do painel |
+| **5. Entrega** | Link do WhatsApp (UC17) |
+| **6. Cadastro de restaurantes e login** | UC20 e login do gestor; antes de qualquer publicação na internet |
+
+## 8. Rodada 1 — cardápio de ponta a ponta (17/11/2026)
+
+**O que roda:** `docker compose up --build` sobe os três containers da [disposição física atual](18-arquitetura-camadas-implantacao.md) (§8.1):
+
+| Container | O que faz |
+|---|---|
+| `banco` | PostgreSQL 18 |
+| `api` | Aplica a migração 0001, define as senhas dos papéis de módulo e faz a carga inicial; depois sobe o NestJS |
+| `web` | Caddy: serve as telas e repassa `/api` para a API, mantendo o endereço de onde vem o restaurante |
+
+- **Loja (LJ-01):** http://forneria.localhost:8080, com o cardápio real da Forneria lido do banco (4 categorias, 10 itens, tamanhos em 2 faixas e 8 bordas).
+- **Painel (PN-01):** http://forneria.localhost:8080/painel. Marcar "Esgotado hoje" tira o item da vitrine; a loja mostra a mudança em até 15 s ou quando o cliente volta para a aba.
+
+**Camadas implementadas** (artefato 18 §4), para os módulos Plataforma e Cardápio:
+
+| Camada | Arquivos |
+|---|---|
+| `api` | `RotasDoCardapio`, `RotasDaPlataforma`, resolvedor do restaurante pelo endereço (RF-39), filtro de erros (domínio → 422, entrada → 400, conflito → 409) |
+| `aplicacao` | `ControladorDoCardapio`: a Fachada, uma transação por operação do sistema (DC-04 a DC-08) |
+| `infra` | `RepositorioDeCardapios` e `RepositorioDeTenants` com Kysely. Cada transação liga o restaurante no banco (`set_config`), o que ativa o isolamento por linha. Bloqueio otimista pela coluna `versao` |
+| ferramentas | `migrar.ts` (migrações, senhas dos papéis, carga inicial) e `carga-inicial-forneria.ts` |
+
+**Decisões técnicas desta rodada** (dentro da stack já escolhida; nenhuma muda produto):
+
+| # | Decisão | Motivo |
+|---|---|---|
+| CO-T1 | O SQL do [19](19-esquema-fisico-banco.md) virou a migração `apps/api/migracoes/0001-esquema-ciclo1.sql`, aplicada pelo `Migrator` do Kysely | Um lugar só para o esquema; o banco guarda quais migrações já rodaram |
+| CO-T2 | Senhas dos papéis de banco definidas na subida, a partir do `.env` (gerado por `corepack pnpm preparar`, fora do git) | Regra de segredos do repositório: nada de senha em código, imagem ou arquivo versionado |
+| CO-T3 | NestJS 12 (ESM) com injeção por `@Inject` explícito; a API é empacotada com esbuild e as dependências de produção entram por `pnpm deploy` | O esbuild não gera os metadados de tipo que o NestJS usaria sozinho; com `@Inject` explícito não precisa |
+| CO-T4 | As telas usam os componentes do design system como estão (scripts com React global), e as cores e fontes são geradas do `tokens.json` no build | Uma fonte só para o visual: mudar o design system muda as telas |
+| CO-T5 | Ids UUID v7 com contador dentro do mesmo milissegundo (RFC 9562) | O cardápio voltava do banco fora da ordem de cadastro; achado ao subir a API |
+| CO-T6 | Painel sem login só com `PAINEL_SEM_LOGIN=true` (vem assim no `.env` local) | Sem a variável, as rotas do painel respondem 401: o atalho não vaza para um servidor por engano |
+| CO-T7 | Containers sem root: API como `node` e Caddy como usuário 1000 | DA-04 do [18](18-arquitetura-camadas-implantacao.md) |
+
+**Testes desta rodada:**
+- `id.test.ts`: os ids saem na ordem de criação;
+- `repositorio-de-cardapios.integracao.test.ts`, contra o PostgreSQL real, em 4 testes:
+  - grava e lê o cardápio inteiro;
+  - um restaurante não enxerga o de outro;
+  - cota o preço com os dados do banco;
+  - a segunda gravação sobre a mesma versão recebe conflito;
+- conferência pelo navegador (Chrome sem janela): esgotar no painel aparece na loja.
+
+**Pendências registradas:**
+
+| Pendência | Quando |
+|---|---|
+| Horário e "aberto/fechado" no cabeçalho da loja (o selo fica escondido até lá) | Rodada 2, com a Loja do módulo Pedidos |
+| Tamanhos e preços das pizzas doces: entraram com preço único | **Confirmar com a Forneria** |
+| Nota das seções de pizza ("Todas com mussarela, molho e orégano, salvo indicação"): o modelo não tem nota por categoria | Quando a Forneria pedir; é um atributo novo em `CategoriaDeCardapio` |
+| Tela PN-02 (editar item e categoria): a API já existe, a tela não | Junto com a configuração da loja (UC10, Ciclo 2) ou antes, se a Forneria precisar |
+| **Fotos** (18/11): só 4 itens têm foto, que são recortes de baixa resolução do Instagram da loja. Guadalupe, Sertaneja e Nutella com M&M seguem o README do design system; a foto de milho, cebola e azeitona (sabor não identificado) foi para a Portuguesa. Por decisão do dono do produto, as pizzas sem foto própria **repetem a mais parecida, provisoriamente** (Calabresa, Camarão, Marguerita e KitKat); bebidas ficam sem foto. Entram pela carga inicial (`ItemDeCardapio.definirFoto`), sem trocar foto já definida | **Confirmar com a Forneria** e pedir as fotos originais; o envio de fotos pelo painel vem com a PN-02 |
+| Capa (forno) e logo da loja no cabeçalho: os arquivos já estão no design system | Com a marca do restaurante (UC21, Ciclo 2) ou antes, se o dono do produto pedir |
+| Manifesto e funcionamento offline da PWA | Antes do piloto |
+| CNPJ e domínio da carga inicial são fictícios | Trocar no cadastro real (rodada 6) |

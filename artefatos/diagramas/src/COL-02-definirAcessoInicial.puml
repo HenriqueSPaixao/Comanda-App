@@ -1,0 +1,22 @@
+@startuml COL-02-definirAcessoInicial
+!include _estilo-colaboracao.iuml
+title DC-02 · definirAcessoInicial — serviço Plataforma\nUC20 linhas 3–4 · origem: CP-02, botão B
+
+label " " as ini
+rectangle "<u>:ControladorDaPlataforma</u>" as ctrl
+rectangle "<u>:RepositorioDeTenants</u>" as rep
+rectangle "<u>t : Tenant</u>" as t
+rectangle "<u>conta : ContaDeAcesso</u>" as conta
+
+ini --> ctrl : definirAcessoInicial(idTenant, emailDoGestor)
+ctrl --> rep : 1: t := obter(idTenant) : Tenant\n3: salvar(t)
+ctrl --> t : 2: senha := criarAcessoDoGestor(emailDoGestor) : Texto
+t --> conta : 2.1: «create» criar(emailDoGestor, papel = Gestor)\n2.2: senha := senhaTemporaria() : Texto
+
+note bottom of conta
+  A senha temporária volta uma única vez
+  para a tela (CP-02, campo D). Só o hash
+  fica guardado; o gestor troca a senha
+  no primeiro acesso ao painel.
+end note
+@enduml

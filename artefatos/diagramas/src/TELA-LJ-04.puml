@@ -1,0 +1,36 @@
+@startuml TELA-LJ-04
+title LJ-04 · Pedido confirmado — loja do cliente (UC01, linha 10; UC04, linhas 2–5)
+salt
+{
+  {+
+    <b>Estado 1 · Pix aguardando</b>
+    ==
+    { <b>Pedido nº 1042</b> | <b>(A)</b>
+      Chega em 40–50 min | . }
+    ..
+    { [      QR Code Pix     ] | <b>(B)</b> }
+    { [  Copiar código Pix  ] | <b>(C)</b> }
+    { <b>Aguardando pagamento...</b> | <b>(D)</b> }
+    ..
+    { 1x Calabresa média | R$ 46,00 | <b>(E)</b>
+      1x Coca-Cola 2 L | R$ 12,00 | .
+      Taxa de entrega | R$ 6,00 | .
+      <b>Total</b> | <b>R$ 64,00</b> | .
+      Rua das Flores, 120 · Centro | . | . }
+  } | . | {+
+    <b>Estado 2 · pago (ou dinheiro)</b>
+    ==
+    { <b>Pedido nº 1042</b> | <b>(A)</b>
+      Chega em 40–50 min | . }
+    ..
+    { <b>Pagamento confirmado</b> | <b>(D)</b>
+      Seu pedido já está na cozinha. | . }
+    ..
+    { 1x Calabresa média | R$ 46,00 | <b>(E)</b>
+      1x Coca-Cola 2 L | R$ 12,00 | .
+      Taxa de entrega | R$ 6,00 | .
+      <b>Total</b> | <b>R$ 64,00</b> | .
+      Rua das Flores, 120 · Centro | . | . }
+  }
+}
+@enduml

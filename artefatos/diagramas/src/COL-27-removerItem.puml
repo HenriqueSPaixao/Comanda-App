@@ -1,0 +1,23 @@
+@startuml COL-27-removerItem
+!include _estilo-colaboracao.iuml
+title DC-27 · removerItem — serviço Pedidos\nUC01 (RF-06) · origem: LJ-03, botão K · acrescentado na construção (16/11/2026)
+
+label " " as ini
+rectangle "<u>:ControladorDePedidos</u>" as ctrl
+rectangle "<u>:RepositorioDePedidos</u>" as rep
+rectangle "<u>p : Pedido</u>" as p
+collections "<u>:LinhaDeItem</u>" as linhas
+rectangle "<u>l : LinhaDeItem</u>" as l
+
+ini --> ctrl : removerItem(idPedido, idLinha)
+ctrl --> rep : 1: p := obter(idPedido) : Pedido\n3: salvar(p)
+ctrl --> p : 2: removerLinha(idLinha)\n4: s := subtotal() : Quantia
+p --> linhas : 2.1: remover(idLinha)\n4.1*: [para cada] l := proxima() : LinhaDeItem
+p --> l : 4.2*: [para cada] st := subtotalLinha() : Quantia
+
+note bottom of p
+  Só em montagem: pedido confirmado
+  não muda mais. Linha que não está
+  no carrinho → exceção.
+end note
+@enduml

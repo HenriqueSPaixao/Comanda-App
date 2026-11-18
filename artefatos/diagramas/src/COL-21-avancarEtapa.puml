@@ -1,0 +1,47 @@
+@startuml COL-21-avancarEtapa
+!include _estilo-colaboracao.iuml
+title DC-21 · avancarEtapa — serviço Cozinha\nUC16 linhas 3–4 · CO-05 · origem: KD-01, botão D
+
+label " " as ini
+rectangle "<u>:ControladorDaCozinha</u>" as ctrl
+rectangle "<u>:RepositorioDeFilas</u>" as rep
+rectangle "<u>fila : FilaDeProducao</u>" as fila
+collections "<u>:ComandaDeProducao</u>" as cmds
+rectangle "<u>cmd : ComandaDeProducao</u>" as cmd
+rectangle "<u>atual : EtapaDeProducao</u>" as atual
+rectangle "<u>nova : EtapaDeProducao</u>" as nova
+collections "<u>:EtapaDeProducao</u>" as etapas
+rectangle "<u>:CanalTempoReal</u>" <<push>> as canal
+rectangle "<u>:PublicadorDeEventos</u>" <<mensageria>> as pub
+
+ini --> ctrl : avancarEtapa(idPedido)
+ctrl --> rep : 1: fila := obter() : FilaDeProducao\n3: salvar(fila)
+ctrl --> fila : 2: pronta := avancar(idPedido, agora) : Booleano
+fila --> cmds : 2.1: cmd := buscar(idPedido)
+fila --> cmd : 2.2: pronta := avancar(agora, temposPrevistos)
+cmd --> atual : 2.2.1: [há etapa aberta] concluir(agora)
+cmd --> nova : 2.2.2: [não é o último avanço]\n«create» criar(proximaEtapa, agora, tempoPrevisto)
+cmd --> etapas : 2.2.3: [não é o último avanço] adicionar(nova)
+ctrl --> canal : 4: notificar(FilaAtualizada)
+ctrl --> pub : 5: [pronta] publicar(PedidoPronto(idPedido))
+
+note bottom of cmd
+  1º toque: cria Preparando.
+  2º: conclui Preparando e cria NoForno.
+  3º: conclui NoForno e a comanda fica
+  pronta (sem nova etapa).
+  Comanda já pronta → exceção (CO-05).
+end note
+note bottom of nova
+  CO-05: EtapaDeProducao criada e associada
+  (Avança-por), iniciadaEm = agora,
+  tempoPrevistoMin da configuração da
+  fila (temposPrevistos, passado em 2.2).
+  2.2.1 define concluidaEm.
+end note
+note bottom of pub
+  Pedido.status = Pronto é registrado
+  pelo serviço Pedidos ao receber o
+  evento (DC-15, caminho 2b).
+end note
+@enduml

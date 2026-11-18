@@ -1,0 +1,43 @@
+@startuml TELA-EN-01
+title EN-01 · Entrega pelo link — entregador, sem login (UC17, linhas 2–6)
+salt
+{
+  {+
+    <b>Estado 1 · antes de sair</b>
+    ==
+    { <b>Pedido nº 1038</b> · Pedro L. | <b>(A)</b> }
+    { Av. Brasil, 455 · Funcionários | <b>(B)</b>
+      [   Abrir rota   ] | <b>(C)</b> }
+    ..
+    { 1x Sertaneja média | <b>(D)</b>
+      1x Guaraná 2 L | . }
+    ..
+    { <b>Cobrar R$ 80,00 em dinheiro</b> | <b>(E)</b>
+      Troco para R$ 100,00 | . }
+    ..
+    { [   Saí para entrega   ] | <b>(F)</b> }
+  } | . | {+
+    <b>Estado 2 · em rota</b>
+    ==
+    <b>Pedido nº 1038</b> · saiu 20:04
+    [   Abrir rota   ]
+    ..
+    { [      Entreguei      ] | <b>(G)</b> }
+    { Valor recebido | "R$ 100,00  " | <b>(H)</b> }
+    { Troco dado | "R$ 20,00   " | <b>(I)</b> }
+    { [  Confirmar entrega  ] | <b>(J)</b> }
+    ..
+    { [ Não consegui entregar ] | <b>(K)</b> }
+  } | . | {+
+    <b>Estado 3 · não consegui</b>
+    ==
+    <b>Pedido nº 1038</b>
+    ..
+    { (X) Cliente ausente | <b>(L)</b>
+      ( ) Endereço não encontrado | .
+      ( ) Cliente recusou | . }
+    ..
+    { [      Registrar      ] | <b>(M)</b> }
+  }
+}
+@enduml

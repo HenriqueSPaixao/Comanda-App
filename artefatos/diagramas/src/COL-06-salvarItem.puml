@@ -1,0 +1,37 @@
+@startuml COL-06-salvarItem
+!include _estilo-colaboracao.iuml
+title DC-06 · salvarItem — serviço Cardápio\nUC09 linhas 3–4 · origem: PN-02, botão H
+
+label " " as ini
+rectangle "<u>:ControladorDoCardapio</u>" as ctrl
+rectangle "<u>:RepositorioDeCardapios</u>" as rep
+rectangle "<u>c : Cardapio</u>" as c
+collections "<u>:CategoriaDeCardapio</u>" as cats
+collections "<u>:OpcaoDeCustomizacao</u>" as ops
+rectangle "<u>cat : CategoriaDeCardapio</u>" as cat
+collections "<u>:ItemDeCardapio</u>" as itens
+rectangle "<u>i : ItemDeCardapio</u>" as i
+
+ini --> ctrl : salvarItem(idCategoria, idItem, dadosDoItem)
+ctrl --> rep : 1: c := obter() : Cardapio\n3: salvar(c)
+ctrl --> c : 2: salvarItem(idCategoria, idItem, dadosDoItem)
+c --> cats : 2.1: cat := buscar(idCategoria) : CategoriaDeCardapio
+c --> ops : 2.2: admitidas := buscar(dadosDoItem.idsOpcoes) : Lista
+c --> cat : 2.3: salvarItem(idItem, dadosDoItem, admitidas)
+cat --> i : 2.3.1a: [idItem nulo] «create» criar(dadosDoItem, admitidas)\n2.3.2b: [existente] alterar(dadosDoItem, admitidas)
+cat --> itens : 2.3.2a: [idItem nulo] adicionar(i)\n2.3.1b: [existente] i := buscar(idItem)
+
+note bottom of i
+  dadosDoItem: nome, descrição, preço,
+  foto e ids das opções admitidas.
+  criar e alterar validam (preço vazio,
+  nome vazio) → exceção, nada é salvo
+  (curso alternativo, linha 4).
+end note
+note bottom of ops
+  Catálogo de opções do cardápio:
+  tamanhos, bordas e sabores do meio
+  a meio. No Ciclo 1 entra por carga
+  inicial, como as zonas.
+end note
+@enduml

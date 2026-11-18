@@ -1,0 +1,15 @@
+@startuml TELA-CP-02
+title CP-02 · Acesso inicial do contratante — console do provedor (UC20, linhas 3–5)
+salt
+{+
+  {* <b>Comanda</b> · Console do provedor | Tenants | <b>Forneria Guadalupe</b> }
+  ==
+  Tenant criado. Defina quem vai administrar a loja.
+  { E-mail do gestor | "gestor@forneria.com.br       " | <b>(A)</b> }
+  { [     Gerar acesso     ] | <b>(B)</b> }
+  ..
+  { Endereço do painel | forneria.comanda.app/painel | <b>(C)</b> }
+  { Senha temporária | <b>K7Q2-M9XA</b> | [ Copiar ] | <b>(D)</b> }
+  <i>A senha aparece só agora. O gestor troca no primeiro acesso.</i>
+}
+@enduml

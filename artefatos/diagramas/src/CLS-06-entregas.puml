@@ -1,0 +1,94 @@
+@startuml CLS-06-entregas
+!include _estilo-classes.iuml
+title Classes de projeto — serviço Entregas (Ciclo 1)\nfonte: DC-22 a DC-26
+
+class ControladorDeEntregas {
+  +enviarEntrega(idPedido : Inteiro, nomeEntregador : Texto, telefoneEntregador : Telefone) : URL
+  +abrirEntrega(token : Texto) : VisaoDaEntrega
+  +iniciarEntrega(token : Texto)
+  +registrarBaixa(token : Texto, valorRecebido : Quantia, troco : Quantia)
+  +registrarInsucesso(token : Texto, motivo : Texto)
+}
+class PedidosRemoto <<serviço remoto>> {
+  +obterResumoParaEntrega(idPedido : Inteiro) : ResumoParaEntrega
+}
+class RepositorioDeEntregadores {
+  +obterOuCriar(telefone : Telefone, nome : Texto) : Entregador
+}
+class RepositorioDeEntregas {
+  +obterPorToken(token : Texto) : Entrega
+  +salvar(e : Entrega)
+}
+interface CanalDeEnvio {
+  +prepararEnvio(e : Entrega) : URL
+}
+class EnvioPorLink {
+  +prepararEnvio(e : Entrega) : URL
+}
+class PublicadorDeEventos <<mensageria>> {
+  +publicar(e : Evento)
+}
+class Entrega {
+  -id : Inteiro
+  -idPedido : Inteiro
+  -idPagamento : Inteiro
+  -numeroDoPedido : Inteiro
+  -cliente : Texto
+  -endereco : Texto
+  -itens : Texto
+  -forma : FormaDePagamento
+  -valorACobrar : Quantia
+  -trocoPara : Quantia
+  -token : Texto
+  -linkRota : Texto
+  -enviadaEm : DataHora
+  -saiuEm : DataHora
+  -entregueEm : DataHora
+  -resultado : ResultadoDaEntrega
+  -motivoInsucesso : Texto
+  +visao() : VisaoDaEntrega
+  +iniciar(agora : DataHora) : Booleano
+  +concluir(valorRecebido : Quantia, troco : Quantia, agora : DataHora)
+  +registrarInsucesso(motivo : Texto, agora : DataHora)
+  -gerarToken() : Texto
+  -montarLinkDeRota(endereco : Texto) : Texto
+}
+class Entregador {
+  -id : Inteiro
+  -nome : Texto
+  -telefone : Telefone
+}
+class BaixaDePagamento {
+  -tipoBaixa : TipoDeBaixa
+  -valorRecebido : Quantia
+  -troco : Quantia
+  -dataHora : DataHora
+}
+class ResumoParaEntrega <<dado>>
+
+ControladorDeEntregas --> "1" PedidosRemoto : Usa
+ControladorDeEntregas --> "1" RepositorioDeEntregadores : Usa
+ControladorDeEntregas --> "1" RepositorioDeEntregas : Usa
+ControladorDeEntregas --> "1" CanalDeEnvio : Usa
+ControladorDeEntregas --> "1" PublicadorDeEventos : Usa
+ControladorDeEntregas ..> Entrega
+ControladorDeEntregas ..> Entregador
+ControladorDeEntregas ..> ResumoParaEntrega
+EnvioPorLink ..|> CanalDeEnvio
+Entrega "*" --> "1" Entregador : Conduzida-por
+Entrega "1" --> "0..1" BaixaDePagamento : Registra
+Entrega ..> ResumoParaEntrega
+
+note right of EnvioPorLink
+  Ciclo 1: monta o link wa.me (custo zero).
+  API oficial e cliente não oficial entram
+  depois como outras implementações de
+  CanalDeEnvio (RF-77).
+end note
+note right of Entrega
+  Nasce no envio (enviadaEm); saiuEm só
+  em iniciar. O token é a credencial do
+  link e deixa de valer ao concluir ou
+  registrar o insucesso.
+end note
+@enduml

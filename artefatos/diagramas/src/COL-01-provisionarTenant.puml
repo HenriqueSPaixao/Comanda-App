@@ -1,0 +1,33 @@
+@startuml COL-01-provisionarTenant
+!include _estilo-colaboracao.iuml
+title DC-01 · provisionarTenant — serviço Plataforma\nUC20 linhas 1–2 · CO-07 · origem: CP-01, botão E
+
+label " " as ini
+rectangle "<u>:ControladorDaPlataforma</u>" as ctrl
+rectangle "<u>:RepositorioDeTenants</u>" as rep
+rectangle "<u>t : Tenant</u>" as t
+rectangle "<u>:PublicadorDeEventos</u>" <<mensageria>> as pub
+
+ini --> ctrl : provisionarTenant(dadosContratante, dominio)
+ctrl --> rep : 1: livre := dominioLivre(dominio) : Booleano\n3: [livre] salvar(t)
+ctrl --> t : 2: [livre] «create» criar(dadosContratante, dominio)
+ctrl --> pub : 4: [livre] publicar(TenantProvisionado(t.id, nomeDaLoja, dominio))
+
+note bottom of t
+  criar valida o documento (CNPJ/CPF)
+  e define status = Ativo e
+  dataCadastro = agora.
+  Documento inválido → exceção.
+end note
+note bottom of rep
+  Domínio em uso → livre = falso:
+  nada é criado e a tela pede outro
+  domínio (curso alternativo, linha 2).
+end note
+note bottom of pub
+  Loja e Cardápio vazio nascem nos serviços
+  Pedidos (DC-09) e Cardápio (DC-03) ao receber
+  o evento. Cada serviço guarda os dados sob
+  o id do tenant (isolamento, RF-38).
+end note
+@enduml

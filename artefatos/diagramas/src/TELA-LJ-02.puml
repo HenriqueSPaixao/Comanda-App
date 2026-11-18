@@ -1,0 +1,25 @@
+@startuml TELA-LJ-02
+title LJ-02 · Montar o item — loja do cliente (UC01, linhas 3–4)
+salt
+{+
+  { <b>Calabresa</b> | <b>(A)</b>
+    Pizza tradicional · a partir de R$ 43,00 | . }
+  ==
+  { <b>Escolha o tamanho</b> · obrigatório | <b>(B)</b>
+    ( ) Pequena · R$ 43,00 | .
+    (X) Média · R$ 46,00 | .
+    ( ) Grande · R$ 49,00 | . }
+  ..
+  { <b>Meio a meio: 2º sabor</b> · opcional | <b>(C)</b>
+    ^Inteira (só Calabresa)    ^ | .
+    <i>Vale o preço do sabor mais caro.</i> | . }
+  ..
+  { <b>Escolha a borda</b> · opcional | <b>(D)</b>
+    (X) Sem borda recheada | .
+    ( ) Catupiry · + R$ 10,00 | . }
+  ..
+  { Observação | "sem cebola          " | <b>(E)</b> }
+  { Quantidade | [ - ] | 1 | [ + ] | <b>(F)</b> }
+  { [    Adicionar · R$ 46,00    ] | <b>(G)</b> }
+}
+@enduml

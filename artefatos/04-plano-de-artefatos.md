@@ -77,7 +77,7 @@ Legenda de status: ✅ feito · 🟡 base pronta (reformatar) · 🔲 a fazer ·
 | 1.1 | Lista de Requisitos Funcionais e Não Funcionais | Larman cap. 5 → [06 §3.2.1 (RF) e §3.5 (RNF)](06-especificacao-requisitos-ieee830.md) | ✅ |
 | 1.2 | Diagrama de Casos de Uso | Larman cap. 6 → [06 §3.2.2](06-especificacao-requisitos-ieee830.md) (visão geral + P1–P5, PNGs em `diagramas/`) | ✅ |
 | 1.3 | Todos os casos de uso no **formato completo** (expandido) | Larman cap. 6 → [06 §3.2.3](06-especificacao-requisitos-ieee830.md) (UC01–UC23) _(cap. 16 acrescenta os "reais")_ | ✅ |
-| 1.4 | Protótipo de **todas as telas** + explicação + conexão c/ caso de uso | Larman cap. 16; UI ⚠️ externo _(item C2)_ | 🔲 |
+| 1.4 | Protótipo de **todas as telas** + explicação + conexão c/ caso de uso | Larman cap. 16 → [15](15-casos-de-uso-reais.md) (12 telas, *widgets* por letra; visual no design system) | ✅ (Ciclo 1) |
 | 1.5 | Modelo Entidade-Relacionamento (MER) | Larman cap. 9–11 → [10](10-modelo-conceitual.md) + [11](11-mer-dicionario-dados.md) | ✅ (Ciclo 1) |
 | 1.6 | Matriz de Rastreabilidade **Horizontal** | ⚠️ externo (requisito↔CdU↔tela↔classe) | 🔲 |
 | 1.7a | Anexo — Entrevistas | Não se aplica — requisitos elicitados em conversa, documentados como RF/RNF (nota em [08](08-analise-sistema-analogo.md)) | ❌ |
@@ -92,14 +92,14 @@ Legenda de status: ✅ feito · 🟡 base pronta (reformatar) · 🔲 a fazer ·
 | 2.1 | Introdução (propósito + estrutura do documento) | ⚠️ externo (42010) | 🔲 |
 | 2.2 | Stakeholders e seus interesses | Base: Relatório de Investigação Preliminar (Grupos Afetados / Equipes de Ligação) ✅ | 🟡 |
 | 2.3 | Principais RNF atendidos + como tratados na arquitetura | Base: Atributos do sistema ✅ | 🟡 |
-| **2.4 Nível C1** | Explicação geral + **Diagrama de Implantação** (relações externas) + racional | Larman cap. 22 | 🔲 |
+| **2.4 Nível C1** | Explicação geral + **Diagrama de Implantação** (relações externas) + racional | Larman cap. 22 → [18 §8](18-arquitetura-camadas-implantacao.md) (implantação atual e alvo, sistemas externos) | 🟡 |
 | 2.4b | _(C1)_ Diagrama de **Atividades / BPMN** por processo de negócio | ⚠️ externo (BPMN) | 🔲 |
-| **2.5 Nível C2** | Explicação geral + **Diagrama de Pacotes** + racional | Larman cap. 22 e 29 | 🔲 |
+| **2.5 Nível C2** | Explicação geral + **Diagrama de Pacotes** + racional | Larman cap. 22 e 29 → [18 §2–§4](18-arquitetura-camadas-implantacao.md) (camadas, módulos, estrutura de módulo) | 🟡 |
 | **2.6 Nível C3** | Explicação geral + **Diagrama de Componentes por pacote** | Larman cap. 36 + modelo C4 | 🔲 |
 | 2.6b | _(C3)_ **DSeq** com mensagens entre componentes | Larman cap. 13/17 — **DSS (cap. 13) prontos**: [12](12-diagramas-sequencia-sistema.md); entre componentes (cap. 17) a fazer | 🟡 |
-| **2.7 Nível C4** | Explicação geral + **Esquema Operacional de BD** (tabelas, tipos, tamanhos) | ⚠️ físico (deriva do MER); cap. 38 | 🔲 |
-| 2.7b | _(C4)_ **Diagrama de Classes** para cada componente | Larman cap. 21 | 🔲 |
-| 2.7c | _(C4)_ **Diagrama de Sequência por operação** — 2 exemplos | Larman cap. 17 | 🔲 |
+| **2.7 Nível C4** | Explicação geral + **Esquema Operacional de BD** (tabelas, tipos, tamanhos) | ⚠️ físico (deriva do MER); cap. 38 → [19](19-esquema-fisico-banco.md) + [SQL executável](../apps/api/migracoes/0001-esquema-ciclo1.sql), validado em PostgreSQL 18 | ✅ (Ciclo 1) |
+| 2.7b | _(C4)_ **Diagrama de Classes** para cada componente | Larman caps. 20–21 → [17](17-classes-de-projeto.md): 6 diagramas, um por serviço | ✅ (Ciclo 1) |
+| 2.7c | _(C4)_ **Diagrama de Sequência por operação** — 2 exemplos | Larman cap. 17 → [16](16-diagramas-colaboracao.md): 26 diagramas de **colaboração**, forma equivalente à de sequência (§17.3) | ✅ (Ciclo 1) |
 | 2.7d | _(C4)_ **Contrato de operação** — 1 exemplo | Larman **cap. 14** — **7 contratos prontos**: [13](13-contratos-operacao.md) | ✅ |
 
 ### Anexo final
@@ -123,7 +123,7 @@ Legenda de status: ✅ feito · 🟡 base pronta (reformatar) · 🔲 a fazer ·
 9. **Matrizes de Rastreabilidade** horizontal (1.6) e vertical (3.1).
 10. **Montagem** dos documentos IEEE 830 e 42010 + link no GitHub.
 
-> **Próximo passo natural:** Capítulo 6 — **Casos de Uso** (diagrama + descrições completas), que destrava protótipos, MER e toda a Parte de arquitetura.
+> **Próximo passo:** ver **Posição atual** na seção F.
 
 ## E. Já entregue (pacote caps. 1–5)
 
@@ -146,7 +146,13 @@ Legenda de status: ✅ feito · 🟡 base pronta (reformatar) · 🔲 a fazer ·
 **Decisões e marcos:**
 - A **arquitetura de contêineres (C2)** vive na **Fase 3** (Larman cap. 22 implantação/pacotes + cap. 29 pacotes); não é "depois do Larman" — é o **terço final** do livro.
 - **Decisão arquitetural:** sistema **distribuído por serviços**, cada serviço **internamente OO** (o método do Larman aplica-se por serviço). OO é **intra-serviço**; integração **entre** serviços é por **API/eventos (EDA)** — objetos não atravessam a rede.
+  - **Refinamento físico (16/11/2026):** os serviços são **lógicos**. No Ciclo 1 rodam como **monólito modular** (um processo, 6 módulos isolados, um schema e um usuário de banco por módulo, conversa só por Fachada e eventos). A implantação distribuída é o **alvo**, com regras de fronteira que mantêm a migração barata ([18 §1 e §3.2](18-arquitetura-camadas-implantacao.md)).
+  - **Stack (15/11/2026):** TypeScript ponta a ponta: NestJS, React PWA, PostgreSQL, WebSocket ([18 DA-01](18-arquitetura-camadas-implantacao.md)).
+- **Objetivo do produto (12/11/2026):** o Comanda é tratado como **produto comercial**, não só entregável acadêmico. O fluxo do Larman é seguido quando ajuda; quando atrasa, prevalece o caminho mais eficiente.
+- **Paridade com a Bigdim (12/11/2026):** requisitos da Bigdim incorporados (RF-42 a RF-68 em fases MVP/2/3; funções R14–R16), incluindo **Pix manual com comprovante**. Ver [06 §3.2.1.1](06-especificacao-requisitos-ieee830.md) e [08 §3.1](08-analise-sistema-analogo.md).
 - **Fronteira de serviço:** agrupar por *bounded context* (os 10 módulos do §4 dos requisitos), nunca "1 serviço por caso de uso".
 - **Pesquisa de sistemas distribuídos:** concentrada na Fase 3 e na §3 do 42010 — fontes em [07-referencias-pesquisa.md](07-referencias-pesquisa.md).
-- **Posição atual:** **Fase Analisar (1) concluída — caps. 1–14, sem lacunas** (requisitos, casos de uso, ranqueamento, **Plano de Iteração do Ciclo 1 [14]**, **Modelo Conceitual [10] → MER+Dicionário [11], DSS [12], Contratos [13]**, glossário consolidado [02]); **próximo: cap. 15–16 — Fase Projetar (1)** (casos de uso reais/protótipos → GRASP → classes de projeto).
+- **Posição atual (16/11/2026):** Fase Analisar (1) concluída (caps. 1–14). Fase **Projetar (1)** com **caps. 15–17 e 20–22 feitos**: casos de uso reais e telas [15], diagramas de colaboração [16], visibilidade e classes de projeto [17], arquitetura em camadas, pacotes e disposição física [18], esquema físico do banco [19] (atividade 6, cap. 38). **Fase Projetar (1) concluída.** Fase **Construir (1)** iniciada: caps. 23–24 com a camada de domínio dos 6 módulos programada e testada (65 testes) [20]. Construção em rodadas de ponta a ponta (decisão de 17/11): **rodada 1, cardápio, rodando no Docker** (loja LJ-01 e painel PN-01, [20 §8]). **Próximo:** rodada 2, pedido.
+- **GRASP adiado (14/11/2026):** os caps. 18–19 não são aplicados agora. As responsabilidades dos diagramas de colaboração seguem regras simples registradas em [16 §1](16-diagramas-colaboracao.md).
+- **Fronteiras de serviço do Ciclo 1 (14/11/2026):** Plataforma, Cardápio, Pedidos, Pagamentos, Cozinha e Entregas, com os eventos entre eles ([16 §3](16-diagramas-colaboracao.md)). É o refinamento da arquitetura que o livro põe em paralelo com os diagramas de interação; a tecnologia continua aberta até o cap. 22.
 - **Auditoria de cobertura (feita ao fechar a análise):** o **cap. 8** não tinha artefato — o escopo do Ciclo 1 vinha sendo carregado informalmente pelo §4 do [09](09-ranqueamento-escalonamento.md). Fechado pelo [14](14-plano-iteracao-ciclo1.md), que também aplica o **§7.5.1** (versões dos casos de uso) que não havia sido aplicado. **Regra daqui em diante:** o plano de iteração de um ciclo é escrito **antes** da sua fase Analisar.

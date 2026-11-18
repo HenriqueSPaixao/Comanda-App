@@ -1,0 +1,31 @@
+@startuml COL-20-consultarFilaDeProducao
+!include _estilo-colaboracao.iuml
+title DC-20 · consultarFilaDeProducao — serviço Cozinha\nUC16 linhas 1–2 · origem: abrir KD-01 ou PN-03
+
+label " " as ini
+rectangle "<u>:ControladorDaCozinha</u>" as ctrl
+rectangle "<u>:RepositorioDeFilas</u>" as rep
+rectangle "<u>fila : FilaDeProducao</u>" as fila
+collections "<u>:ComandaDeProducao</u>" as cmds
+rectangle "<u>cmd : ComandaDeProducao</u>" as cmd
+rectangle "<u>atual : EtapaDeProducao</u>" as et
+
+ini --> ctrl : consultarFilaDeProducao()
+ctrl --> rep : 1: fila := obter() : FilaDeProducao
+ctrl --> fila : 2: v := visao(agora) : VisaoDaFila
+fila --> cmds : 2.1*: [para cada, por posição] cmd := proxima() : ComandaDeProducao
+fila --> cmd : 2.2*: [para cada] r := resumo(agora) : ResumoDaComanda
+cmd --> et : 2.2.1*: [para cada comanda com etapa aberta]\natrasada := estourouSLA(agora) : Booleano
+
+note bottom of et
+  estourouSLA é derivado:
+  agora − iniciadaEm > tempoPrevistoMin.
+  Define a cor do cabeçalho do ticket
+  (alerta de SLA, UC16 linha 4 alternativa).
+end note
+note bottom of ctrl
+  Depois de aberta, a tela não consulta
+  de novo: recebe FilaAtualizada pelo
+  canal de tempo real (DC-19, DC-21).
+end note
+@enduml

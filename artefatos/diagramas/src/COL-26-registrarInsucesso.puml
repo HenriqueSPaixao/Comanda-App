@@ -1,0 +1,27 @@
+@startuml COL-26-registrarInsucesso
+!include _estilo-colaboracao.iuml
+title DC-26 · registrarInsucesso — serviço Entregas\nUC17 linha 5 alternativa · RF-28 · origem: EN-01, botão M
+
+label " " as ini
+rectangle "<u>:ControladorDeEntregas</u>" as ctrl
+rectangle "<u>:RepositorioDeEntregas</u>" as rep
+rectangle "<u>e : Entrega</u>" as e
+rectangle "<u>:PublicadorDeEventos</u>" <<mensageria>> as pub
+
+ini --> ctrl : registrarInsucesso(token, motivo)
+ctrl --> rep : 1: e := obterPorToken(token) : Entrega\n3: salvar(e)
+ctrl --> e : 2: registrarInsucesso(motivo, agora)
+ctrl --> pub : 4: publicar(EntregaMalSucedida(e.idPedido, motivo))
+
+note bottom of e
+  resultado = Insucesso e motivo
+  obrigatório. Não há baixa: o
+  pagamento não muda.
+end note
+note bottom of pub
+  Ciclo 1: o painel mostra o aviso ao
+  operador, que decide o que fazer.
+  Reenvio e cancelamento ficam para
+  UC12 e UC08.
+end note
+@enduml

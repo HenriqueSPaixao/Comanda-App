@@ -1,0 +1,97 @@
+@startuml CLS-02-cardapio
+!include _estilo-classes.iuml
+title Classes de projeto — serviço Cardápio (Ciclo 1)\nfonte: DC-03 a DC-08 · revisado na construção (16/11/2026)
+
+class ControladorDoCardapio {
+  +aoReceber(e : TenantProvisionado)
+  +consultarCardapio() : VisaoDoCardapio
+  +salvarCategoria(idCategoria : Id, nome : Texto, ordemExibicao : Inteiro)
+  +salvarItem(idCategoria : Id, idItem : Id, dados : DadosDoItem)
+  +marcarEsgotado(idItem : Id)
+  +marcarDisponivel(idItem : Id)
+  +cotar(idItem : Id, idsOpcoes : Lista, idSegundoSabor : Id) : ItemCotado
+}
+class RepositorioDeCardapios {
+  +existe(idTenant : Id) : Booleano
+  +obter() : Cardapio
+  +salvar(c : Cardapio)
+}
+class Cardapio {
+  -idTenant : Id
+  -regraMeioAMeio : RegraMeioAMeio
+  +visao() : VisaoDoCardapio
+  +salvarCategoria(idCategoria : Id, nome : Texto, ordemExibicao : Inteiro)
+  +cadastrarOpcao(nome : Texto, tipo : TipoDeOpcao, preco : Quantia, faixa : Texto)
+  +salvarItem(idCategoria : Id, idItem : Id, dados : DadosDoItem)
+  +item(idItem : Id) : ItemDeCardapio
+  +cotar(idItem : Id, idsOpcoes : Lista, idSegundoSabor : Id) : ItemCotado
+  +definirRegraMeioAMeio(regra : RegraMeioAMeio)
+}
+class CategoriaDeCardapio {
+  -id : Id
+  -nome : Texto
+  -ordemExibicao : Inteiro
+  +visao() : VisaoDaCategoria
+  +salvarItem(idItem : Id, dados : DadosDoItem, admitidas : Lista)
+  +alterar(nome : Texto, ordemExibicao : Inteiro)
+}
+class ItemDeCardapio {
+  -id : Id
+  -nome : Texto
+  -descricao : Texto
+  -preco : Quantia
+  -foto : Texto
+  -disponivel : Booleano
+  -admiteMeioAMeio : Booleano
+  +resumo() : ResumoDoItem
+  +alterar(dados : DadosDoItem, admitidas : Lista)
+  +marcarEsgotado()
+  +marcarDisponivel()
+  +opcaoAdmitida(idOpcao : Id) : OpcaoDeCustomizacao
+  +tamanhos() : Lista
+  +precoNoTamanho(nomeDoTamanho : Texto) : Quantia
+}
+class OpcaoDeCustomizacao {
+  -id : Id
+  -nome : Texto
+  -tipo : TipoDeOpcao
+  -precoAdicional : Quantia
+  -faixa : Texto
+  +aplicar(preco : Quantia) : Quantia
+}
+class ItemCotado <<dado>> {
+  idItem : Id
+  nome : Texto
+  idSegundoSabor : Id
+  nomeSegundoSabor : Texto
+  precoUnitarioCentavos : Inteiro
+  opcoesAplicadas : Lista<OpcaoAplicada>
+}
+
+ControladorDoCardapio --> "1" RepositorioDeCardapios : Usa
+ControladorDoCardapio ..> Cardapio
+ControladorDoCardapio ..> ItemDeCardapio
+Cardapio "1" --> "*" CategoriaDeCardapio : Organiza-se-em
+Cardapio "1" --> "*" OpcaoDeCustomizacao : Cataloga
+CategoriaDeCardapio "1" --> "*" ItemDeCardapio : Agrupa
+ItemDeCardapio "*" --> "*" OpcaoDeCustomizacao : Admite
+Cardapio ..> ItemCotado
+
+note bottom of OpcaoDeCustomizacao
+  tipo: Tamanho | Borda | Extra
+  Tamanho: precoAdicional é o preço final
+  do item naquele tamanho; faixa agrupa os
+  tamanhos de uma linha de preço.
+  Borda e Extra: precoAdicional é somado.
+end note
+note bottom of Cardapio
+  cotar: tamanho troca o preço base; o 2º
+  sabor (outro item) entra com o preço dele
+  no mesmo tamanho, pela regraMeioAMeio
+  (MaiorValor | Media); borda e extras somam.
+end note
+note bottom of ItemDeCardapio
+  preco = preço "a partir de"
+  (o menor tamanho).
+end note
+@enduml

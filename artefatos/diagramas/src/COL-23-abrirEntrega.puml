@@ -1,0 +1,24 @@
+@startuml COL-23-abrirEntrega
+!include _estilo-colaboracao.iuml
+title DC-23 · abrirEntrega — serviço Entregas\nUC17 linha 2 · RF-24 (modo link), RF-76 · origem: entregador toca no link (EN-01)
+
+label " " as ini
+rectangle "<u>:ControladorDeEntregas</u>" as ctrl
+rectangle "<u>:RepositorioDeEntregas</u>" as rep
+rectangle "<u>e : Entrega</u>" as e
+
+ini --> ctrl : abrirEntrega(token)
+ctrl --> rep : 1: e := obterPorToken(token) : Entrega
+ctrl --> e : 2: v := visao() : VisaoDaEntrega
+
+note bottom of rep
+  O link único é a credencial: substitui
+  autenticar(telefone, PIN) do Ciclo 1.
+  Token desconhecido → "link inválido".
+end note
+note bottom of e
+  Entrega já fechada → visão só de
+  leitura, sem botões (curso
+  alternativo, linha 2).
+end note
+@enduml

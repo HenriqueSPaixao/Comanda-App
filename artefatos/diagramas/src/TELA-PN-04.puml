@@ -1,0 +1,20 @@
+@startuml TELA-PN-04
+title PN-04 · Enviar ao entregador — painel da loja (UC17, linha 1)
+salt
+{+
+  <b>Enviar ao entregador · pedido nº 1038</b>
+  ==
+  { Nome do entregador | "Marcos                 " | <b>(A)</b> }
+  { WhatsApp | "(31) 97777-2222       " | <b>(B)</b> }
+  ..
+  { <b>Mensagem que vai sair</b> | <b>(C)</b>
+    Pedido 1038 · Pedro L. · (31) 98888-1111 | .
+    Av. Brasil, 455 · Funcionários | .
+    1x Sertaneja média · 1x Guaraná 2 L | .
+    Cobrar R$ 80,00 em dinheiro · levar troco de R$ 20,00 | .
+    Rota: link do Maps | .
+    Entrega: link único da entrega | . }
+  ..
+  { [ Enviar pelo WhatsApp ] | <b>(D)</b> | [ Cancelar ] | <b>(E)</b> }
+}
+@enduml

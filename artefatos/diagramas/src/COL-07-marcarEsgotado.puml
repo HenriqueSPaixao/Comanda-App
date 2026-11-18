@@ -1,0 +1,32 @@
+@startuml COL-07-marcarEsgotado
+!include _estilo-colaboracao.iuml
+title DC-07 · marcarEsgotado — serviço Cardápio\nUC09 linhas 5–6 · CO-04 · origem: PN-01, chave C
+
+label " " as ini
+rectangle "<u>:ControladorDoCardapio</u>" as ctrl
+rectangle "<u>:RepositorioDeCardapios</u>" as rep
+rectangle "<u>c : Cardapio</u>" as c
+collections "<u>:CategoriaDeCardapio</u>" as cats
+rectangle "<u>cat : CategoriaDeCardapio</u>" as cat
+rectangle "<u>i : ItemDeCardapio</u>" as i
+
+ini --> ctrl : marcarEsgotado(idItem)
+ctrl --> rep : 1: c := obter() : Cardapio\n4: salvar(c)
+ctrl --> c : 2: i := item(idItem) : ItemDeCardapio
+c --> cats : 2.1*: [até achar] cat := proxima() : CategoriaDeCardapio
+c --> cat : 2.2*: [até achar] i := buscar(idItem) : ItemDeCardapio
+ctrl --> i : 3: marcarEsgotado()
+
+note bottom of i
+  CO-04: só disponivel := falso.
+  Nenhuma instância é criada ou excluída;
+  pedidos já confirmados não mudam
+  (o preço está congelado na linha).
+  Desligar a chave chama marcarDisponivel,
+  com o mesmo desenho.
+end note
+note bottom of cat
+  item(idItem) percorre as categorias.
+  Item inexistente → exceção.
+end note
+@enduml

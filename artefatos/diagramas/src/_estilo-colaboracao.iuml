@@ -1,0 +1,26 @@
+' Estilo comum dos diagramas de colaboracao (Larman cap. 17)
+skinparam shadowing false
+skinparam roundCorner 0
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam titleFontSize 13
+skinparam ArrowColor black
+skinparam ArrowFontSize 11
+skinparam rectangle {
+  BackgroundColor white
+  BorderColor black
+}
+skinparam collections {
+  BackgroundColor white
+  BorderColor black
+}
+skinparam label {
+  FontColor #555555
+}
+skinparam note {
+  BackgroundColor #FFFDE7
+  BorderColor #888888
+  FontSize 11
+}
+skinparam stereotypeFontSize 10
+left to right direction

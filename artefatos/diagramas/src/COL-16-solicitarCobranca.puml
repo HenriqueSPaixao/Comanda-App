@@ -1,0 +1,34 @@
+@startuml COL-16-solicitarCobranca
+!include _estilo-colaboracao.iuml
+title DC-16 · solicitarCobranca — serviço Pagamentos (API chamada pelo serviço Pedidos)\nUC04 linhas 1–2 · CO-02 · origem: mensagem 4 de DC-14
+
+label " " as ini
+rectangle "<u>:ControladorDePagamentos</u>" as ctrl
+rectangle "<u>:RepositorioDePagamentos</u>" as rep
+rectangle "<u>pg : Pagamento</u>" as pg
+rectangle "<u>:AdaptadorDoGateway</u>" <<sistema externo>> as gw
+
+ini --> ctrl : solicitarCobranca(idPedido, valor, forma, trocoPara)
+ctrl --> rep : 1: pg := obterPorPedido(idPedido) : Pagamento\n5: salvar(pg)
+ctrl --> pg : 2: [pg nulo] «create» criar(idPedido, valor, forma, trocoPara)\n4: [Pix] associarTransacao(tx.id)
+ctrl --> gw : 3: [Pix e sem transação] tx := criarCobrancaPix(valor, idPedido) : TransacaoPix
+
+note bottom of pg
+  CO-02 — Pix: status = Pendente e
+  Processado-por GatewayDePagamento (4).
+  Dinheiro: status = PendenteRecebimento
+  e trocoPara definido (2).
+  O Pagamento guarda o idPedido.
+end note
+note bottom of rep
+  1 e 2 tornam a chamada idempotente:
+  repetir com o mesmo idPedido devolve a
+  cobrança que já existe.
+end note
+note bottom of gw
+  Único objeto que conhece o gateway
+  (ex.: Mercado Pago). Devolve o id da
+  transação, o QR e o copia-e-cola.
+  Trocar de gateway troca só o adaptador.
+end note
+@enduml

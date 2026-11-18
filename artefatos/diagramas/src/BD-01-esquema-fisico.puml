@@ -1,0 +1,259 @@
+@startuml BD-01-esquema-fisico
+!include _estilo-arquitetura.iuml
+hide circle
+skinparam linetype ortho
+skinparam class {
+  BackgroundColor white
+  BorderColor black
+  ArrowColor black
+}
+title Esquema físico — Ciclo 1 (PostgreSQL 18)\n1 schema por módulo · PK uuid (v7) · tenant_id + RLS em toda tabela de negócio\nlinha cheia = chave estrangeira · tracejado cinza = referência lógica entre schemas (só uuid, sem FK)
+
+package "plataforma" {
+  entity "tenant" as tenant {
+    * id <<PK>>
+    --
+    nome
+    documento <<UK>>
+    dominio <<UK>>
+    status
+    data_cadastro
+  }
+  entity "conta_acesso" as conta {
+    * id <<PK>>
+    --
+    tenant_id <<FK>>
+    email
+    papel
+    hash_senha
+    trocar_no_proximo_acesso
+  }
+}
+
+package "cardapio" {
+  entity "cardapio" as card {
+    * id <<PK>>
+    --
+    tenant_id <<UK>>
+    regra_meio_a_meio
+    versao
+  }
+  entity "categoria" as cat {
+    * id <<PK>>
+    --
+    cardapio_id <<FK>>
+    nome
+    ordem_exibicao
+  }
+  entity "item_cardapio" as item {
+    * id <<PK>>
+    --
+    categoria_id <<FK>>
+    nome
+    descricao
+    preco
+    foto_url
+    disponivel
+    admite_meio_a_meio
+  }
+  entity "opcao_customizacao" as opc {
+    * id <<PK>>
+    --
+    cardapio_id <<FK>>
+    nome
+    tipo
+    preco_adicional
+    faixa
+  }
+  entity "item_opcao" as itop {
+    * item_id <<PK,FK>>
+    * opcao_id <<PK,FK>>
+  }
+}
+
+package "pedidos" {
+  entity "loja" as loja {
+    * id <<PK>>
+    --
+    tenant_id <<UK>>
+    nome
+    pedido_minimo
+    tempo_preparo_padrao_min
+    ultimo_numero_dia
+    data_ultimo_numero
+    versao
+  }
+  entity "zona_entrega" as zona {
+    * id <<PK>>
+    --
+    loja_id <<FK>>
+    nome
+    taxa
+  }
+  entity "cliente" as cli {
+    * id <<PK>>
+    --
+    nome
+    telefone <<UK tenant>>
+  }
+  entity "endereco_entrega" as end {
+    * id <<PK>>
+    --
+    cliente_id <<FK>>
+    zona_id <<FK>>
+    logradouro, numero
+    complemento, bairro
+    referencia
+  }
+  entity "pedido" as ped {
+    * id <<PK>>
+    --
+    loja_id <<FK>>
+    cliente_id <<FK>>
+    endereco_id <<FK>>
+    status, tipo
+    numero, data_numero
+    criado_em, confirmado_em
+    tempo_estimado_min
+    taxa_entrega
+    forma_pagamento, troco_para
+    pagamento_id <<ref>>
+    versao
+  }
+  entity "linha_item" as lin {
+    * id <<PK>>
+    --
+    pedido_id <<FK>>
+    item_id <<ref>>
+    nome_item
+    segundo_sabor_id <<ref>>
+    nome_segundo_sabor
+    quantidade
+    preco_unitario
+    observacao
+  }
+  entity "linha_opcao" as lop {
+    * linha_id <<PK,FK>>
+    * opcao_id <<PK,ref>>
+    --
+    nome
+    preco_cobrado
+  }
+}
+
+package "pagamentos" {
+  entity "pagamento" as pag {
+    * id <<PK>>
+    --
+    pedido_id <<UK,ref>>
+    forma, valor, status
+    troco_para, gateway
+    id_transacao_externa <<UK>>
+    aprovado_em
+    valor_recebido, troco, recebido_em
+    versao
+  }
+  entity "webhook_recebido" as wh {
+    * id <<PK>>
+    --
+    gateway, id_transacao
+    assinatura_valida, processado
+    pagamento_id <<FK>>
+    payload (jsonb)
+  }
+}
+
+package "cozinha" {
+  entity "fila_producao" as fila {
+    * id <<PK>>
+    --
+    loja_id <<UK,ref>>
+    tempos_previstos (jsonb)
+    versao
+  }
+  entity "comanda_producao" as cmd {
+    * id <<PK>>
+    --
+    fila_id <<FK>>
+    pedido_id <<UK,ref>>
+    numero, tipo, canal
+    itens (jsonb)
+    observacao
+    tempo_estimado_min
+    entrou_em, posicao
+    pronta, pronta_em
+  }
+  entity "etapa_producao" as eta {
+    * id <<PK>>
+    --
+    comanda_id <<FK>>
+    etapa
+    iniciada_em, concluida_em
+    tempo_previsto_min
+  }
+}
+
+package "entregas" {
+  entity "entregador" as entr {
+    * id <<PK>>
+    --
+    nome
+    telefone <<UK tenant>>
+  }
+  entity "entrega" as ent {
+    * id <<PK>>
+    --
+    pedido_id <<UK,ref>>
+    pagamento_id <<ref>>
+    entregador_id <<FK>>
+    cópia do resumo do pedido
+    token_hash <<UK>>
+    link_rota
+    enviada_em, saiu_em, entregue_em
+    resultado, motivo_insucesso
+    versao
+  }
+  entity "baixa_pagamento" as bx {
+    * id <<PK>>
+    --
+    entrega_id <<UK,FK>>
+    pagamento_id <<ref>>
+    tipo_baixa
+    valor_recebido, troco
+    data_hora
+  }
+}
+
+tenant ||--o{ conta
+card ||--o{ cat
+card ||--o{ opc
+cat ||--o{ item
+item ||--o{ itop
+opc ||--o{ itop
+loja ||--o{ zona
+zona ||--o{ end
+cli ||--o{ end
+loja ||--o{ ped
+cli |o--o{ ped
+end |o--o{ ped
+ped ||--o{ lin
+lin ||--o{ lop
+pag |o--o{ wh
+fila ||--o{ cmd
+cmd ||--o{ eta
+entr ||--o{ ent
+ent ||--o| bx
+
+lin .[#888888].> item : item_id
+lop .[#888888].> opc : opcao_id
+ped .[#888888].> pag : pagamento_id
+cmd .[#888888].> ped : pedido_id
+ent .[#888888].> ped : pedido_id
+bx .[#888888].> pag : pagamento_id
+
+legend bottom
+  Em toda tabela de negócio também há tenant_id (omitido no desenho) com row-level security.
+  Cada schema de quem publica tem a tabela outbox; cada schema de quem assina tem a tabela inbox.
+  Pé-de-galinha: || = 1 · o| = 0..1 · o{ = 0..N
+endlegend
+@enduml

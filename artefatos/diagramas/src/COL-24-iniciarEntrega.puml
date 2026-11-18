@@ -1,0 +1,24 @@
+@startuml COL-24-iniciarEntrega
+!include _estilo-colaboracao.iuml
+title DC-24 · iniciarEntrega — serviço Entregas\nUC17 linhas 3–4 · origem: EN-01, botão F
+
+label " " as ini
+rectangle "<u>:ControladorDeEntregas</u>" as ctrl
+rectangle "<u>:RepositorioDeEntregas</u>" as rep
+rectangle "<u>e : Entrega</u>" as e
+rectangle "<u>:PublicadorDeEventos</u>" <<mensageria>> as pub
+
+ini --> ctrl : iniciarEntrega(token)
+ctrl --> rep : 1: e := obterPorToken(token) : Entrega\n3: [mudou] salvar(e)
+ctrl --> e : 2: mudou := iniciar(agora) : Booleano
+ctrl --> pub : 4: [mudou] publicar(EntregaIniciada(e.idPedido))
+
+note bottom of e
+  saiuEm := agora. Toque repetido
+  (já iniciada) → mudou = falso.
+end note
+note bottom of pub
+  Pedidos registra SaiuParaEntrega
+  (DC-15, caminho 2c).
+end note
+@enduml

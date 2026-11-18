@@ -1,0 +1,33 @@
+@startuml COL-04-consultarCardapio
+!include _estilo-colaboracao.iuml
+title DC-04 · consultarCardapio — serviço Cardápio\nUC01 linhas 1–2 e UC09 linhas 1–2 · origem: abrir LJ-01 ou PN-01
+
+label " " as ini
+rectangle "<u>:ControladorDoCardapio</u>" as ctrl
+rectangle "<u>:RepositorioDeCardapios</u>" as rep
+rectangle "<u>c : Cardapio</u>" as c
+collections "<u>:CategoriaDeCardapio</u>" as cats
+rectangle "<u>cat : CategoriaDeCardapio</u>" as cat
+collections "<u>:ItemDeCardapio</u>" as itens
+rectangle "<u>i : ItemDeCardapio</u>" as i
+
+ini --> ctrl : consultarCardapio()
+ctrl --> rep : 1: c := obter() : Cardapio
+ctrl --> c : 2: v := visao() : VisaoDoCardapio
+c --> cats : 2.1*: [para cada, por ordemExibicao]\ncat := proxima() : CategoriaDeCardapio
+c --> cat : 2.2*: [para cada] vc := visao() : VisaoDaCategoria
+cat --> itens : 2.2.1*: [para cada] i := proximo() : ItemDeCardapio
+cat --> i : 2.2.2*: [para cada] r := resumo() : ResumoDoItem
+
+note bottom of i
+  O resumo leva nome, descrição, preço,
+  foto e disponível. Item esgotado volta
+  marcado: a loja o mostra sem botão de
+  adicionar (UC01, linha 2 alternativa).
+end note
+note bottom of rep
+  O tenant vem do domínio da requisição
+  (RF-39); o repositório só enxerga os
+  dados desse tenant (RF-38).
+end note
+@enduml

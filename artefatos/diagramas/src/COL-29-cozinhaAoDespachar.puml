@@ -1,0 +1,25 @@
+@startuml COL-29-cozinhaAoDespachar
+!include _estilo-colaboracao.iuml
+title DC-29 · aoReceber(EntregaIniciada | PedidoRetirado) — serviço Cozinha\nUC16 linha 9 · origem: eventos de DC-24 e DC-28 · acrescentado na construção (16/11/2026)
+
+label " " as ini
+rectangle "<u>:ControladorDaCozinha</u>" as ctrl
+rectangle "<u>:RepositorioDeFilas</u>" as rep
+rectangle "<u>fila : FilaDeProducao</u>" as fila
+collections "<u>:ComandaDeProducao</u>" as cmds
+rectangle "<u>cmd : ComandaDeProducao</u>" as cmd
+rectangle "<u>:CanalTempoReal</u>" <<push>> as canal
+
+ini --> ctrl : aoReceber(e)
+ctrl --> rep : 1: fila := obter() : FilaDeProducao\n3: [mudou] salvar(fila)
+ctrl --> fila : 2: mudou := despachar(e.idPedido, agora) : Booleano
+fila --> cmds : 2.1: cmd := buscar(idPedido)
+fila --> cmd : 2.2: [cmd encontrada] mudou := despachar(agora)
+ctrl --> canal : 4: [mudou] notificar(FilaAtualizada)
+
+note bottom of cmd
+  Só comanda pronta; despachadaEm := agora.
+  Sai da faixa de prontos da KD-01 e do
+  painel. Evento repetido → mudou = falso.
+end note
+@enduml

@@ -1,0 +1,20 @@
+@startuml COL-18-pagamentosAoReceberEntrega
+!include _estilo-colaboracao.iuml
+title DC-18 · aoReceber(EntregaConcluida | PedidoRetirado) — serviço Pagamentos\nUC17 linha 6 · CO-06 · UC16 retirada · origem: eventos de DC-25 e DC-28 (retirada acrescentada em 17/11/2026)
+
+label " " as ini
+rectangle "<u>:ControladorDePagamentos</u>" as ctrl
+rectangle "<u>:RepositorioDePagamentos</u>" as rep
+rectangle "<u>pg : Pagamento</u>" as pg
+
+ini --> ctrl : aoReceber(e : EntregaConcluida | PedidoRetirado)
+ctrl --> rep : 1: pg := obter(e.idPagamento) : Pagamento\n3: [mudou] salvar(pg)
+ctrl --> pg : 2: [recebido em dinheiro] mudou := registrarRecebimento(e.valorRecebido, e.troco, agora)
+
+note bottom of pg
+  CO-06: pagamento em dinheiro passa a
+  Recebido. Pago online (JaPagoOnline):
+  nada muda aqui, a baixa só confirma
+  a entrega. Já Recebido → ignora.
+end note
+@enduml

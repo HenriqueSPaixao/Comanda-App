@@ -1,0 +1,25 @@
+@startuml TELA-PN-01
+title PN-01 · Cardápio — painel da loja (UC09, linhas 1–2 e 5–6)
+salt
+{+
+  {* <b>Comanda</b> · Forneria Guadalupe | Fila | <b>Cardápio</b> }
+  ==
+  { <b>Cardápio</b> | . | [ + Nova categoria ] | <b>(F)</b> | [ + Novo item ] | <b>(E)</b> }
+  {
+    {+
+      <b>Categorias</b>
+      ..
+      Especiais do chef
+      <b>Pizzas tradicionais</b>
+      Pizzas doces
+      Bebidas
+    } | <b>(A)</b> | {#
+      <b>Item</b> | <b>Preço</b> | <b>Esgotado hoje</b> | .
+      Calabresa | a partir de R$ 43,00 | [ ] | [ Editar ]
+      Portuguesa | a partir de R$ 43,00 | [X] | [ Editar ]
+      Marguerita | a partir de R$ 43,00 | [ ] | [ Editar ]
+      <b>(B)</b> | . | <b>(C)</b> | <b>(D)</b>
+    }
+  }
+}
+@enduml

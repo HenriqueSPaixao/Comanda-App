@@ -1,0 +1,146 @@
+@startuml CLS-03-pedidos
+!include _estilo-classes.iuml
+title Classes de projeto — serviço Pedidos (Ciclo 1)\nfonte: DC-09 a DC-15
+
+class ControladorDePedidos {
+  +aoReceber(e : TenantProvisionado)
+  +iniciarPedido() : Inteiro
+  +adicionarItem(idPedido : Id, idItem : Id, qtd : Inteiro, opcoes : Lista, idSegundoSabor : Id, obs : Texto) : Quantia
+  +definirEntrega(idPedido : Inteiro, tipo : TipoDePedido, endereco : DadosDoEndereco, contato : DadosDoContato) : ResumoDoPedido
+  +definirPagamento(idPedido : Inteiro, forma : FormaDePagamento, trocoPara : Quantia) : ResumoDoPedido
+  +removerItem(idPedido : Id, idLinha : Id) : Quantia
+  +confirmarPedido(idPedido : Inteiro) : Comprovante
+  +registrarRetirada(idPedido : Id, valorRecebido : Quantia, troco : Quantia)
+  +aoReceber(e : EventoDeStatus)
+  +obterResumoParaEntrega(idPedido : Inteiro) : ResumoParaEntrega
+}
+class RepositorioDeLojas {
+  +existe(idTenant : Inteiro) : Booleano
+  +obter() : Loja
+  +salvar(loja : Loja)
+}
+class RepositorioDePedidos {
+  +obter(id : Inteiro) : Pedido
+  +salvar(p : Pedido)
+}
+class CardapioRemoto <<serviço remoto>> {
+  +cotar(idItem : Id, idsOpcoes : Lista, idSegundoSabor : Id) : ItemCotado
+}
+class PagamentosRemoto <<serviço remoto>> {
+  +solicitarCobranca(idPedido : Inteiro, valor : Quantia, forma : FormaDePagamento, trocoPara : Quantia) : Cobranca
+}
+class PublicadorDeEventos <<mensageria>> {
+  +publicar(e : Evento)
+}
+class CanalTempoReal <<push>> {
+  +notificar(m : Mensagem)
+}
+class Loja {
+  -idTenant : Inteiro
+  -nome : Texto
+  -telefone : Telefone
+  -pedidoMinimo : Quantia
+  -tempoPreparoPadraoMin : Inteiro
+  -horarioFuncionamento : Texto
+  -ultimoNumeroDoDia : Inteiro
+  -dataUltimoNumero : Data
+  +definirRegrasDeEntrega(pedidoMinimo : Quantia, tempoMin : Inteiro)
+  +cadastrarZona(nome : Texto, taxa : Quantia) : ZonaDeEntrega
+  +novoPedido() : Pedido
+  +zonaQueAtende(bairro : Texto) : ZonaDeEntrega
+  +faltaParaMinimo(p : Pedido) : Quantia
+  +tempoEstimado(p : Pedido) : Inteiro
+  +confirmar(p : Pedido)
+  -validar(p : Pedido)
+  -proximoNumero() : Inteiro
+}
+class ZonaDeEntrega {
+  -nome : Texto
+  -taxa : Quantia
+}
+class Pedido {
+  -id : Inteiro
+  -numero : Inteiro
+  -dataHoraCriacao : DataHora
+  -tipo : TipoDePedido
+  -status : StatusDoPedido
+  -tempoEstimadoMin : Inteiro
+  -taxaEntrega : Quantia
+  -observacao : Texto
+  -forma : FormaDePagamento
+  -trocoPara : Quantia
+  -idPagamento : Inteiro
+  +adicionarLinha(cot : ItemCotado, qtd : Inteiro, obs : Texto)
+  +removerLinha(idLinha : Id)
+  +subtotal() : Quantia
+  +taxaDeEntrega() : Quantia
+  +total() : Quantia
+  +definirEntrega(tipo : TipoDePedido, endereco : DadosDoEndereco, contato : DadosDoContato, z : ZonaDeEntrega)
+  +definirPagamento(forma : FormaDePagamento, trocoPara : Quantia)
+  +confirmar(numero : Inteiro, tempo : Inteiro, agora : DataHora)
+  +registrarCobranca(cob : Cobranca)
+  +registrarPagamentoAprovado() : Booleano
+  +registrarPronto() : Booleano
+  +registrarSaida() : Booleano
+  +registrarEntrega() : Booleano
+  +registrarRetirada(valorRecebido : Quantia, troco : Quantia) : Booleano
+  +dadosDaComanda() : DadosDaComanda
+  +resumoParaEntrega() : ResumoParaEntrega
+}
+class LinhaDeItem {
+  -idItem : Inteiro
+  -nomeDoItem : Texto
+  -idSegundoSabor : Id
+  -nomeSegundoSabor : Texto
+  -quantidade : Inteiro
+  -precoUnitario : Quantia
+  -observacao : Texto
+  -opcoes : Lista<OpcaoAplicada>
+  +subtotalLinha() : Quantia
+  +nomeExibido() : Texto
+}
+class Cliente {
+  -nome : Texto
+  -telefone : Telefone
+}
+class EnderecoDeEntrega {
+  -logradouro : Texto
+  -numero : Texto
+  -complemento : Texto
+  -bairro : Texto
+  -referencia : Texto
+  +taxaDaZona() : Quantia
+}
+class ItemCotado <<dado>>
+class Cobranca <<dado>> {
+  idPagamento : Inteiro
+  status : StatusDoPagamento
+  qrCode : Texto
+  copiaECola : Texto
+}
+
+ControladorDePedidos --> "1" RepositorioDePedidos : Usa
+ControladorDePedidos --> "1" RepositorioDeLojas : Usa
+ControladorDePedidos --> "1" CardapioRemoto : Usa
+ControladorDePedidos --> "1" PagamentosRemoto : Usa
+ControladorDePedidos --> "1" PublicadorDeEventos : Usa
+ControladorDePedidos --> "1" CanalTempoReal : Usa
+ControladorDePedidos ..> Loja
+ControladorDePedidos ..> Pedido
+Loja "1" --> "*" ZonaDeEntrega : Define
+Loja ..> Pedido
+Pedido "1" --> "*" LinhaDeItem : Contém
+Pedido "1" --> "0..1" Cliente : Feito-por
+Pedido "1" --> "0..1" EnderecoDeEntrega : Entregue-em
+EnderecoDeEntrega "*" --> "1" ZonaDeEntrega : Situa-se-em
+Pedido ..> ItemCotado
+Pedido ..> Cobranca
+LinhaDeItem ..> ItemCotado
+
+note right of Loja
+  Loja não guarda os pedidos: só os cria
+  e recebe como parâmetro (dependência).
+  A associação "Loja Recebe Pedido" do
+  modelo conceitual não é necessária aqui.
+end note
+@enduml

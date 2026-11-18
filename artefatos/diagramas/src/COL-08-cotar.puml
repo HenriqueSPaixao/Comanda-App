@@ -1,0 +1,39 @@
+@startuml COL-08-cotar
+!include _estilo-colaboracao.iuml
+title DC-08 · cotar — serviço Cardápio (API chamada pelo serviço Pedidos)\nUC01 linhas 3–4 · CO-01 · origem: mensagem 2 de DC-11 · revisado na construção (16/11/2026)
+
+label " " as ini
+rectangle "<u>:ControladorDoCardapio</u>" as ctrl
+rectangle "<u>:RepositorioDeCardapios</u>" as rep
+rectangle "<u>c : Cardapio</u>" as c
+rectangle "<u>i : ItemDeCardapio</u>" as i
+rectangle "<u>s : ItemDeCardapio</u>" as s
+rectangle "<u>op : OpcaoDeCustomizacao</u>" as op
+
+ini --> ctrl : cotar(idItem, idsOpcoes, idSegundoSabor)
+ctrl --> rep : 1: c := obter() : Cardapio
+ctrl --> c : 2: cot := cotar(idItem, idsOpcoes, idSegundoSabor) : ItemCotado
+c --> i : 2.1: i := item(idItem)\n2.2*: [para cada id] op := opcaoAdmitida(id)
+c --> op : 2.3: [há tamanho] preco := aplicar(i.preco)\n2.6*: [borda ou extra] preco := aplicar(preco)
+c --> s : 2.4: [idSegundoSabor] s := item(idSegundoSabor)\n2.5: [idSegundoSabor] p2 := precoNoTamanho(tamanho.nome)
+
+note bottom of s
+  Meio a meio: o 2º sabor é outro item.
+  O preço dele vem da sua própria faixa
+  (ex.: Média, faixa Especiais = R$ 64). A regra
+  da loja combina: MaiorValor (Forneria)
+  ou Media.
+end note
+note bottom of op
+  Tamanho troca o preço base;
+  borda e extra somam.
+  Opção não admitida pelo item,
+  item esgotado ou tamanho
+  ausente → exceção (CO-01).
+end note
+note bottom of c
+  ItemCotado é objeto de valor:
+  só dados, viaja pela API, com o
+  preço em centavos.
+end note
+@enduml

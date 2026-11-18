@@ -1,0 +1,37 @@
+@startuml COL-11-adicionarItem
+!include _estilo-colaboracao.iuml
+title DC-11 · adicionarItem — serviço Pedidos\nUC01 linhas 3–4 · CO-01 · origem: LJ-02, botão G · revisado na construção (16/11/2026)
+
+label " " as ini
+rectangle "<u>:ControladorDePedidos</u>" as ctrl
+rectangle "<u>:RepositorioDePedidos</u>" as rep
+rectangle "<u>:CardapioRemoto</u>" <<serviço remoto>> as cat
+rectangle "<u>p : Pedido</u>" as p
+rectangle "<u>li : LinhaDeItem</u>" as li
+collections "<u>:LinhaDeItem</u>" as linhas
+rectangle "<u>l : LinhaDeItem</u>" as l
+
+ini --> ctrl : adicionarItem(idPedido, idItem,\nqtd, opcoes, idSegundoSabor, obs)
+ctrl --> rep : 1: p := obter(idPedido) : Pedido\n4: salvar(p)
+ctrl --> cat : 2: cot := cotar(idItem, opcoes, idSegundoSabor) : ItemCotado
+ctrl --> p : 3: adicionarLinha(cot, qtd, obs)\n5: s := subtotal() : Quantia
+p --> li : 3.1: «create» criar(cot, qtd, obs)
+p --> linhas : 3.2: adicionar(li)\n5.1*: [para cada] l := proxima() : LinhaDeItem
+p --> l : 5.2*: [para cada] st := subtotalLinha() : Quantia
+
+note bottom of cat
+  Chama cotar (DC-08) no serviço Cardápio.
+  Volta só dados: preço vigente já com a
+  regra do tamanho, do meio a meio e dos
+  acréscimos. Item indisponível
+  → exceção, nada é criado (CO-01).
+end note
+note bottom of li
+  CO-01: linha criada e associada ao Pedido.
+  precoUnitario e opções aplicadas são cópias
+  congeladas de cot. Em vez do objeto
+  ItemDeCardapio (outro serviço), a linha
+  guarda o idItem e, no meio a meio, o
+  id e o nome do 2º sabor.
+end note
+@enduml

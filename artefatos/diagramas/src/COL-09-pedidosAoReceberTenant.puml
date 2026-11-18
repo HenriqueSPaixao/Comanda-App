@@ -1,0 +1,25 @@
+@startuml COL-09-pedidosAoReceberTenant
+!include _estilo-colaboracao.iuml
+title DC-09 · aoReceber(TenantProvisionado) — serviço Pedidos\nUC20 · CO-07 · origem: evento publicado em DC-01
+
+label " " as ini
+rectangle "<u>:ControladorDePedidos</u>" as ctrl
+rectangle "<u>:RepositorioDeLojas</u>" as rep
+rectangle "<u>loja : Loja</u>" as loja
+
+ini --> ctrl : aoReceber(e : TenantProvisionado)
+ctrl --> rep : 1: existe := existe(e.idTenant) : Booleano\n3: [não existe] salvar(loja)
+ctrl --> loja : 2: [não existe] «create» criar(e.idTenant, e.nomeDaLoja)
+
+note bottom of loja
+  CO-07: a Loja foi criada e associada
+  ao tenant (Opera). Evento repetido não
+  cria segunda loja (idempotência).
+end note
+note bottom of rep
+  Ciclo 1: zonas, pedido mínimo e tempo de
+  preparo da Forneria entram por carga
+  inicial. Configurar a loja (UC10) é do
+  Ciclo 2.
+end note
+@enduml

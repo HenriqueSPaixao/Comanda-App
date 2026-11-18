@@ -1,0 +1,30 @@
+@startuml COL-28-registrarRetirada
+!include _estilo-colaboracao.iuml
+title DC-28 · registrarRetirada — serviço Pedidos\nUC16 linha 10 alternativa · origem: PN-03, botão E · acrescentado na construção (16–17/11/2026)
+
+label " " as ini
+rectangle "<u>:ControladorDePedidos</u>" as ctrl
+rectangle "<u>:RepositorioDePedidos</u>" as rep
+rectangle "<u>p : Pedido</u>" as p
+rectangle "<u>:PublicadorDeEventos</u>" <<mensageria>> as pub
+rectangle "<u>:CanalTempoReal</u>" <<push>> as canal
+
+ini --> ctrl : registrarRetirada(idPedido, valorRecebido, troco)
+ctrl --> rep : 1: p := obter(idPedido) : Pedido\n3: [mudou] salvar(p)
+ctrl --> p : 2: mudou := registrarRetirada(valorRecebido, troco) : Booleano
+ctrl --> pub : 4: [mudou] publicar(PedidoRetirado(p.id, p.idPagamento,\np.forma, valorRecebido, troco))
+ctrl --> canal : 5: [mudou] notificar(StatusDoPedido(p.id, p.status))
+
+note bottom of p
+  Só pedido de retirada, e só Pronto:
+  passa a Entregue. No dinheiro, exige
+  valor recebido e troco que fecha a
+  conta (CO-D10); no Pix, nada a receber.
+  Toque repetido devolve mudou = falso.
+end note
+note bottom of pub
+  A Cozinha tira a comanda da faixa
+  de prontos (DC-29); no dinheiro,
+  Pagamentos registra o recebimento (DC-18).
+end note
+@enduml

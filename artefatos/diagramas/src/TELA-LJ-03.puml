@@ -1,0 +1,33 @@
+@startuml TELA-LJ-03
+title LJ-03 · Finalizar pedido — loja do cliente (UC01, linhas 5–9; UC04, linha 1)
+salt
+{+
+  { <b>Finalizar pedido</b> | . }
+  { 1x Calabresa média · sem cebola | R$ 46,00 | [ Remover ] | <b>(K)</b>
+    1x Coca-Cola 2 L | R$ 12,00 | [ Remover ] | . }
+  ..
+  { {/ <b>Entrega</b> | Retirada } | <b>(A)</b> }
+  ..
+  <b>Seus dados</b>
+  { Nome | "Carla M.             " | <b>(B)</b> }
+  { Telefone | "(31) 99999-0000      " | <b>(C)</b> }
+  ..
+  <b>Endereço</b>
+  { Rua | "Rua das Flores       " | <b>(D)</b>
+    Número | "120   " | .
+    Complemento | "ap. 2      " | .
+    Referência | "portão azul     " | . }
+  { Bairro | ^Centro             ^ | <b>(E)</b> }
+  ..
+  <b>Pagamento</b>
+  { (X) Pix | ( ) Dinheiro | <b>(F)</b> }
+  { Troco para | "R$           " | <b>(G)</b> }
+  ..
+  { Subtotal | R$ 58,00 | <b>(H)</b>
+    Taxa de entrega (Centro) | R$ 6,00 | .
+    <b>Total</b> | <b>R$ 64,00</b> | .
+    Tempo estimado | 40–50 min | . }
+  { <i>(aviso: bairro fora da área ou valor abaixo do mínimo)</i> | <b>(J)</b> }
+  { [      Confirmar pedido      ] | <b>(I)</b> }
+}
+@enduml

@@ -1,0 +1,75 @@
+@startuml ARQ-01-camadas
+!include _estilo-arquitetura.iuml
+title Camadas da arquitetura — Comanda (Ciclo 1)\nLarman §22.3–22.5 · setas tracejadas = dependência (quem aponta conhece o apontado)
+
+package "Apresentação — PWAs React" as AP {
+  rectangle "Loja (LJ)" as LJ
+  rectangle "Painel (PN)" as PN
+  rectangle "KDS (KD)" as KD
+  rectangle "Entregador (EN)" as EN
+  rectangle "Console (CP)" as CP
+}
+
+package "Interface da API — NestJS" as API {
+  rectangle "Rotas HTTP" as HTTP
+  rectangle "Gateway WebSocket" as WS
+  rectangle "Webhooks" as WH
+  rectangle "Assinantes de eventos" as SUB
+}
+
+package "Aplicação" as APL {
+  rectangle "Controladores\n(a Fachada de cada módulo)" as CTRL
+}
+
+package "Domínio" as DOM {
+  rectangle "Classes de domínio\ndos 6 módulos" as CLS
+}
+
+package "Serviços técnicos" as ST {
+  rectangle "Persistência\n(repositórios)" as PER
+  rectangle "Eventos\n(outbox + distribuidor)" as EVT
+  rectangle "Tempo real\n(canal push)" as RT
+  rectangle "Integrações\n(Pix, WhatsApp, mapas)" as INT
+  rectangle "Segurança e tenant\n(login, resolução por domínio)" as SEG
+}
+
+rectangle "Contratos compartilhados\n(dados e eventos)" as CON
+database "PostgreSQL\n1 schema por módulo" as DB
+
+LJ ..> HTTP : HTTPS
+KD ..> WS : WSS
+HTTP ..> SEG
+HTTP ..> CTRL
+WH ..> CTRL
+SUB ..> CTRL
+WS ..> RT : assina
+SUB ..> EVT : assina
+CTRL ..> CLS
+CTRL ..> PER
+CTRL ..> EVT
+CTRL ..> RT
+CTRL ..> INT
+CTRL ..> CON
+PN ..> CON
+PER ..> CLS
+PER ..> DB
+EVT ..> DB
+
+note right of DOM
+  O Domínio não depende de nenhuma
+  outra camada: não conhece telas,
+  HTTP nem banco (Separação
+  Modelo-Visão, §22.9).
+end note
+note right of RT
+  Push de baixo para cima (§22.9.2):
+  o controlador publica FilaAtualizada e
+  StatusDoPedido; o gateway WebSocket
+  assina e repassa às telas.
+end note
+note bottom of AP
+  Todas as PWAs falam com a API do mesmo jeito
+  (HTTPS para operações, WSS para tempo real);
+  as setas de LJ e KD representam todas.
+end note
+@enduml

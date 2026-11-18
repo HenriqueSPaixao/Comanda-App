@@ -1,0 +1,20 @@
+@startuml COL-03-cardapioAoReceberTenant
+!include _estilo-colaboracao.iuml
+title DC-03 · aoReceber(TenantProvisionado) — serviço Cardápio\nUC20 · CO-07 · origem: evento publicado em DC-01
+
+label " " as ini
+rectangle "<u>:ControladorDoCardapio</u>" as ctrl
+rectangle "<u>:RepositorioDeCardapios</u>" as rep
+rectangle "<u>c : Cardapio</u>" as c
+
+ini --> ctrl : aoReceber(e : TenantProvisionado)
+ctrl --> rep : 1: existe := existe(e.idTenant) : Booleano\n3: [não existe] salvar(c)
+ctrl --> c : 2: [não existe] «create» criar(e.idTenant)
+
+note bottom of c
+  CO-07: um Cardápio vazio foi criado
+  para a loja do tenant. Se o evento
+  chegar de novo, existe = verdadeiro
+  e nada muda (idempotência).
+end note
+@enduml

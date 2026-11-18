@@ -1,0 +1,36 @@
+@startuml COL-19-cozinhaAoReceberPedido
+!include _estilo-colaboracao.iuml
+title DC-19 · aoReceber(PedidoAptoParaProducao) — serviço Cozinha\nUC16 linha 2 (pedido novo) · RF-69, RF-70 · origem: eventos de DC-14 e DC-15
+
+label " " as ini
+rectangle "<u>:ControladorDaCozinha</u>" as ctrl
+rectangle "<u>:RepositorioDeFilas</u>" as rep
+rectangle "<u>fila : FilaDeProducao</u>" as fila
+collections "<u>:ComandaDeProducao</u>" as cmds
+rectangle "<u>cmd : ComandaDeProducao</u>" as cmd
+rectangle "<u>:CanalTempoReal</u>" <<push>> as canal
+
+ini --> ctrl : aoReceber(e : PedidoAptoParaProducao)
+ctrl --> rep : 1: fila := obter() : FilaDeProducao\n3: salvar(fila)
+ctrl --> fila : 2: incluir(e.dadosDaComanda)
+fila --> cmds : 2.1: ja := contem(e.idPedido) : Booleano\n2.3: [não ja] adicionarNoFim(cmd)
+fila --> cmd : 2.2: [não ja] «create» criar(e.dadosDaComanda)
+ctrl --> canal : 4: notificar(FilaAtualizada)
+
+note bottom of fila
+  Uma fila por loja, para todos os canais
+  (RF-69). Pedido novo entra no fim, na
+  ordem de chegada (RF-70). Evento repetido
+  não duplica a comanda (2.1).
+end note
+note bottom of cmd
+  A comanda guarda cópia de número, tipo,
+  itens, observações e tempo estimado
+  vindos no evento: a cozinha não consulta
+  o serviço Pedidos.
+end note
+note bottom of canal
+  Empurra a mudança para KD-01 e PN-03
+  em até 2 s (RNF-01).
+end note
+@enduml

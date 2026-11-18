@@ -1,0 +1,39 @@
+@startuml COL-17-confirmarPagamento
+!include _estilo-colaboracao.iuml
+title DC-17 · confirmarPagamento (webhook) — serviço Pagamentos\nUC04 linhas 3–5 · CO-03 · origem: webhook do gateway
+
+label " " as ini
+rectangle "<u>:ControladorDePagamentos</u>" as ctrl
+rectangle "<u>:AdaptadorDoGateway</u>" <<sistema externo>> as gw
+rectangle "<u>:RepositorioDePagamentos</u>" as rep
+rectangle "<u>pg : Pagamento</u>" as pg
+rectangle "<u>:PublicadorDeEventos</u>" <<mensageria>> as pub
+
+ini --> ctrl : confirmarPagamento(idTransacao)
+ctrl --> gw : 1: ok := confirmarNoGateway(idTransacao) : Booleano
+ctrl --> rep : 2: [ok] pg := obterPorTransacao(idTransacao) : Pagamento\n4: [mudou] salvar(pg)
+ctrl --> pg : 3: [ok] mudou := aprovar() : Booleano
+ctrl --> pub : 5: [mudou] publicar(PagamentoAprovado(pg.idPedido))
+
+note bottom of gw
+  Confere a assinatura do webhook e
+  consulta o status da transação no
+  gateway. Fonte da verdade (RF-15):
+  o comprovante do cliente nunca aprova.
+end note
+note bottom of pg
+  CO-03: status passa a Aprovado.
+  Já Aprovado → mudou = falso: nada é
+  salvo nem publicado (idempotência).
+end note
+note bottom of rep
+  idTransacao desconhecido → registra e
+  alerta o operador (exceção do CO-03).
+end note
+note bottom of pub
+  Pedidos passa o pedido a EmProducao
+  (DC-15, caminho 2a). Salvar (4) e
+  publicar (5) precisam ser atômicos:
+  a solução fica para a arquitetura (cap. 22).
+end note
+@enduml

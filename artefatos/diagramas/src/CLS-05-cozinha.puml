@@ -1,0 +1,70 @@
+@startuml CLS-05-cozinha
+!include _estilo-classes.iuml
+title Classes de projeto — serviço Cozinha (Ciclo 1)\nfonte: DC-19 a DC-21
+
+class ControladorDaCozinha {
+  +aoReceber(e : PedidoAptoParaProducao)
+  +aoReceber(e : EntregaIniciada | PedidoRetirado)
+  +consultarFilaDeProducao() : VisaoDaFila
+  +avancarEtapa(idPedido : Inteiro)
+}
+class RepositorioDeFilas {
+  +obter() : FilaDeProducao
+  +salvar(fila : FilaDeProducao)
+}
+class CanalTempoReal <<push>> {
+  +notificar(m : Mensagem)
+}
+class PublicadorDeEventos <<mensageria>> {
+  +publicar(e : Evento)
+}
+class FilaDeProducao {
+  -temposPrevistos : Mapa<Etapa, Inteiro>
+  +incluir(dados : DadosDaComanda)
+  +visao(agora : DataHora) : VisaoDaFila
+  +avancar(idPedido : Inteiro, agora : DataHora) : Booleano
+  +despachar(idPedido : Id, agora : DataHora) : Booleano
+}
+class ComandaDeProducao {
+  -idPedido : Inteiro
+  -numero : Inteiro
+  -tipo : TipoDePedido
+  -canal : Texto
+  -itens : Lista<ItemDaComanda>
+  -observacao : Texto
+  -tempoEstimadoMin : Inteiro
+  -entrouEm : DataHora
+  -pronta : Booleano
+  -despachadaEm : DataHora
+  +resumo(agora : DataHora) : ResumoDaComanda
+  +avancar(agora : DataHora, temposPrevistos : Mapa) : Booleano
+  +despachar(agora : DataHora) : Booleano
+}
+class EtapaDeProducao {
+  -etapa : Etapa
+  -iniciadaEm : DataHora
+  -concluidaEm : DataHora
+  -tempoPrevistoMin : Inteiro
+  +concluir(agora : DataHora)
+  +estourouSLA(agora : DataHora) : Booleano
+}
+
+ControladorDaCozinha --> "1" RepositorioDeFilas : Usa
+ControladorDaCozinha --> "1" CanalTempoReal : Usa
+ControladorDaCozinha --> "1" PublicadorDeEventos : Usa
+ControladorDaCozinha ..> FilaDeProducao
+FilaDeProducao "1" --> "*\n{ordenada}" ComandaDeProducao : Enfileira
+ComandaDeProducao "1" --> "*" EtapaDeProducao : Avança-por
+
+note right of FilaDeProducao
+  Uma fila por loja (RF-69). A ordem da
+  lista é a posição na fila; pedido novo
+  entra no fim (RF-70).
+end note
+note right of ComandaDeProducao
+  Cópia dos dados do pedido vinda no
+  evento: a Cozinha não consulta o
+  serviço Pedidos. A etapa corrente é
+  a última sem concluidaEm.
+end note
+@enduml

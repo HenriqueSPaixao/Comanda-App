@@ -1,0 +1,40 @@
+@startuml TELA-KD-01
+title KD-01 · Fila de produção — KDS da cozinha (UC16), opção B "trilho"
+salt
+{+
+  { <b>Comanda</b> · Forneria Guadalupe | . | Na fila: 3 | 19:58 | <b>(A)</b> }
+  ==
+  {
+    {+
+      { <b>1º · nº 1039</b> · Entrega | <b>(B)</b>
+        19:31 · <b>24:10 · atrasado</b> | . }
+      ..
+      { 1x Calabresa grande | <b>(C)</b>
+        1x Guadalupe média | .
+        <i>obs.: bem assada</i> | . }
+      ..
+      { [ Levar ao forno ] | <b>(D)</b> }
+    } | {+
+      <b>2º · nº 1041</b> · Retirada
+      19:44 · 11:02 · no forno
+      ..
+      2x Portuguesa média
+      .
+      .
+      ..
+      [ Marcar como pronto ]
+    } | {+
+      <b>3º · nº 1042</b> · Entrega
+      19:55 · 02:40 · novo
+      ..
+      1x Calabresa média
+      1x Coca-Cola 2 L
+      .
+      ..
+      [ Iniciar preparo ]
+    }
+  }
+  ..
+  { <b>Prontos</b> (até sair ou ser retirado) | nº 1037 · pronto há 6 min | nº 1038 · pronto há 2 min | <b>(E)</b> }
+}
+@enduml

@@ -1,0 +1,57 @@
+@startuml IMP-01-implantacao-atual
+!include _estilo-arquitetura.iuml
+left to right direction
+title Disposição física ATUAL — monólito modular (Ciclo 1)\nLarman Fig. 22.13 (diagrama de disposição física) · base do nível C1
+
+node "Celular do cliente\n(navegador)" as CEL {
+  artifact "PWA Loja (LJ)" as aLJ
+}
+node "Tablet da cozinha\n(navegador)" as TAB {
+  artifact "PWA KDS (KD)" as aKD
+}
+node "Computador do balcão\n(navegador)" as BAL {
+  artifact "PWA Painel (PN)" as aPN
+}
+node "Celular do entregador" as ENTR {
+  artifact "Página da entrega (EN)" as aEN
+  artifact "WhatsApp" as aWE
+}
+node "Computador do provedor\n(navegador)" as PRV {
+  artifact "Console (CP)" as aCP
+}
+
+node "Servidor Linux (VPS ou PaaS), região São Paulo" as SRV {
+  node "container: caddy" as CAD {
+    artifact "proxy reverso + HTTPS automático\n+ arquivos das PWAs" as aCAD
+  }
+  node "container: comanda-app\n(usuário não-root)" as APP {
+    component "NestJS: 6 módulos\n+ gateway WebSocket\n+ distribuidor de eventos" as cAPP
+  }
+  database "container: postgres\n6 schemas, RLS por tenant" as PG
+}
+
+cloud "Mercado Pago\n(Pix)" as MP
+cloud "WhatsApp\n(wa.me)" as WA
+cloud "Google Maps" as GM
+node "Armazenamento externo\n(backup)" as BKP
+
+CEL --> CAD : HTTPS + WSS :443
+TAB --> CAD : HTTPS + WSS :443
+BAL --> CAD : HTTPS + WSS :443
+ENTR --> CAD : HTTPS :443
+PRV --> CAD : HTTPS :443
+CAD --> APP : HTTP interno
+APP --> PG : SQL :5432 (rede interna)
+APP --> MP : HTTPS (cobrança, consulta)
+MP --> CAD : webhook HTTPS
+BAL --> WA : abre wa.me
+WA --> aWE : mensagem com o link
+aEN --> GM : link de rota
+PG --> BKP : dump diário
+
+note bottom of SRV
+  Portas abertas para a internet: só 80/443.
+  PostgreSQL só na rede interna. Segredos
+  em variáveis de ambiente, nunca na imagem.
+end note
+@enduml

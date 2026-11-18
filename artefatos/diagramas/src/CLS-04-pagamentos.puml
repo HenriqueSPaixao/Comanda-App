@@ -1,0 +1,63 @@
+@startuml CLS-04-pagamentos
+!include _estilo-classes.iuml
+title Classes de projeto — serviço Pagamentos (Ciclo 1)\nfonte: DC-16 a DC-18
+
+class ControladorDePagamentos {
+  +solicitarCobranca(idPedido : Inteiro, valor : Quantia, forma : FormaDePagamento, trocoPara : Quantia) : Cobranca
+  +confirmarPagamento(idTransacao : Texto)
+  +aoReceber(e : EntregaConcluida | PedidoRetirado)
+}
+class RepositorioDePagamentos {
+  +obter(id : Inteiro) : Pagamento
+  +obterPorPedido(idPedido : Inteiro) : Pagamento
+  +obterPorTransacao(idTransacao : Texto) : Pagamento
+  +salvar(pg : Pagamento)
+}
+class AdaptadorDoGateway <<sistema externo>> {
+  -nomeDoGateway : Texto
+  +criarCobrancaPix(valor : Quantia, idPedido : Inteiro) : TransacaoPix
+  +confirmarNoGateway(idTransacao : Texto) : Booleano
+}
+class PublicadorDeEventos <<mensageria>> {
+  +publicar(e : Evento)
+}
+class Pagamento {
+  -id : Inteiro
+  -idPedido : Inteiro
+  -forma : FormaDePagamento
+  -valor : Quantia
+  -status : StatusDoPagamento
+  -trocoPara : Quantia
+  -gateway : Texto
+  -idTransacaoExterna : Texto
+  +associarTransacao(idTransacao : Texto)
+  +aprovar() : Booleano
+  +registrarRecebimento(valorRecebido : Quantia, troco : Quantia) : Booleano
+}
+class TransacaoPix <<dado>> {
+  id : Texto
+  qrCode : Texto
+  copiaECola : Texto
+}
+class Cobranca <<dado>> {
+  idPagamento : Inteiro
+  status : StatusDoPagamento
+  qrCode : Texto
+  copiaECola : Texto
+}
+
+ControladorDePagamentos --> "1" RepositorioDePagamentos : Usa
+ControladorDePagamentos --> "1" AdaptadorDoGateway : Usa
+ControladorDePagamentos --> "1" PublicadorDeEventos : Usa
+ControladorDePagamentos ..> Pagamento
+ControladorDePagamentos ..> TransacaoPix
+ControladorDePagamentos ..> Cobranca
+
+note right of Pagamento
+  aprovar() e registrarRecebimento()
+  devolvem falso quando nada muda:
+  é o que torna o webhook e os
+  eventos idempotentes (CO-03).
+  gateway fica nulo no dinheiro.
+end note
+@enduml
