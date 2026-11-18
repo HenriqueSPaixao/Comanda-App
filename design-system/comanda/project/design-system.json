@@ -1,0 +1,60 @@
+{
+  "v": 3,
+  "layout": "files",
+  "createdOnFiles": { "v": 1, "at": "2026-11-13T00:00:31Z" },
+  "title": "Comanda",
+  "namespace": "ComandaPainel",
+  "libraries": [
+    { "name": "react", "version": "18" },
+    { "name": "react-dom", "version": "18" }
+  ],
+  "sections": {},
+  "groups": ["Louros", "Logo"],
+  "assetGroups": {
+    "Louros": {
+      "name": "Louros",
+      "tile": "l",
+      "order": ["louros-01.svg", "louros-02.svg", "louros-03.svg", "louros-04.svg", "louros-05.svg", "louros-06.svg", "louros-07.svg", "louros-08.svg", "louros-09.svg", "louros-10.svg"],
+      "files": {
+        "louros-01.svg": { "name": "louros-01.svg", "blob": "02bf466e871e0c10016e6b64703895c8", "size": 3419, "type": "image/svg+xml" },
+        "louros-02.svg": { "name": "louros-02.svg", "blob": "f0610237ffbb713f3801740a1f2862f8", "size": 5679, "type": "image/svg+xml" },
+        "louros-03.svg": { "name": "louros-03.svg", "blob": "a9bfa11355cdb18c5f7838adaf2daca7", "size": 9420, "type": "image/svg+xml" },
+        "louros-04.svg": { "name": "louros-04.svg", "blob": "89c725020eb424703b26cda9e16c7250", "size": 9409, "type": "image/svg+xml" },
+        "louros-05.svg": { "name": "louros-05.svg", "blob": "2fdae003bce197e88b5addf37cefe66f", "size": 4389, "type": "image/svg+xml" },
+        "louros-06.svg": { "name": "louros-06.svg", "blob": "c8c7db70784c5e70a59b09ed672fc558", "size": 12397, "type": "image/svg+xml" },
+        "louros-07.svg": { "name": "louros-07.svg", "blob": "f9d6d6481fa870a5b8e7314502a2778f", "size": 9844, "type": "image/svg+xml" },
+        "louros-08.svg": { "name": "louros-08.svg", "blob": "bb10a8a6ab918aa802771d3e95eb69a2", "size": 9373, "type": "image/svg+xml" },
+        "louros-09.svg": { "name": "louros-09.svg", "blob": "7ef76667e04975eb68d0423a26adab44", "size": 9796, "type": "image/svg+xml" },
+        "louros-10.svg": { "name": "louros-10.svg", "blob": "518fcd377979439e77ae4acfd953917c", "size": 4940, "type": "image/svg+xml" }
+      }
+    },
+    "Logo": {
+      "name": "Logo",
+      "tile": "l",
+      "order": ["logo-picote.svg", "logo-visto.svg", "logo-destaque.svg", "logo-torre.svg", "logo-coliseu.svg", "logo-pilastra.svg", "logo-bota.svg", "logo-elmo.svg", "logo-louros.svg", "logo-fatia.svg", "logo-arcos.svg", "simbolo-picote.svg", "simbolo-visto.svg", "simbolo-destaque.svg"],
+      "files": {
+        "logo-picote.svg": { "name": "logo-picote.svg", "blob": "56c531cf324399879920059e0c8518a6", "size": 1358, "type": "image/svg+xml" },
+        "logo-visto.svg": { "name": "logo-visto.svg", "blob": "614dee723179f3c53a52cffec8316039", "size": 860, "type": "image/svg+xml" },
+        "logo-destaque.svg": { "name": "logo-destaque.svg", "blob": "92ceeddd43e684da56eddb7d0e63f2b8", "size": 926, "type": "image/svg+xml" },
+        "logo-torre.svg": { "name": "logo-torre.svg", "blob": "87c0926f52b243affa3ffe32682d3c33", "size": 2940, "type": "image/svg+xml" },
+        "logo-coliseu.svg": { "name": "logo-coliseu.svg", "blob": "c570de31ad5158950c8fedaf9334f9e0", "size": 1067, "type": "image/svg+xml" },
+        "logo-pilastra.svg": { "name": "logo-pilastra.svg", "blob": "4c80d679b9b3ba07a01bca1a7a5fd330", "size": 1335, "type": "image/svg+xml" },
+        "logo-bota.svg": { "name": "logo-bota.svg", "blob": "5ee76fee5263ce447ecf5a6ae29d5168", "size": 1586, "type": "image/svg+xml" },
+        "logo-elmo.svg": { "name": "logo-elmo.svg", "blob": "d315452e29d4c894c2e0d219f243cdb1", "size": 1864, "type": "image/svg+xml" },
+        "logo-louros.svg": { "name": "logo-louros.svg", "blob": "e3b03f2e0766c3c2afa5c61e1ba67be1", "size": 7793, "type": "image/svg+xml" },
+        "logo-fatia.svg": { "name": "logo-fatia.svg", "blob": "6ce34a874dd4562c64d75682a1395782", "size": 1194, "type": "image/svg+xml" },
+        "logo-arcos.svg": { "name": "logo-arcos.svg", "blob": "5006f66703639a084d562cfd0b73a398", "size": 1105, "type": "image/svg+xml" },
+        "simbolo-picote.svg": { "name": "simbolo-picote.svg", "blob": "05a0f44ef23b30d9226234b95fe6005f", "size": 711, "type": "image/svg+xml" },
+        "simbolo-visto.svg": { "name": "simbolo-visto.svg", "blob": "ea5a2eb28ef6faed37613bfd9fad2098", "size": 213, "type": "image/svg+xml" },
+        "simbolo-destaque.svg": { "name": "simbolo-destaque.svg", "blob": "0eef0fd93ddd255bc754d01145f94f3d", "size": 279, "type": "image/svg+xml" }
+      }
+    }
+  },
+  "blobs": {},
+  "docs": { "sections": [] },
+  "lastChange": {
+    "by": "Henrique Paixão",
+    "at": "2026-11-14T13:00:00Z",
+    "note": "FilaLista aceita envio real ao entregador (window.ComandaEnvio), usado pelo protótipo com WAHA."
+  }
+}

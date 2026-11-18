@@ -1,0 +1,83 @@
+<!-- @dsCard height=288 -->
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Comanda</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--fundo); color: var(--texto); font-family: var(--font-sans); overflow: hidden; }
+  .cover { position: relative; height: 288px; overflow: hidden; }
+  .art { position: absolute; top: 0; left: 480px; width: 480px; height: 288px; overflow: hidden; }
+  .art svg { display: block; width: 480px; height: 288px; }
+  .marca { fill: var(--marca); }
+  .tinta { fill: var(--texto); }
+  .linha { fill: var(--marca-suave); }
+  .chao { fill: var(--fundo); }
+  .atencao { fill: var(--status-atencao); }
+  .pronto { fill: var(--status-pronto); }
+  .md { rx: var(--raio-md); }
+  .words { position: absolute; left: var(--espaco-6); bottom: var(--espaco-6); max-width: 440px; }
+  .name { margin: 0; font-size: 104px; line-height: .95; font-weight: 600; letter-spacing: -.02em; color: var(--texto); }
+  .tag { margin: var(--espaco-2) 0 0 4px; font-size: 14px; line-height: 20px; color: var(--texto-suave); }
+</style>
+</head>
+<body>
+<div class="cover">
+<div class="art" aria-hidden="true">
+<svg viewBox="0 0 480 288" width="480" height="288">
+<!--
+  blocks      marca: comanda 200 de largura sangrando embaixo (o maior bloco, o azul da caneta) · texto: segunda comanda 200 de largura · marca-suave: linhas escritas · status-atencao e status-pronto pequenos (só significam estado) · fundo: picotes e furos recortados (≈38% de 960×288)
+  arrangement duas comandas lado a lado, a segunda mais baixa, as duas sangrando embaixo, como bloquinhos destacados
+  pattern     motivo literal: a comanda de papel. Linha de picote = furos de 6px a cada espaco-4, com meia-lua de 24px nas bordas; linhas de texto como pílulas de 12px
+  scales      lados múltiplos de espaco-2 · passo do picote espaco-4 · comandas com raio-md · furos, meias-luas, pílulas e selos com rx = metade do lado curto
+-->
+<rect class="marca md" x="24" y="24" width="200" height="300"/>
+<rect class="chao" x="12" y="84" width="24" height="24" rx="12"/>
+<rect class="chao" x="212" y="84" width="24" height="24" rx="12"/>
+<rect class="chao" x="41" y="93" width="6" height="6" rx="3"/>
+<rect class="chao" x="57" y="93" width="6" height="6" rx="3"/>
+<rect class="chao" x="73" y="93" width="6" height="6" rx="3"/>
+<rect class="chao" x="89" y="93" width="6" height="6" rx="3"/>
+<rect class="chao" x="105" y="93" width="6" height="6" rx="3"/>
+<rect class="chao" x="121" y="93" width="6" height="6" rx="3"/>
+<rect class="chao" x="137" y="93" width="6" height="6" rx="3"/>
+<rect class="chao" x="153" y="93" width="6" height="6" rx="3"/>
+<rect class="chao" x="169" y="93" width="6" height="6" rx="3"/>
+<rect class="chao" x="185" y="93" width="6" height="6" rx="3"/>
+<rect class="chao" x="201" y="93" width="6" height="6" rx="3"/>
+<rect class="linha" x="48" y="48" width="64" height="16" rx="8"/>
+<rect class="linha" x="48" y="128" width="112" height="12" rx="6"/>
+<rect class="linha" x="48" y="152" width="80" height="12" rx="6"/>
+<rect class="linha" x="48" y="176" width="128" height="12" rx="6"/>
+<rect class="linha" x="48" y="200" width="64" height="12" rx="6"/>
+<rect class="linha" x="48" y="224" width="96" height="12" rx="6"/>
+<rect class="tinta md" x="248" y="64" width="200" height="260"/>
+<rect class="chao" x="236" y="124" width="24" height="24" rx="12"/>
+<rect class="chao" x="436" y="124" width="24" height="24" rx="12"/>
+<rect class="chao" x="265" y="133" width="6" height="6" rx="3"/>
+<rect class="chao" x="281" y="133" width="6" height="6" rx="3"/>
+<rect class="chao" x="297" y="133" width="6" height="6" rx="3"/>
+<rect class="chao" x="313" y="133" width="6" height="6" rx="3"/>
+<rect class="chao" x="329" y="133" width="6" height="6" rx="3"/>
+<rect class="chao" x="345" y="133" width="6" height="6" rx="3"/>
+<rect class="chao" x="361" y="133" width="6" height="6" rx="3"/>
+<rect class="chao" x="377" y="133" width="6" height="6" rx="3"/>
+<rect class="chao" x="393" y="133" width="6" height="6" rx="3"/>
+<rect class="chao" x="409" y="133" width="6" height="6" rx="3"/>
+<rect class="chao" x="425" y="133" width="6" height="6" rx="3"/>
+<rect class="atencao" x="272" y="88" width="56" height="20" rx="10"/>
+<rect class="pronto" x="336" y="88" width="40" height="20" rx="10"/>
+<rect class="linha" x="272" y="168" width="120" height="12" rx="6"/>
+<rect class="linha" x="272" y="192" width="88" height="12" rx="6"/>
+<rect class="linha" x="272" y="216" width="136" height="12" rx="6"/>
+<rect class="linha" x="272" y="240" width="72" height="12" rx="6"/>
+</svg>
+</div>
+<div class="words">
+<h1 class="name">Comanda</h1>
+<p class="tag">O pedido certo, na hora certa.</p>
+</div>
+</div>
+</body>
+</html>

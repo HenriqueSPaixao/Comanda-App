@@ -1,0 +1,13 @@
+<!-- @dsCard group="Painel" height=300 subtitle="Pix manual aguardando a conferência da loja (RF-42)" -->
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>ConferenciaPix</title></head>
+<body>
+<div id="root" class="cp-demo-col" style="max-width:440px"></div>
+<script>
+  var C = window.ComandaPainel, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h(C.ConferenciaPix, { numero: 1050, cliente: 'Mariana S.', valor: 81, enviadoEm: 'Hoje, 19:57' }));
+</script>
+</body>
+</html>

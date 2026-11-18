@@ -1,0 +1,612 @@
+<!-- @dsCard group="Opções da fila" height=800 width=1280 page subtitle="Opção C · lista com detalhe para o painel do balcão (tema papel). Clicável, com envio ao entregador pelo WhatsApp" -->
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>Fila — opção C, lista com detalhe</title>
+<style>
+  .fq-tela { position: relative; width: 1280px; height: 800px; display: flex; flex-direction: column; overflow: hidden; background: var(--fundo); color: var(--texto); }
+  .fq-suave { color: var(--texto-suave); }
+  .fq-barra { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--espaco-4); padding: var(--espaco-3) var(--espaco-6); background: var(--fundo-elevado); border-bottom: 1px solid var(--linha); }
+  .fq-barra__marca { display: flex; align-items: baseline; gap: var(--espaco-3); }
+  .fq-marca { color: var(--marca-texto); }
+  .fq-barra__meio { display: flex; align-items: center; gap: var(--espaco-3); }
+  .fq-segmento { display: inline-flex; padding: 2px; border-radius: var(--raio-md); background: var(--fundo-suave); }
+  .fq-segmento__op { min-height: 40px; padding: 0 var(--espaco-4); border: 0; border-radius: 6px; background: transparent; color: var(--texto-suave); cursor: pointer; font-family: inherit; }
+  .fq-segmento__op.is-ativo { background: var(--fundo-elevado); color: var(--texto); box-shadow: var(--sombra-cartao); }
+  .fq-segmento__op:focus-visible, .fq-icone-btn:focus-visible, .fqc-filtro:focus-visible, .fqc-lista:focus-visible { outline: none; box-shadow: var(--foco); }
+  .fq-aviso { flex: none; margin: 0; padding: var(--espaco-2) var(--espaco-6); background: var(--fundo-suave); color: var(--texto); border-bottom: 1px solid var(--linha); }
+  .fq-contador { display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0 var(--espaco-2); box-sizing: border-box; border-radius: var(--raio-pilula); background: var(--fundo-suave); color: var(--texto); }
+  .fq-canal { display: inline-flex; align-items: center; padding: 1px var(--espaco-2); border: 1px solid var(--linha); border-radius: var(--raio-pilula); color: var(--texto); white-space: nowrap; }
+  .fq-ajustado { display: inline-flex; padding: 0 6px; border-radius: var(--raio-sm); background: var(--marca-suave); color: var(--marca-texto); }
+
+  .fq-item { display: flex; flex-direction: column; border-radius: var(--raio-md); }
+  .fq-item[draggable="true"] { cursor: grab; }
+  .fq-item.is-arrastando { opacity: .45; }
+  .fq-item.is-alvo { box-shadow: 0 0 0 3px var(--marca-texto); }
+  .fq-item .cp-ticket { border-top-left-radius: 0; border-top-right-radius: 0; }
+  .fq-faixa { display: flex; flex-direction: column; gap: var(--espaco-2); padding: var(--espaco-2) var(--espaco-3); background: var(--fundo-suave); border-radius: var(--raio-md) var(--raio-md) 0 0; }
+  .fq-faixa__info { display: flex; align-items: center; gap: var(--espaco-2); }
+  .fq-pos { min-width: 36px; }
+  .fq-prev { display: inline-flex; align-items: baseline; gap: var(--espaco-1); margin-left: auto; white-space: nowrap; }
+  .fq-faixa__ctrl { display: flex; justify-content: space-between; gap: var(--espaco-2); }
+  .fq-grupo { display: inline-flex; align-items: center; gap: var(--espaco-1); }
+  .fq-grupo > .legenda { margin-right: 2px; }
+  .fq-icone-btn { display: inline-grid; place-items: center; min-width: 44px; height: 44px; padding: 0 var(--espaco-2); box-sizing: border-box; border: 1px solid var(--borda-controle); border-radius: var(--raio-md); background: var(--fundo-elevado); color: var(--texto); cursor: pointer; }
+  .fq-icone-btn:disabled { opacity: .35; cursor: not-allowed; }
+
+  @keyframes fq-pulso { 0%, 60% { box-shadow: 0 0 0 3px var(--marca-texto); } 100% { box-shadow: 0 0 0 3px transparent; } }
+  .fq-chegou { animation: fq-pulso 2.4s ease-out; }
+  @media (prefers-reduced-motion: reduce) { .fq-chegou { animation: none; box-shadow: 0 0 0 3px var(--marca-texto); } }
+
+  .fq-toast-area { position: absolute; top: 76px; left: 50%; transform: translateX(-50%); z-index: 5; pointer-events: none; }
+  .fq-toast { max-width: 640px; padding: var(--espaco-3) var(--espaco-4); border-radius: var(--raio-md); background: var(--texto); color: var(--fundo); box-shadow: var(--sombra-flutuante); }
+
+  .fqc-corpo { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: var(--espaco-6); padding: var(--espaco-4) var(--espaco-6); }
+  .fqc-principal { display: flex; flex-direction: column; min-height: 0; }
+  .fqc-filtros { display: flex; flex-wrap: wrap; gap: var(--espaco-2); margin-bottom: var(--espaco-3); }
+  .fqc-filtro { display: inline-flex; align-items: center; gap: var(--espaco-2); min-height: 40px; padding: 0 var(--espaco-3); border: 1px solid var(--linha); border-radius: var(--raio-pilula); background: var(--fundo-elevado); color: var(--texto); cursor: pointer; font-family: inherit; }
+  .fqc-filtro.is-ativo { background: var(--texto); border-color: var(--texto); color: var(--fundo); }
+  .fqc-rolagem { flex: 1; min-height: 0; overflow-y: auto; padding: 4px; }
+  .fqc-secao { margin-bottom: var(--espaco-4); }
+  .fqc-secao__titulo { display: flex; align-items: center; gap: var(--espaco-2); margin: 0 0 var(--espaco-2); }
+  .fqc-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; border-radius: var(--raio-md); }
+  .fqc-linha { display: grid; grid-template-columns: 20px 32px 104px minmax(0, 1fr) 128px 64px 84px; align-items: center; gap: var(--espaco-2); min-height: 60px; padding: var(--espaco-2) var(--espaco-3); box-sizing: border-box; background: var(--fundo-elevado); border: 1px solid var(--linha); border-radius: var(--raio-md); cursor: pointer; }
+  .fqc-linha[draggable="true"] { cursor: grab; }
+  .fqc-linha.is-sel { background: var(--marca-suave); border-color: var(--marca); }
+  .fqc-linha.is-arrastando { opacity: .45; }
+  .fqc-linha.is-alvo { box-shadow: 0 0 0 3px var(--marca-texto); }
+  .fqc-alca { display: grid; place-items: center; }
+  .fqc-pedido, .fqc-resumo, .fqc-prev { display: flex; flex-direction: column; min-width: 0; }
+  .fqc-prev { align-items: flex-start; }
+  .fqc-sub { display: inline-flex; align-items: center; gap: var(--espaco-1); }
+  .fqc-sub .cp-icone { width: 14px; height: 14px; }
+  .fqc-resumo > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fqc-status { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+  .fqc-status .cp-cronometro { font-size: 13px; line-height: 18px; }
+  .fqc-status .cp-cronometro .cp-icone { width: 14px; height: 14px; }
+  .fqc-total { text-align: right; }
+  .fqc-rodape { margin: var(--espaco-2) 0 0; }
+
+  .fqc-detalhe { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--espaco-3); padding: var(--espaco-4); box-sizing: border-box; background: var(--fundo-elevado); border: 1px solid var(--linha); border-radius: var(--raio-lg); }
+  .fqc-det-cab { display: flex; align-items: center; justify-content: space-between; gap: var(--espaco-2); }
+  .fqc-sem-margem { margin: 0; }
+  .fqc-bloco { display: flex; flex-direction: column; gap: var(--espaco-2); padding-top: var(--espaco-3); border-top: 1px solid var(--linha); }
+  .fqc-bloco h3 { margin: 0; }
+  .fqc-bloco__linha { display: flex; align-items: center; gap: var(--espaco-2); flex-wrap: wrap; }
+  .fqc-cresce { flex: 1; }
+  .fqc-fim { justify-content: flex-end; }
+  .fqc-itens { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--espaco-2); }
+  .fqc-item { display: flex; gap: var(--espaco-3); align-items: baseline; }
+  .fqc-item__texto { display: flex; flex-direction: column; }
+  .fqc-obs { margin: 0; padding: var(--espaco-2) var(--espaco-3); border-radius: var(--raio-sm); background: var(--status-atencao); color: var(--sobre-status-atencao); }
+  .fqc-envio { display: flex; flex-direction: column; gap: var(--espaco-2); }
+  .fqc-link-botao { text-decoration: none; }
+  .fqc-msg { margin: 0; padding: var(--espaco-3); border-radius: var(--raio-md); background: var(--fundo-suave); color: var(--texto); white-space: pre-wrap; font-family: inherit; }
+  .fqc-historico { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--espaco-1); }
+  .fqc-historico li { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: var(--espaco-2); align-items: baseline; }
+</style>
+</head>
+<body>
+<div id="root" data-theme="papel"></div>
+<script>
+(function () {
+  'use strict';
+  var C = window.ComandaPainel, h = React.createElement, Frag = React.Fragment;
+  var useState = React.useState, useEffect = React.useEffect, useRef = React.useRef;
+  var SLA = 25, DESLOCAMENTO = 20;
+  var INICIO = (19 * 60 + 54) * 60;
+
+  function cx() { var o = []; for (var i = 0; i < arguments.length; i++) if (arguments[i]) o.push(arguments[i]); return o.join(' '); }
+  function hhmm(seg) { var m = Math.floor(seg / 60) % 1440, hh = Math.floor(m / 60), mm = m % 60; return (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm; }
+  function aSeg(hora) { var p = hora.split(':'); return (Number(p[0]) * 60 + Number(p[1])) * 60; }
+  function maiuscula(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+
+  var CANAL = { Site: 'Site', WhatsApp: 'WhatsApp', iFood: 'iFood', Manual: 'Manual' };
+  var ENTRADA = { Site: 'entrou pelo site', WhatsApp: 'entrou pelo atendimento do WhatsApp', iFood: 'entrou pelo iFood', Manual: 'foi lançado à mão no painel' };
+  var PROXIMO = { novo: 'preparo', preparo: 'forno', forno: 'pronto' };
+  var ENTREGADORES = ['Carlos', 'Jéssica', 'Diego'];
+
+  function naFila(p) { return p.status === 'novo' || p.status === 'preparo' || p.status === 'forno'; }
+  function grupoFila(p) { return naFila(p) ? 'fila' : p.status; }
+  function previsaoPadrao(chegou, tipo) { return chegou + (SLA + (tipo === 'Entrega' ? DESLOCAMENTO : 0)) * 60; }
+
+  function acaoDe(p) {
+    if (p.status === 'novo') return { rotulo: 'Iniciar preparo' };
+    if (p.status === 'preparo') return { rotulo: 'Levar ao forno', variante: 'secundario' };
+    if (p.status === 'forno') return { rotulo: 'Marcar como pronto' };
+    if (p.status === 'pronto') return { rotulo: p.tipo === 'Retirada' ? 'Entregar no balcão' : 'Despachar', variante: 'secundario' };
+    return null;
+  }
+
+  function pedido(numero, hora, canal, tipo, status, itens, extra) {
+    var chegou = aSeg(hora);
+    return Object.assign({ numero: numero, hora: hora, chegou: chegou, canal: canal, tipo: tipo, status: status, itens: itens, previsao: previsaoPadrao(chegou, tipo), manual: false }, extra || {});
+  }
+
+  function pagamentoTexto(p) {
+    var g = p.pagamento || {};
+    if (g.forma === 'Pix') return 'Pix pago';
+    if (g.forma === 'iFood') return 'Pago no iFood';
+    if (g.forma === 'Balcao') return 'Paga na retirada';
+    return 'Dinheiro · ' + (g.troco ? 'troco para ' + C.formatarPreco(g.troco) : 'sem troco');
+  }
+  function cobrancaTexto(p) {
+    var g = p.pagamento || {};
+    if (g.forma === 'Dinheiro') return 'Cobrar ' + C.formatarPreco(p.total) + ' em dinheiro' + (g.troco ? ', levar troco para ' + C.formatarPreco(g.troco) : ', sem troco') + '.';
+    return 'Já pago. Não cobrar.';
+  }
+  function itensTexto(p) {
+    return p.itens.map(function (i) { return i.qtd + '× ' + i.nome + (i.detalhes && i.detalhes.length ? ' (' + i.detalhes.join(', ') + ')' : ''); }).join(', ');
+  }
+  function bairro(p) { if (!p.endereco) return 'Retirada'; var partes = p.endereco.split(' · '); return partes[partes.length - 1]; }
+
+  var INICIAIS = [
+    pedido(1045, '19:35', 'Manual', 'Retirada', 'pronto', [{ qtd: 1, nome: 'Calabresa (G)' }], { cliente: 'Seu Joaquim', total: 49, pagamento: { forma: 'Balcao' }, prontoEm: aSeg('19:50') }),
+    pedido(1043, '19:28', 'Site', 'Entrega', 'pronto', [{ qtd: 1, nome: 'Frango Cheese (G)' }, { qtd: 1, nome: 'Guaraná Antarctica 2 L' }], { cliente: 'Ana P.', endereco: 'Rua das Acácias, 120 · Centro', total: 79, pagamento: { forma: 'Dinheiro', troco: 100 }, prontoEm: aSeg('19:52') }),
+    pedido(1044, '19:31', 'Site', 'Entrega', 'forno', [{ qtd: 1, nome: 'Sertaneja (G)', detalhes: ['Borda Cheddar'] }, { qtd: 1, nome: 'Nutella com M&M (P)' }], { cliente: 'Marina S.', endereco: 'Av. Brasil, 1.540, ap. 32 · Jardim Europa', total: 118, pagamento: { forma: 'Pix' } }),
+    pedido(1046, '19:38', 'WhatsApp', 'Entrega', 'forno', [{ qtd: 2, nome: 'Calabresa (G)' }], { cliente: 'Bruno C.', endereco: 'Rua 7, 88 · Vila Nova', total: 98, pagamento: { forma: 'Dinheiro' } }),
+    pedido(1047, '19:44', 'Manual', 'Retirada', 'preparo', [{ qtd: 1, nome: 'Marguerita Especial (M)' }], { cliente: 'Dona Lúcia', total: 64, pagamento: { forma: 'Balcao' } }),
+    pedido(1048, '19:51', 'Site', 'Entrega', 'novo', [{ qtd: 1, nome: 'Guadalupe (G)', detalhes: ['Borda Catupiry'] }, { qtd: 1, nome: 'Coca-Cola 2 L' }], { cliente: 'Pedro H.', endereco: 'Rua Goiás, 310 · Santa Cruz', total: 81, pagamento: { forma: 'Pix' } }),
+    pedido(1049, '19:53', 'WhatsApp', 'Retirada', 'novo', [{ qtd: 1, nome: 'Meio a meio (M)', detalhes: ['½ Calabresa', '½ Portuguesa'] }], { cliente: 'Carla M.', total: 46, pagamento: { forma: 'Pix' }, observacao: 'Sem cebola na metade Calabresa.' }),
+    pedido(1050, '19:53', 'iFood', 'Entrega', 'novo', [{ qtd: 1, nome: 'Portuguesa (G)' }, { qtd: 1, nome: 'Coca-Cola 2 L' }], { cliente: 'Rafael T.', endereco: 'Rua das Palmeiras, 45 · Parque das Flores', total: 61, pagamento: { forma: 'iFood' } })
+  ];
+  INICIAIS[3].previsao += 10 * 60;
+  INICIAIS[3].manual = true;
+
+  var LOG_INICIAL = INICIAIS.map(function (p) {
+    return { numero: p.numero, seg: p.chegou, texto: maiuscula(ENTRADA[p.canal]) + ', no fim da fila' };
+  }).concat([
+    { numero: 1046, seg: aSeg('19:50'), texto: 'Horário mudou de ' + hhmm(INICIAIS[3].previsao - 600) + ' para ' + hhmm(INICIAIS[3].previsao) + ' (forno cheio) · Gestor' },
+    { numero: 1045, seg: aSeg('19:50'), texto: 'Ficou pronto · Cozinha' },
+    { numero: 1043, seg: aSeg('19:52'), texto: 'Ficou pronto · Cozinha' }
+  ]);
+
+  var MODELOS = [
+    { canal: 'WhatsApp', tipo: 'Entrega', itens: [{ qtd: 1, nome: 'Camarão (G)' }, { qtd: 1, nome: 'Coca-Cola 2 L' }], cliente: 'Juliana R.', endereco: 'Rua 12, 40 · Centro', total: 81, pagamento: { forma: 'Pix' } },
+    { canal: 'Site', tipo: 'Retirada', itens: [{ qtd: 2, nome: 'Marguerita (M)' }], cliente: 'Tiago L.', total: 92, pagamento: { forma: 'Pix' } },
+    { canal: 'Manual', tipo: 'Entrega', itens: [{ qtd: 1, nome: 'Meio a meio (G)', detalhes: ['½ Guadalupe', '½ Sertaneja'] }], cliente: 'Sr. Antônio', endereco: 'Rua Bahia, 77 · Vila Nova', total: 69, pagamento: { forma: 'Dinheiro', troco: 100 }, observacao: 'Interfone quebrado: ligar ao chegar.' },
+    { canal: 'iFood', tipo: 'Entrega', itens: [{ qtd: 1, nome: 'Calabresa (M)' }, { qtd: 1, nome: 'KitKat (P)' }], cliente: 'Larissa F.', endereco: 'Av. Central, 900 · Santa Cruz', total: 89, pagamento: { forma: 'iFood' } }
+  ];
+
+  function usarFila(perfis) {
+    var es = useState(function () { return { pedidos: INICIAIS.slice(), log: LOG_INICIAL.slice(), seq: 0 }; });
+    var st = es[0], setSt = es[1];
+    var rel = useState(INICIO), agora = rel[0];
+    var pf = useState(perfis[0]), perfil = pf[0];
+    var ts = useState(null), toast = ts[0];
+    var ds = useState(null), destaque = ds[0];
+    var ar = useState(null), arrasto = ar[0];
+
+    useEffect(function () {
+      var id = setInterval(function () { rel[1](function (s) { return s + 1; }); }, 1000);
+      return function () { clearInterval(id); };
+    }, []);
+    useEffect(function () {
+      if (!toast) return undefined;
+      var id = setTimeout(function () { ts[1](null); }, 4500);
+      return function () { clearTimeout(id); };
+    }, [toast]);
+    useEffect(function () {
+      if (!destaque) return undefined;
+      var id = setTimeout(function () { ds[1](null); }, 2400);
+      return function () { clearTimeout(id); };
+    }, [destaque]);
+
+    var pode = perfil === perfis[0];
+    var fila = st.pedidos.filter(naFila);
+
+    function indice(arr, n) { for (var i = 0; i < arr.length; i++) if (arr[i].numero === n) return i; return -1; }
+    function achar(n) { return st.pedidos[indice(st.pedidos, n)]; }
+    function posEm(arr, n) { return indice(arr.filter(naFila), n) + 1; }
+    function avisar(texto) { ts[1]({ texto: texto, id: Date.now() }); }
+    function entrada(n, texto) { return { numero: n, seg: agora, texto: texto }; }
+    function salvar(pedidos, novas, seq) { setSt({ pedidos: pedidos, log: st.log.concat(novas), seq: seq == null ? st.seq : seq }); }
+
+    function vizinho(arr, i, dir, grupo) {
+      var g = grupo(arr[i]);
+      for (var j = i + dir; j >= 0 && j < arr.length; j += dir) if (grupo(arr[j]) === g) return j;
+      return -1;
+    }
+    function podeMover(n, dir, grupo) {
+      var i = indice(st.pedidos, n);
+      return pode && i >= 0 && naFila(st.pedidos[i]) && vizinho(st.pedidos, i, dir, grupo) >= 0;
+    }
+    function concluir(arr, n, antes) {
+      var depois = posEm(arr, n);
+      if (depois === antes) return;
+      salvar(arr, [entrada(n, (depois < antes ? 'Subiu' : 'Desceu') + ' de ' + antes + 'º para ' + depois + 'º na fila · ' + perfil)]);
+      avisar('#' + n + ' agora é o ' + depois + 'º da fila. Todas as telas já mostram a nova ordem.');
+    }
+    function mover(n, dir, grupo) {
+      if (!podeMover(n, dir, grupo)) return;
+      var arr = st.pedidos.slice(), i = indice(arr, n), j = vizinho(arr, i, dir, grupo), antes = posEm(arr, n);
+      var item = arr.splice(i, 1)[0];
+      arr.splice(j, 0, item);
+      concluir(arr, n, antes);
+    }
+    function moverPara(de, para, grupo) {
+      var arr = st.pedidos.slice(), i = indice(arr, de), j = indice(arr, para);
+      if (!pode || i < 0 || j < 0 || grupo(arr[i]) !== grupo(arr[j])) return;
+      var antes = posEm(arr, de);
+      var item = arr.splice(i, 1)[0];
+      var k = indice(arr, para);
+      arr.splice(i < j ? k + 1 : k, 0, item);
+      concluir(arr, de, antes);
+    }
+    function ajustar(n, minutos) {
+      if (!pode) return;
+      var arr = st.pedidos.slice(), i = indice(arr, n), p = arr[i];
+      var nova = Math.max(p.previsao + minutos * 60, p.chegou + 10 * 60);
+      if (nova === p.previsao) return;
+      arr[i] = Object.assign({}, p, { previsao: nova, manual: true });
+      salvar(arr, [entrada(n, 'Horário mudou de ' + hhmm(p.previsao) + ' para ' + hhmm(nova) + ' · ' + perfil)]);
+      avisar('#' + n + ': novo horário ' + hhmm(nova) + '. O cliente já vê esse horário no acompanhamento.');
+    }
+    function avancar(n) {
+      var arr = st.pedidos.slice(), i = indice(arr, n), p = Object.assign({}, arr[i]), texto;
+      if (p.status === 'pronto') {
+        p.status = p.tipo === 'Retirada' ? 'entregue' : 'rota';
+        p.saiuEm = agora;
+        texto = p.tipo === 'Retirada' ? 'Entregue no balcão' : 'Despachado';
+      } else {
+        p.status = PROXIMO[p.status];
+        if (!p.status) return;
+        texto = { preparo: 'Preparo iniciado', forno: 'Foi ao forno', pronto: 'Ficou pronto' }[p.status];
+        if (p.status === 'pronto') p.prontoEm = agora;
+      }
+      arr[i] = p;
+      if (p.status === 'pronto') { arr.splice(i, 1); arr.push(p); }
+      salvar(arr, [entrada(n, texto + ' · ' + perfil)]);
+      avisar('#' + n + ': ' + texto.toLowerCase() + '.');
+    }
+    function despachar(n, entregador, aviso, registro) {
+      var arr = st.pedidos.slice(), i = indice(arr, n);
+      arr[i] = Object.assign({}, arr[i], { status: 'rota', entregador: entregador, saiuEm: agora });
+      salvar(arr, [entrada(n, (registro || 'Enviado ao WhatsApp de ' + entregador) + ' · ' + perfil)]);
+      avisar(aviso || 'Abriria o WhatsApp da loja com a mensagem pronta para ' + entregador + '. O pedido #' + n + ' está em rota.');
+    }
+    function novo() {
+      var m = MODELOS[st.seq % MODELOS.length];
+      var numero = st.pedidos.reduce(function (a, p) { return Math.max(a, p.numero); }, 0) + 1;
+      var p = pedido(numero, hhmm(agora), m.canal, m.tipo, 'novo', m.itens, { cliente: m.cliente, endereco: m.endereco, total: m.total, pagamento: m.pagamento, observacao: m.observacao });
+      p.chegou = agora;
+      p.previsao = previsaoPadrao(agora, m.tipo);
+      var arr = st.pedidos.concat([p]);
+      salvar(arr, [entrada(numero, maiuscula(ENTRADA[m.canal]) + ', no fim da fila')], st.seq + 1);
+      ds[1](numero);
+      avisar('#' + numero + ' ' + ENTRADA[m.canal] + '. Está no fim da fila, em ' + posEm(arr, numero) + 'º.');
+    }
+
+    function dnd(n, grupo, ativo) {
+      if (!ativo) return {};
+      return {
+        draggable: true,
+        onDragStart: function (e) {
+          e.dataTransfer.effectAllowed = 'move';
+          try { e.dataTransfer.setData('text/plain', String(n)); } catch (x) { /* navegador sem suporte */ }
+          ar[1]({ de: n, sobre: null });
+        },
+        onDragEnd: function () { ar[1](null); },
+        onDragOver: function (e) {
+          var a = ar[0];
+          if (!a || a.de === n || grupo(achar(a.de)) !== grupo(achar(n))) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'move';
+          if (a.sobre !== n) ar[1]({ de: a.de, sobre: n });
+        },
+        onDrop: function (e) {
+          e.preventDefault();
+          var a = ar[0];
+          ar[1](null);
+          if (a && a.de !== n) moverPara(a.de, n, grupo);
+        }
+      };
+    }
+    function classeDnd(n) { return cx(arrasto && arrasto.de === n && 'is-arrastando', arrasto && arrasto.sobre === n && 'is-alvo'); }
+
+    return {
+      pedidos: st.pedidos, log: st.log, fila: fila, agora: agora, perfis: perfis, perfil: perfil, setPerfil: pf[1], pode: pode,
+      toast: toast, destaque: destaque, achar: achar, avisar: avisar, posicao: function (n) { return indice(fila, n) + 1; },
+      podeMover: podeMover, mover: mover, moverPara: moverPara, ajustar: ajustar, avancar: avancar, despachar: despachar, novo: novo,
+      dnd: dnd, classeDnd: classeDnd
+    };
+  }
+
+  var SETAS = { cima: 'm18 15-6-6-6 6', baixo: 'm6 9 6 6 6-6', esquerda: 'm15 18-6-6 6-6', direita: 'm9 18 6-6-6-6' };
+  function Seta(p) {
+    return h('svg', { className: 'cp-icone', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', focusable: 'false' }, h('path', { d: SETAS[p.dir] }));
+  }
+  function Alca() {
+    var pontos = [];
+    [9, 15].forEach(function (x) { [6, 12, 18].forEach(function (y) { pontos.push(h('circle', { key: x + '-' + y, cx: x, cy: y, r: 1.6 })); }); });
+    return h('svg', { className: 'cp-icone', viewBox: '0 0 24 24', fill: 'currentColor', 'aria-hidden': 'true', focusable: 'false' }, pontos);
+  }
+
+  function Barra(p) {
+    var f = p.f;
+    return h('header', { className: 'fq-barra' },
+      h('div', { className: 'fq-barra__marca' },
+        h('span', { className: 'titulo-secao fq-marca' }, 'Comanda'),
+        h('span', { className: 'rotulo fq-suave' }, p.area + ' · Forneria Guadalupe')),
+      h('div', { className: 'fq-barra__meio' },
+        h('span', { className: 'rotulo fq-suave', id: 'fq-ver-como' }, 'Ver como'),
+        h('div', { className: 'fq-segmento', role: 'group', 'aria-labelledby': 'fq-ver-como' },
+          f.perfis.map(function (nome) {
+            var ativo = f.perfil === nome;
+            return h('button', { key: nome, type: 'button', className: cx('fq-segmento__op', 'rotulo', ativo && 'is-ativo'), 'aria-pressed': ativo, onClick: function () { f.setPerfil(nome); } }, nome);
+          })),
+        h(C.Botao, { variante: 'secundario', onClick: f.novo }, 'Simular pedido novo')),
+      h('span', { className: 'cronometro' }, hhmm(f.agora)));
+  }
+  function Aviso(p) { return p.f.pode ? null : h('p', { className: 'fq-aviso rotulo' }, p.texto); }
+  function Toast(p) {
+    var t = p.f.toast;
+    return h('div', { className: 'fq-toast-area', role: 'status', 'aria-live': 'polite' }, t ? h('div', { key: t.id, className: 'fq-toast corpo' }, t.texto) : null);
+  }
+
+  function ItemFila(p) {
+    var f = p.f, ped = p.pedido, n = ped.numero, pos = f.posicao(n);
+    var horizontal = p.eixo === 'h', controles = f.pode && pos > 0, acao = acaoDe(ped);
+    return h('div', Object.assign({ className: cx('fq-item', f.destaque === n && 'fq-chegou', f.classeDnd(n)), 'data-numero': n }, f.dnd(n, p.grupo, controles)),
+      h('div', { className: 'fq-faixa' },
+        h('div', { className: 'fq-faixa__info' },
+          pos ? h('span', { className: 'fq-pos numero-pedido', title: pos + 'º na fila' }, pos + 'º') : null,
+          h('span', { className: 'fq-canal rotulo' }, CANAL[ped.canal]),
+          h('span', { className: 'fq-prev' },
+            h('span', { className: 'legenda fq-suave' }, ped.tipo === 'Entrega' ? 'Entregar até' : 'Retirada às'),
+            h('span', { className: 'numero' }, hhmm(ped.previsao)),
+            ped.manual ? h('span', { className: 'fq-ajustado legenda' }, 'ajustado') : null)),
+        controles ? h('div', { className: 'fq-faixa__ctrl' },
+          h('div', { className: 'fq-grupo', role: 'group', 'aria-label': 'Horário do pedido #' + n },
+            h('span', { className: 'legenda fq-suave' }, 'Tempo'),
+            h('button', { type: 'button', className: 'fq-icone-btn numero', 'aria-label': 'Tirar 5 minutos do horário do pedido #' + n, onClick: function () { f.ajustar(n, -5); } }, '−5'),
+            h('button', { type: 'button', className: 'fq-icone-btn numero', 'aria-label': 'Somar 5 minutos ao horário do pedido #' + n, onClick: function () { f.ajustar(n, 5); } }, '+5')),
+          h('div', { className: 'fq-grupo', role: 'group', 'aria-label': 'Posição do pedido #' + n },
+            h('span', { className: 'legenda fq-suave' }, 'Ordem'),
+            h('button', { type: 'button', className: 'fq-icone-btn', disabled: !f.podeMover(n, -1, p.grupo), 'aria-label': (horizontal ? 'Passar para a esquerda' : 'Subir') + ' o pedido #' + n, onClick: function () { f.mover(n, -1, p.grupo); } }, h(Seta, { dir: horizontal ? 'esquerda' : 'cima' })),
+            h('button', { type: 'button', className: 'fq-icone-btn', disabled: !f.podeMover(n, 1, p.grupo), 'aria-label': (horizontal ? 'Passar para a direita' : 'Descer') + ' o pedido #' + n, onClick: function () { f.mover(n, 1, p.grupo); } }, h(Seta, { dir: horizontal ? 'direita' : 'baixo' })))) : null),
+      h(C.TicketPedido, {
+        numero: n, tipo: ped.tipo, hora: ped.hora, status: ped.status, segundos: f.agora - ped.chegou, slaMinutos: SLA,
+        itens: ped.itens, observacao: ped.observacao,
+        acao: acao ? { rotulo: acao.rotulo, variante: acao.variante, onClick: function () { f.avancar(n); } } : null
+      }));
+  }
+
+  function ativoNoPainel(p) { return p.status !== 'rota' && p.status !== 'entregue'; }
+  var FILTROS = [
+    { id: 'todos', rotulo: 'Todos', teste: ativoNoPainel },
+    { id: 'novo', rotulo: 'Novos', teste: function (p) { return p.status === 'novo'; } },
+    { id: 'andamento', rotulo: 'Em preparo', teste: function (p) { return p.status === 'preparo' || p.status === 'forno'; } },
+    { id: 'pronto', rotulo: 'Prontos', teste: function (p) { return p.status === 'pronto'; } },
+    { id: 'rota', rotulo: 'Em rota', teste: function (p) { return p.status === 'rota'; } }
+  ];
+  function codigo(n) { return (n * 7919).toString(36).toUpperCase(); }
+
+  // Integração opcional: o protótipo local (prototipo/envio-entregador) define window.ComandaEnvio
+  // com { entregadores, status(), enviar({ numero, entregador, mensagem }) }. Sem ela, o card só simula.
+  var ENVIO = window.ComandaEnvio || null;
+  var NOMES = ENVIO && ENVIO.entregadores && ENVIO.entregadores.length ? ENVIO.entregadores : ENTREGADORES;
+
+  function Selo(p) {
+    var ped = p.pedido;
+    if (ped.status === 'rota') return h('span', { className: 'cp-selo cp-selo--andamento rotulo' }, h(C.Icone, { nome: 'moto' }), 'Em rota');
+    if (ped.status === 'entregue') return h('span', { className: 'cp-selo cp-selo--andamento rotulo' }, h(C.Icone, { nome: 'check' }), 'Entregue');
+    var atrasado = ped.status !== 'pronto' && p.f.agora - ped.chegou >= SLA * 60;
+    return h(C.SeloStatus, { status: atrasado ? 'atrasado' : ped.status });
+  }
+
+  function Linha(p) {
+    var f = p.f, ped = p.pedido, n = ped.numero, pos = f.posicao(n), arrastavel = f.pode && pos > 0;
+    var fora = ped.status === 'rota' || ped.status === 'entregue';
+    return h('li', Object.assign({
+      id: 'fqc-l-' + n, role: 'option', 'aria-selected': p.selecionado,
+      className: cx('fqc-linha', p.selecionado && 'is-sel', f.destaque === n && 'fq-chegou', f.classeDnd(n)),
+      onClick: function () { p.onSelecionar(n); }
+    }, f.dnd(n, grupoFila, arrastavel)),
+      h('span', { className: 'fqc-alca fq-suave' }, arrastavel ? h(Alca) : null),
+      h('span', { className: 'fqc-pos numero' }, pos ? pos + 'º' : ''),
+      h('span', { className: 'fqc-pedido' },
+        h('span', { className: 'corpo-forte numero' }, '#' + n),
+        h('span', { className: 'fqc-sub legenda fq-suave' }, h(C.Icone, { nome: ped.tipo === 'Retirada' ? 'sacola' : 'moto' }), CANAL[ped.canal])),
+      h('span', { className: 'fqc-resumo' },
+        h('span', { className: 'corpo-forte' }, ped.cliente + ' · ' + bairro(ped)),
+        h('span', { className: 'legenda fq-suave' }, itensTexto(ped))),
+      h('span', { className: 'fqc-status' },
+        h(Selo, { f: f, pedido: ped }),
+        fora
+          ? h('span', { className: 'legenda fq-suave' }, ped.entregador ? 'com ' + ped.entregador : 'saiu ' + hhmm(ped.saiuEm))
+          : h(C.Cronometro, { segundos: f.agora - ped.chegou, slaMinutos: ped.status === 'pronto' ? 0 : SLA })),
+      h('span', { className: 'fqc-prev' },
+        h('span', { className: 'numero' }, hhmm(ped.previsao)),
+        ped.manual ? h('span', { className: 'fq-ajustado legenda' }, 'ajustado') : h('span', { className: 'legenda fq-suave' }, ped.tipo === 'Entrega' ? 'entrega' : 'retirada')),
+      h('span', { className: 'fqc-total numero' }, C.formatarPreco(ped.total)));
+  }
+
+  function Envio(p) {
+    var f = p.f, ped = p.pedido, n = ped.numero, quem = p.envio.quem;
+    var cx_ = useState(ENVIO ? 'verificando' : null), conexao = cx_[0];
+    var en = useState(false), enviando = en[0];
+    var fl = useState(null), falha = fl[0];
+    useEffect(function () {
+      if (!ENVIO) return undefined;
+      var vivo = true;
+      ENVIO.status().then(function (r) { if (vivo) cx_[1](r && r.conectado ? 'conectado' : 'desconectado'); }, function () { if (vivo) cx_[1]('desconectado'); });
+      return function () { vivo = false; };
+    }, []);
+
+    var linkEntrega = ENVIO ? (ENVIO.linkEntrega ? ENVIO.linkEntrega(n) : null) : 'forneria.comanda.app/e/' + codigo(n);
+    var msg = [
+      'Forneria Guadalupe · Entrega #' + n,
+      ped.cliente,
+      ped.endereco,
+      itensTexto(ped),
+      cobrancaTexto(ped),
+      linkEntrega ? 'Confirmar saída e entrega: ' + linkEntrega : null
+    ].filter(Boolean).join('\n');
+    var legenda = !ENVIO ? 'Mensagem que sai pelo WhatsApp da loja (link wa.me, sem custo)'
+      : conexao === 'conectado' ? 'Envio automático pelo WAHA, do número conectado'
+      : conexao === 'verificando' ? 'Verificando a conexão do WhatsApp…'
+      : 'WAHA desconectado: o envio vai cair no link do WhatsApp';
+
+    function escolher(nome) { fl[1](null); p.setEnvio({ numero: n, quem: nome }); }
+    function enviar() {
+      if (!ENVIO) { f.despachar(n, quem); p.setEnvio(null); return; }
+      en[1](true);
+      ENVIO.enviar({ numero: n, entregador: quem, mensagem: msg }).then(function (r) {
+        en[1](false);
+        if (r && r.ok) {
+          f.despachar(n, quem, 'Enviado pelo WhatsApp para ' + quem + '. O pedido #' + n + ' está em rota.', 'Enviado pelo WAHA ao WhatsApp de ' + quem);
+          p.setEnvio(null);
+        } else if (r && r.link) {
+          fl[1]({ motivo: r.motivo || 'O envio automático falhou.', link: r.link });
+        } else {
+          f.avisar((r && r.motivo) || 'Não deu para enviar. Tente de novo.');
+        }
+      });
+    }
+
+    return h('div', { className: 'fqc-envio' },
+      h('span', { className: 'rotulo', id: 'fqc-quem' }, 'Para qual entregador?'),
+      h('div', { className: 'fq-segmento', role: 'group', 'aria-labelledby': 'fqc-quem' }, NOMES.map(function (nome) {
+        var ativo = quem === nome;
+        return h('button', { key: nome, type: 'button', className: cx('fq-segmento__op', 'rotulo', ativo && 'is-ativo'), 'aria-pressed': ativo, onClick: function () { escolher(nome); } }, nome);
+      })),
+      h('span', { className: 'legenda fq-suave' }, legenda),
+      h('pre', { className: 'fqc-msg corpo' }, msg),
+      falha ? h('p', { className: 'fqc-obs rotulo', role: 'alert' }, falha.motivo + ' Envie pelo link: o pedido sai como "em rota" do mesmo jeito.') : null,
+      h('div', { className: 'fqc-bloco__linha fqc-fim' },
+        h(C.Botao, { variante: 'fantasma', onClick: function () { p.setEnvio(null); } }, 'Cancelar'),
+        falha
+          ? h('a', { className: 'cp-botao cp-botao--primario corpo-forte fqc-link-botao', href: falha.link, target: '_blank', rel: 'noopener',
+              onClick: function () { f.despachar(n, quem, 'Abri o WhatsApp pelo link para ' + quem + '. O pedido #' + n + ' está em rota.', 'Enviado pelo link ao WhatsApp de ' + quem + ' (envio automático falhou)'); p.setEnvio(null); } }, 'Abrir WhatsApp pelo link')
+          : h(C.Botao, { variante: 'primario', disabled: !quem || enviando, onClick: enviar }, ENVIO ? (enviando ? 'Enviando…' : 'Enviar pelo WhatsApp') : 'Abrir WhatsApp')));
+  }
+
+  function Detalhe(p) {
+    var f = p.f, ped = p.pedido;
+    if (!ped) return h('aside', { className: 'fqc-detalhe', 'aria-label': 'Detalhe do pedido' }, h('p', { className: 'corpo fq-suave' }, 'Escolha um pedido na lista.'));
+    var n = ped.numero, pos = f.posicao(n), ativo = naFila(ped), acao;
+    var historico = f.log.filter(function (e) { return e.numero === n; }).sort(function (a, b) { return a.seg - b.seg; });
+    if (ativo) {
+      acao = h(C.Botao, { bloco: true, onClick: function () { f.avancar(n); } }, acaoDe(ped).rotulo);
+    } else if (ped.status === 'pronto' && ped.tipo === 'Retirada') {
+      acao = h(C.Botao, { bloco: true, onClick: function () { f.avancar(n); } }, 'Entregar no balcão');
+    } else if (ped.status === 'pronto') {
+      acao = p.envio && p.envio.numero === n
+        ? h(Envio, { f: f, pedido: ped, envio: p.envio, setEnvio: p.setEnvio })
+        : h(C.Botao, { bloco: true, icone: 'moto', onClick: function () { p.setEnvio({ numero: n, quem: null }); } }, 'Enviar ao entregador');
+    } else {
+      acao = h('p', { className: 'corpo fq-suave fqc-sem-margem' }, ped.status === 'rota'
+        ? 'Saiu às ' + hhmm(ped.saiuEm) + ' com ' + (ped.entregador || 'o entregador') + '. Ele confirma a entrega pelo link que recebeu.'
+        : 'Entregue no balcão às ' + hhmm(ped.saiuEm) + '.');
+    }
+    return h('aside', { className: 'fqc-detalhe', 'aria-label': 'Pedido #' + n },
+      h('div', { className: 'fqc-det-cab' },
+        h('span', { className: 'numero-pedido' }, '#' + n),
+        h(Selo, { f: f, pedido: ped })),
+      h('p', { className: 'rotulo fq-suave fqc-sem-margem' }, maiuscula(ENTRADA[ped.canal]) + ' às ' + ped.hora + ' · ' + ped.tipo),
+      ativo ? h('section', { className: 'fqc-bloco' },
+        h('h3', { className: 'rotulo fq-suave' }, 'Posição na fila'),
+        h('div', { className: 'fqc-bloco__linha' },
+          h('span', { className: 'valor' }, pos + 'º'),
+          h('span', { className: 'corpo fq-suave fqc-cresce' }, 'de ' + f.fila.length),
+          f.pode ? h(Frag, null,
+            h(C.Botao, { variante: 'secundario', disabled: !f.podeMover(n, -1, grupoFila), onClick: function () { f.mover(n, -1, grupoFila); } }, h(Frag, null, h(Seta, { dir: 'cima' }), 'Subir')),
+            h(C.Botao, { variante: 'secundario', disabled: !f.podeMover(n, 1, grupoFila), onClick: function () { f.mover(n, 1, grupoFila); } }, h(Frag, null, h(Seta, { dir: 'baixo' }), 'Descer'))) : null),
+        f.pode ? null : h('p', { className: 'legenda fq-suave fqc-sem-margem' }, 'Só quem tem permissão muda a ordem.')) : null,
+      h('section', { className: 'fqc-bloco' },
+        h('h3', { className: 'rotulo fq-suave' }, ped.tipo === 'Entrega' ? 'Entregar até' : 'Retirada às'),
+        h('div', { className: 'fqc-bloco__linha' },
+          h('span', { className: 'valor' }, hhmm(ped.previsao)),
+          h('span', { className: 'fqc-cresce' }),
+          f.pode && ativo ? h(Frag, null,
+            h(C.Botao, { variante: 'secundario', onClick: function () { f.ajustar(n, -5); } }, '−5 min'),
+            h(C.Botao, { variante: 'secundario', onClick: function () { f.ajustar(n, 5); } }, '+5 min')) : null),
+        h('p', { className: 'legenda fq-suave fqc-sem-margem' }, ped.manual
+          ? 'Ajustado à mão: o sistema não recalcula. O cliente vê este horário.'
+          : 'Calculado: preparo ' + SLA + ' min' + (ped.tipo === 'Entrega' ? ' + entrega ' + DESLOCAMENTO + ' min' : '') + '.')),
+      h('section', { className: 'fqc-bloco' },
+        h('h3', { className: 'rotulo fq-suave' }, 'Itens'),
+        h('ul', { className: 'fqc-itens' }, ped.itens.map(function (it, i) {
+          return h('li', { key: i, className: 'fqc-item' },
+            h('span', { className: 'numero fq-suave' }, it.qtd + '×'),
+            h('span', { className: 'fqc-item__texto' },
+              h('span', { className: 'corpo-forte' }, it.nome),
+              it.detalhes ? h('span', { className: 'legenda fq-suave' }, it.detalhes.join(' · ')) : null));
+        })),
+        ped.observacao ? h('p', { className: 'fqc-obs rotulo' }, h('strong', null, 'Obs.: '), ped.observacao) : null),
+      h('section', { className: 'fqc-bloco' },
+        h('h3', { className: 'rotulo fq-suave' }, 'Cliente e pagamento'),
+        h('span', { className: 'corpo-forte' }, ped.cliente),
+        h('span', { className: 'corpo' }, ped.endereco || 'Retira no balcão'),
+        h('div', { className: 'fqc-bloco__linha' },
+          h('span', { className: 'corpo fqc-cresce' }, pagamentoTexto(ped)),
+          h('span', { className: 'valor' }, C.formatarPreco(ped.total)))),
+      h('section', { className: 'fqc-bloco' }, acao),
+      h('section', { className: 'fqc-bloco' },
+        h('h3', { className: 'rotulo fq-suave' }, 'Histórico'),
+        h('ol', { className: 'fqc-historico' }, historico.map(function (e, i) {
+          return h('li', { key: i }, h('span', { className: 'numero fq-suave' }, hhmm(e.seg)), h('span', { className: 'rotulo' }, e.texto));
+        }))));
+  }
+
+  function Tela() {
+    var f = usarFila(['Gestor', 'Atendente']);
+    var sel = useState(1048), selecionado = sel[0];
+    var fl = useState('todos'), filtro = fl[0];
+    var ev = useState(null);
+    var rolagem = useRef(null);
+    useEffect(function () {
+      if (!f.destaque) return;
+      sel[1](f.destaque);
+      ev[1](null);
+      var el = rolagem.current && rolagem.current.querySelector('#fqc-l-' + f.destaque);
+      if (el) rolagem.current.scrollTop = el.offsetTop - rolagem.current.offsetTop - 120;
+    }, [f.destaque]);
+
+    var atual = FILTROS.filter(function (x) { return x.id === filtro; })[0];
+    var secoes = filtro === 'todos'
+      ? [{ titulo: 'Na fila', itens: f.fila }, { titulo: 'Prontos para sair', itens: f.pedidos.filter(FILTROS[3].teste) }]
+      : [{ titulo: atual.rotulo, itens: f.pedidos.filter(atual.teste) }];
+    var visiveis = secoes.reduce(function (a, s) { return a.concat(s.itens); }, []);
+
+    function escolher(n) { sel[1](n); ev[1](null); }
+    function teclas(e) {
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      e.preventDefault();
+      var dir = e.key === 'ArrowDown' ? 1 : -1;
+      if (e.altKey) { f.mover(selecionado, dir, grupoFila); return; }
+      var i = -1;
+      visiveis.forEach(function (p, k) { if (p.numero === selecionado) i = k; });
+      var alvo = visiveis[Math.min(visiveis.length - 1, Math.max(0, i + dir))];
+      if (alvo) escolher(alvo.numero);
+    }
+
+    return h('div', { className: 'fq-tela' },
+      h(Barra, { f: f, area: 'Painel' }),
+      h(Aviso, { f: f, texto: 'Este atendente não tem permissão para mudar a ordem nem o horário. O gestor pode liberar isso por usuário.' }),
+      h('div', { className: 'fqc-corpo' },
+        h('div', { className: 'fqc-principal' },
+          h('div', { className: 'fqc-filtros', role: 'group', 'aria-label': 'Filtrar pedidos' }, FILTROS.map(function (x) {
+            var ativo = filtro === x.id;
+            return h('button', { key: x.id, type: 'button', className: cx('fqc-filtro', 'rotulo', ativo && 'is-ativo'), 'aria-pressed': ativo, onClick: function () { fl[1](x.id); } },
+              x.rotulo, h('span', { className: 'numero' }, f.pedidos.filter(x.teste).length));
+          })),
+          h('div', { className: 'fqc-rolagem', ref: rolagem }, secoes.map(function (s) {
+            var temSel = s.itens.some(function (p) { return p.numero === selecionado; });
+            return h('section', { key: s.titulo, className: 'fqc-secao' },
+              h('h2', { className: 'fqc-secao__titulo titulo-secao' }, s.titulo, h('span', { className: 'fq-contador numero' }, s.itens.length)),
+              s.itens.length
+                ? h('ul', { className: 'fqc-lista', role: 'listbox', 'aria-label': s.titulo, tabIndex: 0, 'aria-activedescendant': temSel ? 'fqc-l-' + selecionado : undefined, onKeyDown: teclas },
+                    s.itens.map(function (p) { return h(Linha, { key: p.numero, f: f, pedido: p, selecionado: p.numero === selecionado, onSelecionar: escolher }); }))
+                : h('p', { className: 'corpo fq-suave' }, 'Nenhum pedido aqui.'));
+          })),
+          f.pode ? h('p', { className: 'legenda fq-suave fqc-rodape' }, 'Arraste pela alça ou use Alt + ↑ ↓ para mudar a ordem. As setas ↑ ↓ escolhem o pedido.') : null),
+        h(Detalhe, { f: f, pedido: f.achar(selecionado), envio: ev[0], setEnvio: ev[1] })),
+      h(Toast, { f: f }));
+  }
+
+  ReactDOM.createRoot(document.getElementById('root')).render(h(Tela));
+})();
+</script>
+</body>
+</html>

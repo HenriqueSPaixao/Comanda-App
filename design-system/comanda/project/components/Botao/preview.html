@@ -1,0 +1,19 @@
+<!-- @dsCard group="Ações" height=150 subtitle="primário, secundário, perigo, fantasma e tamanho cozinha" -->
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>Botao</title></head>
+<body>
+<div id="root"></div>
+<script>
+  var C = window.ComandaPainel, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h('div', { className: 'cp-demo-col', style: { maxWidth: '420px' } },
+      h('div', { className: 'cp-demo', style: { padding: 0 } },
+        h(C.Botao, { variante: 'primario', icone: 'check' }, 'Confirmar pagamento'),
+        h(C.Botao, { variante: 'secundario' }, 'Imprimir'),
+        h(C.Botao, { variante: 'perigo' }, 'Recusar'),
+        h(C.Botao, { variante: 'fantasma' }, 'Ver detalhes')),
+      h(C.Botao, { tamanho: 'cozinha', bloco: true }, 'Marcar como pronto')));
+</script>
+</body>
+</html>

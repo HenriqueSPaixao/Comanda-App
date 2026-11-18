@@ -1,0 +1,5 @@
+  .fqa-colunas { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--espaco-6); padding: var(--espaco-4) var(--espaco-6) 0; }
+  .fqa-coluna { display: flex; flex-direction: column; min-height: 0; }
+  .fqa-titulo { display: flex; align-items: center; gap: var(--espaco-2); margin: 0; }
+  .fqa-dica { margin: var(--espaco-1) 0 var(--espaco-2); }
+  .fqa-lista { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--espaco-3); padding: 4px 4px var(--espaco-6); }

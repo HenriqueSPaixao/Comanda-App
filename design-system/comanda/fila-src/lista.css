@@ -1,0 +1,43 @@
+  .fqc-corpo { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: var(--espaco-6); padding: var(--espaco-4) var(--espaco-6); }
+  .fqc-principal { display: flex; flex-direction: column; min-height: 0; }
+  .fqc-filtros { display: flex; flex-wrap: wrap; gap: var(--espaco-2); margin-bottom: var(--espaco-3); }
+  .fqc-filtro { display: inline-flex; align-items: center; gap: var(--espaco-2); min-height: 40px; padding: 0 var(--espaco-3); border: 1px solid var(--linha); border-radius: var(--raio-pilula); background: var(--fundo-elevado); color: var(--texto); cursor: pointer; font-family: inherit; }
+  .fqc-filtro.is-ativo { background: var(--texto); border-color: var(--texto); color: var(--fundo); }
+  .fqc-rolagem { flex: 1; min-height: 0; overflow-y: auto; padding: 4px; }
+  .fqc-secao { margin-bottom: var(--espaco-4); }
+  .fqc-secao__titulo { display: flex; align-items: center; gap: var(--espaco-2); margin: 0 0 var(--espaco-2); }
+  .fqc-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; border-radius: var(--raio-md); }
+  .fqc-linha { display: grid; grid-template-columns: 20px 32px 104px minmax(0, 1fr) 128px 64px 84px; align-items: center; gap: var(--espaco-2); min-height: 60px; padding: var(--espaco-2) var(--espaco-3); box-sizing: border-box; background: var(--fundo-elevado); border: 1px solid var(--linha); border-radius: var(--raio-md); cursor: pointer; }
+  .fqc-linha[draggable="true"] { cursor: grab; }
+  .fqc-linha.is-sel { background: var(--marca-suave); border-color: var(--marca); }
+  .fqc-linha.is-arrastando { opacity: .45; }
+  .fqc-linha.is-alvo { box-shadow: 0 0 0 3px var(--marca-texto); }
+  .fqc-alca { display: grid; place-items: center; }
+  .fqc-pedido, .fqc-resumo, .fqc-prev { display: flex; flex-direction: column; min-width: 0; }
+  .fqc-prev { align-items: flex-start; }
+  .fqc-sub { display: inline-flex; align-items: center; gap: var(--espaco-1); }
+  .fqc-sub .cp-icone { width: 14px; height: 14px; }
+  .fqc-resumo > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fqc-status { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+  .fqc-status .cp-cronometro { font-size: 13px; line-height: 18px; }
+  .fqc-status .cp-cronometro .cp-icone { width: 14px; height: 14px; }
+  .fqc-total { text-align: right; }
+  .fqc-rodape { margin: var(--espaco-2) 0 0; }
+
+  .fqc-detalhe { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--espaco-3); padding: var(--espaco-4); box-sizing: border-box; background: var(--fundo-elevado); border: 1px solid var(--linha); border-radius: var(--raio-lg); }
+  .fqc-det-cab { display: flex; align-items: center; justify-content: space-between; gap: var(--espaco-2); }
+  .fqc-sem-margem { margin: 0; }
+  .fqc-bloco { display: flex; flex-direction: column; gap: var(--espaco-2); padding-top: var(--espaco-3); border-top: 1px solid var(--linha); }
+  .fqc-bloco h3 { margin: 0; }
+  .fqc-bloco__linha { display: flex; align-items: center; gap: var(--espaco-2); flex-wrap: wrap; }
+  .fqc-cresce { flex: 1; }
+  .fqc-fim { justify-content: flex-end; }
+  .fqc-itens { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--espaco-2); }
+  .fqc-item { display: flex; gap: var(--espaco-3); align-items: baseline; }
+  .fqc-item__texto { display: flex; flex-direction: column; }
+  .fqc-obs { margin: 0; padding: var(--espaco-2) var(--espaco-3); border-radius: var(--raio-sm); background: var(--status-atencao); color: var(--sobre-status-atencao); }
+  .fqc-envio { display: flex; flex-direction: column; gap: var(--espaco-2); }
+  .fqc-link-botao { text-decoration: none; }
+  .fqc-msg { margin: 0; padding: var(--espaco-3); border-radius: var(--raio-md); background: var(--fundo-suave); color: var(--texto); white-space: pre-wrap; font-family: inherit; }
+  .fqc-historico { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--espaco-1); }
+  .fqc-historico li { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: var(--espaco-2); align-items: baseline; }

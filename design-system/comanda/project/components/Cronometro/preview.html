@@ -1,0 +1,16 @@
+<!-- @dsCard group="Status" height=64 subtitle="no prazo, perto do limite (80%) e atrasado; tempo de preparo 25 min" -->
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>Cronometro</title></head>
+<body>
+<div id="root"></div>
+<script>
+  var C = window.ComandaPainel, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h('div', { className: 'cp-demo', style: { gap: '32px' } },
+      h(C.Cronometro, { segundos: 9 * 60 + 12, slaMinutos: 25 }),
+      h(C.Cronometro, { segundos: 21 * 60 + 5, slaMinutos: 25 }),
+      h(C.Cronometro, { inicio: Date.now() - (27 * 60 + 40) * 1000, slaMinutos: 25 })));
+</script>
+</body>
+</html>

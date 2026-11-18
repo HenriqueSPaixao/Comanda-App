@@ -1,0 +1,29 @@
+<!-- @dsCard group="Cozinha" height=430 subtitle="novo e atrasado (o cabeçalho escala sozinho pelo tempo)" -->
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>TicketPedido</title></head>
+<body>
+<div id="root"></div>
+<script>
+  var C = window.ComandaPainel, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h('div', { className: 'cp-demo', style: { alignItems: 'stretch' } },
+      h('div', { style: { width: '360px', display: 'flex' } },
+        h(C.TicketPedido, {
+          numero: 1049, tipo: 'Retirada', hora: '19:53', status: 'novo', segundos: 40, slaMinutos: 25,
+          itens: [{ qtd: 1, nome: 'Meio a meio (M)', detalhes: ['½ Calabresa', '½ Portuguesa'] }],
+          observacao: 'Sem cebola na metade Calabresa.',
+          acao: { rotulo: 'Iniciar preparo' }
+        })),
+      h('div', { style: { width: '360px', display: 'flex' } },
+        h(C.TicketPedido, {
+          numero: 1044, tipo: 'Entrega', hora: '19:31', status: 'forno', segundos: 26 * 60 + 10, slaMinutos: 25,
+          itens: [
+            { qtd: 1, nome: 'Sertaneja (G)', detalhes: ['Borda Cheddar'] },
+            { qtd: 1, nome: 'Nutella com M&M (P)' }
+          ],
+          acao: { rotulo: 'Marcar como pronto' }
+        }))));
+</script>
+</body>
+</html>

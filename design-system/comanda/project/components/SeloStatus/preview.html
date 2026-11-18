@@ -1,0 +1,16 @@
+<!-- @dsCard group="Status" height=64 subtitle="o semáforo do pedido: sempre ícone + palavra" -->
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>SeloStatus</title></head>
+<body>
+<div id="root"></div>
+<script>
+  var C = window.ComandaPainel, h = React.createElement;
+  ReactDOM.createRoot(document.getElementById('root')).render(
+    h('div', { className: 'cp-demo' },
+      ['novo', 'preparo', 'forno', 'conferir', 'atrasado', 'pronto'].map(function (s) {
+        return h(C.SeloStatus, { key: s, status: s });
+      })));
+</script>
+</body>
+</html>

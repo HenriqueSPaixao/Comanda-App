@@ -1,0 +1,51 @@
+<!-- @dsCard group="Telas" height=800 width=1280 page subtitle="tela de referência: cozinha (KDS) da Forneria no tema grafite" -->
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>Tela — KDS</title></head>
+<body>
+<div id="root" data-theme="grafite"></div>
+<script>
+  var C = window.ComandaPainel, h = React.createElement;
+  var SLA = 25;
+  var COLUNAS = [
+    {
+      titulo: 'Novos', tickets: [
+        { numero: 1048, tipo: 'Entrega', hora: '19:51', status: 'novo', segundos: 95, itens: [{ qtd: 1, nome: 'Guadalupe (G)', detalhes: ['Borda Catupiry'] }, { qtd: 1, nome: 'Coca-Cola 2 L' }], acao: { rotulo: 'Iniciar preparo' } },
+        { numero: 1049, tipo: 'Retirada', hora: '19:53', status: 'novo', segundos: 40, itens: [{ qtd: 1, nome: 'Meio a meio (M)', detalhes: ['½ Calabresa', '½ Portuguesa'] }], observacao: 'Sem cebola na metade Calabresa.', acao: { rotulo: 'Iniciar preparo' } }
+      ]
+    },
+    {
+      titulo: 'Em preparo', tickets: [
+        { numero: 1044, tipo: 'Entrega', hora: '19:31', status: 'forno', segundos: 26 * 60 + 10, itens: [{ qtd: 1, nome: 'Sertaneja (G)', detalhes: ['Borda Cheddar'] }, { qtd: 1, nome: 'Nutella com M&M (P)' }], acao: { rotulo: 'Marcar como pronto' } },
+        { numero: 1046, tipo: 'Entrega', hora: '19:38', status: 'forno', segundos: 20 * 60 + 50, itens: [{ qtd: 2, nome: 'Calabresa (G)' }], acao: { rotulo: 'Marcar como pronto' } },
+        { numero: 1047, tipo: 'Retirada', hora: '19:44', status: 'preparo', segundos: 9 * 60 + 30, itens: [{ qtd: 1, nome: 'Marguerita Especial (M)' }], acao: { rotulo: 'Levar ao forno', variante: 'secundario' } }
+      ]
+    },
+    {
+      titulo: 'Prontos', tickets: [
+        { numero: 1043, tipo: 'Entrega', hora: '19:28', status: 'pronto', segundos: 23 * 60 + 15, itens: [{ qtd: 1, nome: 'Frango Cheese (G)' }, { qtd: 1, nome: 'Guaraná Antarctica 2 L' }], acao: { rotulo: 'Despachar', variante: 'secundario' } }
+      ]
+    }
+  ];
+
+  function Tela() {
+    return h('div', { className: 'cp-kds' },
+      h('header', { className: 'cp-kds__barra' },
+        h('div', { style: { display: 'flex', alignItems: 'baseline', gap: '12px' } },
+          h('span', { className: 'cp-kds__marca titulo-secao' }, 'Comanda'),
+          h('span', { className: 'cp-kds__loja rotulo' }, 'Cozinha · Forneria Guadalupe')),
+        h('span', { className: 'cronometro' }, '19:54')),
+      h('div', { className: 'cp-kds__colunas' }, COLUNAS.map(function (col) {
+        return h('section', { key: col.titulo, className: 'cp-kds__coluna' },
+          h('h2', { className: 'cp-kds__titulo titulo-secao' }, col.titulo,
+            h('span', { className: 'cp-kds__contador numero' }, col.tickets.length)),
+          col.tickets.map(function (t) {
+            return h(C.TicketPedido, Object.assign({ key: t.numero, slaMinutos: SLA }, t));
+          }));
+      })));
+  }
+
+  ReactDOM.createRoot(document.getElementById('root')).render(h(Tela));
+</script>
+</body>
+</html>

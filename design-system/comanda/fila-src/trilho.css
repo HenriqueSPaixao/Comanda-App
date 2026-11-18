@@ -1,0 +1,15 @@
+  .fqb-fila { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: var(--espaco-4) var(--espaco-6) 0; }
+  .fqb-cab { display: flex; align-items: center; gap: var(--espaco-3); margin-bottom: var(--espaco-2); }
+  .fqb-cab h2 { display: flex; align-items: center; gap: var(--espaco-2); margin: 0; }
+  .fqb-trilho { position: relative; flex: 1; min-height: 0; }
+  .fqb-barra { position: absolute; left: 0; right: 0; top: 6px; height: 10px; box-sizing: border-box; border-radius: var(--raio-pilula); background: var(--fundo-suave); border: 1px solid var(--linha); }
+  .fqb-tickets { position: relative; display: flex; align-items: flex-start; gap: var(--espaco-4); height: 100%; box-sizing: border-box; overflow-x: auto; overflow-y: hidden; padding: 0 4px var(--espaco-3); }
+  .fqb-gancho { position: relative; flex: 0 0 292px; max-height: 100%; box-sizing: border-box; padding-top: 22px; display: flex; flex-direction: column; }
+  .fqb-gancho > .fq-item { min-height: 0; overflow-y: auto; }
+  .fqb-prendedor { position: absolute; top: 2px; left: 50%; width: 40px; height: 22px; margin-left: -20px; border-radius: 4px 4px 2px 2px; background: var(--borda-controle); }
+  .fqb-prontos { flex: none; padding: var(--espaco-3) var(--espaco-6) var(--espaco-4); background: var(--fundo-elevado); border-top: 1px solid var(--linha); }
+  .fqb-prontos__lista { display: flex; gap: var(--espaco-3); overflow-x: auto; padding: 4px; }
+  .fqb-pronto { flex: 0 0 280px; display: flex; flex-direction: column; gap: var(--espaco-2); padding: var(--espaco-3); box-sizing: border-box; border-radius: var(--raio-md); background: var(--fundo); border: 1px solid var(--linha); }
+  .fqb-pronto__linha { display: flex; align-items: center; justify-content: space-between; gap: var(--espaco-2); }
+  .fqb-meta { display: inline-flex; align-items: center; gap: var(--espaco-1); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fqb-meta .cp-icone { width: 16px; height: 16px; }
