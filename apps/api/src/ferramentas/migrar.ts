@@ -1,0 +1,92 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { Kysely, PostgresDialect, sql } from 'kysely';
+import { type Migration, Migrator } from 'kysely/migration';
+import pg from 'pg';
+import { criarBanco } from '../comum/infra/banco';
+import { PAPEIS_DO_BANCO, lerConfiguracao, variavelDaSenha } from '../comum/infra/configuracao';
+import { type BancoDoCardapio, RepositorioDeCardapios } from '../modulos/cardapio/infra/repositorio-de-cardapios';
+import { type BancoDaPlataforma, RepositorioDeTenants } from '../modulos/plataforma/infra/repositorio-de-tenants';
+import { carregarForneria } from './carga-inicial-forneria';
+
+/**
+ * Prepara o banco antes da API subir:
+ * 1. aplica as migrações SQL pendentes (`migracoes/NNNN-*.sql`), como administrador;
+ * 2. define a senha de cada papel de módulo a partir das variáveis SENHA_*;
+ * 3. faz a carga inicial da Forneria, se CARGA_INICIAL=forneria e ela ainda não existe.
+ */
+async function migrar(): Promise<void> {
+  const config = lerConfiguracao();
+  const usuario = process.env.POSTGRES_USER;
+  const senha = process.env.POSTGRES_PASSWORD;
+  if (!usuario || !senha) throw new Error('Defina POSTGRES_USER e POSTGRES_PASSWORD (arquivo .env).');
+
+  const admin = new Kysely<unknown>({
+    dialect: new PostgresDialect({
+      pool: new pg.Pool({
+        host: config.banco.host,
+        port: config.banco.porta,
+        database: config.banco.nome,
+        user: usuario,
+        password: senha,
+        max: 1,
+      }),
+    }),
+  });
+
+  try {
+    const pasta = resolve(process.env.PASTA_MIGRACOES ?? 'migracoes');
+    const migrator = new Migrator({
+      db: admin,
+      provider: {
+        async getMigrations(): Promise<Record<string, Migration>> {
+          const arquivos = readdirSync(pasta).filter((a) => /^\d{4}-.+\.sql$/.test(a)).sort();
+          return Object.fromEntries(
+            arquivos.map((arquivo) => [
+              arquivo.replace(/\.sql$/, ''),
+              {
+                up: async (db: Kysely<unknown>): Promise<void> => {
+                  await sql.raw(readFileSync(join(pasta, arquivo), 'utf8')).execute(db);
+                },
+              } satisfies Migration,
+            ]),
+          );
+        },
+      },
+    });
+    const { error, results } = await migrator.migrateToLatest();
+    for (const r of results ?? []) console.log(`migração ${r.migrationName}: ${r.status}`);
+    if (error) throw error;
+    if (!results?.length) console.log('banco já está na última migração');
+
+    for (const papel of PAPEIS_DO_BANCO) {
+      const senhaDoPapel = process.env[variavelDaSenha(papel)];
+      if (!senhaDoPapel) continue;
+      const { rows } = await sql<{ comando: string }>`select format('ALTER ROLE %I PASSWORD %L', ${papel}::text, ${senhaDoPapel}::text) as comando`.execute(admin);
+      const comando = rows[0]?.comando;
+      if (comando) await sql.raw(comando).execute(admin);
+    }
+    console.log('senhas dos papéis de módulo definidas');
+  } finally {
+    await admin.destroy();
+  }
+
+  if (process.env.CARGA_INICIAL === 'forneria') {
+    const tenants = new RepositorioDeTenants(criarBanco<BancoDaPlataforma>(config, 'mod_plataforma'));
+    const cardapios = new RepositorioDeCardapios(criarBanco<BancoDoCardapio>(config, 'mod_cardapio'));
+    try {
+      const dominio = process.env.DOMINIO_FORNERIA ?? 'forneria.localhost';
+      const { resultado, fotosNovas } = await carregarForneria(tenants, cardapios, dominio);
+      console.log(resultado === 'carregado' ? `carga inicial da Forneria feita em ${dominio}` : `Forneria já existe em ${dominio}`);
+      if (fotosNovas > 0) console.log(`${fotosNovas} fotos de demonstração aplicadas`);
+    } finally {
+      await tenants.onApplicationShutdown();
+      await cardapios.onApplicationShutdown();
+    }
+  }
+}
+
+migrar().catch((erro: unknown) => {
+  console.error('falha ao preparar o banco:', erro);
+  process.exit(1);
+});

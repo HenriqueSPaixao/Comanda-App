@@ -1,0 +1,270 @@
+import type { Kysely, Transaction } from 'kysely';
+import { emTransacaoDoTenant, tenantAtual } from '../../../comum/infra/contexto-do-tenant';
+import { ConflitoDeVersao, NaoEncontrado } from '../../../comum/infra/erros';
+import { quantiaDoBanco, quantiaParaBanco } from '../../../comum/infra/numeric';
+import { Cardapio, type RegraMeioAMeio } from '../dominio/cardapio';
+import { CategoriaDeCardapio } from '../dominio/categoria-de-cardapio';
+import { ItemDeCardapio } from '../dominio/item-de-cardapio';
+import { OpcaoDeCustomizacao, type TipoDeOpcao } from '../dominio/opcao-de-customizacao';
+
+interface TabelaCardapio {
+  id: string;
+  tenant_id: string;
+  regra_meio_a_meio: RegraMeioAMeio;
+  versao: number;
+}
+interface TabelaCategoria {
+  id: string;
+  tenant_id: string;
+  cardapio_id: string;
+  nome: string;
+  ordem_exibicao: number;
+}
+interface TabelaItem {
+  id: string;
+  tenant_id: string;
+  categoria_id: string;
+  nome: string;
+  descricao: string | null;
+  preco: string;
+  foto_url: string | null;
+  disponivel: boolean;
+  admite_meio_a_meio: boolean;
+}
+interface TabelaOpcao {
+  id: string;
+  tenant_id: string;
+  cardapio_id: string;
+  nome: string;
+  tipo: TipoDeOpcao;
+  preco_adicional: string;
+  faixa: string | null;
+}
+interface TabelaItemOpcao {
+  item_id: string;
+  opcao_id: string;
+  tenant_id: string;
+}
+
+export interface BancoDoCardapio {
+  'cardapio.cardapio': TabelaCardapio;
+  'cardapio.categoria': TabelaCategoria;
+  'cardapio.item_cardapio': TabelaItem;
+  'cardapio.opcao_customizacao': TabelaOpcao;
+  'cardapio.item_opcao': TabelaItemOpcao;
+}
+
+/** Operações do repositório dentro de uma transação já ligada ao restaurante. */
+export interface SessaoDoCardapio {
+  existe(): Promise<boolean>;
+  obter(): Promise<Cardapio>;
+  salvar(cardapio: Cardapio): Promise<void>;
+}
+
+/**
+ * RepositorioDeCardapios (CLS-02): o Database Broker do cap. 38. Materializa o
+ * agregado inteiro (cardápio, categorias, itens e catálogo de opções) e grava
+ * conferindo a versão (bloqueio otimista, DF-07).
+ */
+export class RepositorioDeCardapios {
+  /** Versão lida de cada cardápio materializado; ausente = cardápio novo. */
+  private readonly versoes = new WeakMap<Cardapio, number>();
+
+  constructor(private readonly db: Kysely<BancoDoCardapio>) {}
+
+  emTransacao<T>(fn: (sessao: SessaoDoCardapio) => Promise<T>): Promise<T> {
+    return emTransacaoDoTenant(this.db, (trx) =>
+      fn({
+        existe: () => this.existe(trx),
+        obter: () => this.obter(trx),
+        salvar: (c) => this.salvar(trx, c),
+      }),
+    );
+  }
+
+  private async existe(trx: Transaction<BancoDoCardapio>): Promise<boolean> {
+    const linha = await trx.selectFrom('cardapio.cardapio').select('id').executeTakeFirst();
+    return linha !== undefined;
+  }
+
+  private async obter(trx: Transaction<BancoDoCardapio>): Promise<Cardapio> {
+    const c = await trx.selectFrom('cardapio.cardapio').selectAll().executeTakeFirst();
+    if (!c) throw new NaoEncontrado('CARDAPIO_INEXISTENTE', 'Esta loja ainda não tem cardápio.');
+
+    const [categorias, itens, opcoes, admissoes] = await Promise.all([
+      trx.selectFrom('cardapio.categoria').selectAll().where('cardapio_id', '=', c.id).execute(),
+      trx
+        .selectFrom('cardapio.item_cardapio as i')
+        .innerJoin('cardapio.categoria as cat', 'cat.id', 'i.categoria_id')
+        .selectAll('i')
+        .where('cat.cardapio_id', '=', c.id)
+        .orderBy('i.id')
+        .execute(),
+      trx.selectFrom('cardapio.opcao_customizacao').selectAll().where('cardapio_id', '=', c.id).orderBy('id').execute(),
+      trx.selectFrom('cardapio.item_opcao').selectAll().execute(),
+    ]);
+
+    const opcoesPorId = new Map(
+      opcoes.map((o) => [
+        o.id,
+        OpcaoDeCustomizacao.reconstituir({
+          id: o.id,
+          nome: o.nome,
+          tipo: o.tipo,
+          precoAdicional: quantiaDoBanco(o.preco_adicional),
+          ...(o.faixa ? { faixa: o.faixa } : {}),
+        }),
+      ]),
+    );
+    const opcoesDoItem = new Map<string, OpcaoDeCustomizacao[]>();
+    for (const a of admissoes) {
+      const opcao = opcoesPorId.get(a.opcao_id);
+      if (opcao) opcoesDoItem.set(a.item_id, [...(opcoesDoItem.get(a.item_id) ?? []), opcao]);
+    }
+
+    const cardapio = Cardapio.reconstituir({
+      id: c.id,
+      idTenant: c.tenant_id,
+      regraMeioAMeio: c.regra_meio_a_meio,
+      opcoes: [...opcoesPorId.values()],
+      categorias: categorias.map((cat) =>
+        CategoriaDeCardapio.reconstituir({
+          id: cat.id,
+          nome: cat.nome,
+          ordemExibicao: cat.ordem_exibicao,
+          itens: itens
+            .filter((i) => i.categoria_id === cat.id)
+            .map((i) =>
+              ItemDeCardapio.reconstituir({
+                id: i.id,
+                nome: i.nome,
+                preco: quantiaDoBanco(i.preco),
+                disponivel: i.disponivel,
+                admiteMeioAMeio: i.admite_meio_a_meio,
+                opcoesAdmitidas: opcoesDoItem.get(i.id) ?? [],
+                ...(i.descricao ? { descricao: i.descricao } : {}),
+                ...(i.foto_url ? { foto: i.foto_url } : {}),
+              }),
+            ),
+        }),
+      ),
+    });
+    this.versoes.set(cardapio, c.versao);
+    return cardapio;
+  }
+
+  private async salvar(trx: Transaction<BancoDoCardapio>, cardapio: Cardapio): Promise<void> {
+    const { idTenant } = tenantAtual();
+    const versao = this.versoes.get(cardapio);
+
+    if (versao === undefined) {
+      await trx
+        .insertInto('cardapio.cardapio')
+        .values({ id: cardapio.id, tenant_id: idTenant, regra_meio_a_meio: cardapio.regraMeioAMeio, versao: 1 })
+        .execute();
+      this.versoes.set(cardapio, 1);
+    } else {
+      const resultado = await trx
+        .updateTable('cardapio.cardapio')
+        .set({ regra_meio_a_meio: cardapio.regraMeioAMeio, versao: versao + 1 })
+        .where('id', '=', cardapio.id)
+        .where('versao', '=', versao)
+        .executeTakeFirst();
+      if (resultado.numUpdatedRows === 0n) throw new ConflitoDeVersao();
+      this.versoes.set(cardapio, versao + 1);
+    }
+
+    const opcoes = cardapio.catalogoDeOpcoes;
+    if (opcoes.length > 0) {
+      await trx
+        .insertInto('cardapio.opcao_customizacao')
+        .values(
+          opcoes.map((o) => ({
+            id: o.id,
+            tenant_id: idTenant,
+            cardapio_id: cardapio.id,
+            nome: o.nome,
+            tipo: o.tipo,
+            preco_adicional: quantiaParaBanco(o.precoAdicional),
+            faixa: o.faixa ?? null,
+          })),
+        )
+        .onConflict((oc) =>
+          oc.column('id').doUpdateSet((eb) => ({
+            nome: eb.ref('excluded.nome'),
+            preco_adicional: eb.ref('excluded.preco_adicional'),
+            faixa: eb.ref('excluded.faixa'),
+          })),
+        )
+        .execute();
+    }
+
+    const categorias = cardapio.todasAsCategorias;
+    if (categorias.length > 0) {
+      await trx
+        .insertInto('cardapio.categoria')
+        .values(
+          categorias.map((cat) => ({
+            id: cat.id,
+            tenant_id: idTenant,
+            cardapio_id: cardapio.id,
+            nome: cat.nome,
+            ordem_exibicao: cat.ordemExibicao,
+          })),
+        )
+        .onConflict((oc) =>
+          oc.column('id').doUpdateSet((eb) => ({
+            nome: eb.ref('excluded.nome'),
+            ordem_exibicao: eb.ref('excluded.ordem_exibicao'),
+          })),
+        )
+        .execute();
+    }
+
+    const itens = categorias.flatMap((cat) => cat.todosOsItens.map((item) => ({ cat, item })));
+    if (itens.length > 0) {
+      await trx
+        .insertInto('cardapio.item_cardapio')
+        .values(
+          itens.map(({ cat, item }) => {
+            const r = item.resumo();
+            return {
+              id: item.id,
+              tenant_id: idTenant,
+              categoria_id: cat.id,
+              nome: item.nome,
+              descricao: r.descricao ?? null,
+              preco: quantiaParaBanco(item.preco),
+              foto_url: r.foto ?? null,
+              disponivel: item.disponivel,
+              admite_meio_a_meio: item.admiteMeioAMeio,
+            };
+          }),
+        )
+        .onConflict((oc) =>
+          oc.column('id').doUpdateSet((eb) => ({
+            categoria_id: eb.ref('excluded.categoria_id'),
+            nome: eb.ref('excluded.nome'),
+            descricao: eb.ref('excluded.descricao'),
+            preco: eb.ref('excluded.preco'),
+            foto_url: eb.ref('excluded.foto_url'),
+            disponivel: eb.ref('excluded.disponivel'),
+            admite_meio_a_meio: eb.ref('excluded.admite_meio_a_meio'),
+          })),
+        )
+        .execute();
+
+      const idsDosItens = itens.map(({ item }) => item.id);
+      await trx.deleteFrom('cardapio.item_opcao').where('item_id', 'in', idsDosItens).execute();
+      const admissoes = itens.flatMap(({ item }) =>
+        item.opcoesAdmitidas.map((o) => ({ item_id: item.id, opcao_id: o.id, tenant_id: idTenant })),
+      );
+      if (admissoes.length > 0) await trx.insertInto('cardapio.item_opcao').values(admissoes).execute();
+    }
+  }
+
+  /** Chamado pelo NestJS ao desligar: fecha as conexões. */
+  async onApplicationShutdown(): Promise<void> {
+    await this.db.destroy();
+  }
+}

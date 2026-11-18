@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "types": ["vite/client"],
+    "paths": { "react": ["./node_modules/@types/react"] }
+  },
+  "include": [
+    "src",
+    "../../design-system/forneria-guadalupe/project/components/index.d.ts",
+    "../../design-system/comanda/project/components/index.d.ts"
+  ]
+}

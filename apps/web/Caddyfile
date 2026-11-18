@@ -1,0 +1,22 @@
+# Ambiente local: HTTP na porta 8080, sem certificado. Em produção o Caddy
+# emite o HTTPS sozinho por domínio de restaurante (artefato 18, §8.1).
+{
+	auto_https off
+	admin off
+}
+
+:8080 {
+	encode gzip
+
+	# A API descobre o restaurante pelo Host, que o Caddy repassa como chegou.
+	handle /api/* {
+		reverse_proxy api:3000
+	}
+
+	# Telas: arquivos do build; qualquer outro caminho cai no index.html (/painel...).
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

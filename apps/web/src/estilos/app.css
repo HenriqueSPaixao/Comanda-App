@@ -1,0 +1,211 @@
+/* Layout das telas. Cores, fontes e medidas vêm dos tokens (tokens.gerado.css). */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  background: var(--fundo);
+  color: var(--texto);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---- LJ-01 · loja do cliente ---- */
+.loja {
+  max-width: 480px;
+  margin: 0 auto;
+  min-height: 100dvh;
+  background: var(--fundo);
+}
+.loja--estado {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espaco-4);
+  padding: var(--espaco-6) var(--espaco-4);
+  text-align: center;
+}
+/* O horário da loja chega com o módulo Pedidos (próxima rodada). Até lá o cabeçalho
+   não afirma "Aberto agora": o componente mostra esse selo quando não sabe o horário. */
+.loja .cm-loja__status {
+  display: none;
+}
+.loja__conteudo {
+  padding: 0 var(--espaco-4) var(--espaco-8);
+}
+.loja__secao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-3);
+  padding-top: var(--espaco-6);
+  scroll-margin-top: 64px;
+}
+.loja__aviso {
+  position: fixed;
+  left: 50%;
+  bottom: var(--espaco-6);
+  transform: translateX(-50%);
+  width: min(440px, calc(100% - 2 * var(--espaco-4)));
+  margin: 0;
+  padding: var(--espaco-3) var(--espaco-4);
+  border-radius: var(--raio-md);
+  background: var(--fundo-elevado);
+  color: var(--texto);
+  box-shadow: var(--sombra-flutuante);
+  text-align: center;
+}
+
+/* ---- PN-01 · painel da loja ---- */
+.painel {
+  min-height: 100dvh;
+  background: var(--fundo);
+}
+.painel__barra {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-4);
+  padding: var(--espaco-3) var(--espaco-6);
+  background: var(--fundo-elevado);
+  border-bottom: 1px solid var(--linha);
+}
+.painel__marca {
+  color: var(--marca-texto);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.painel__loja {
+  color: var(--texto-suave);
+}
+.painel__nav {
+  display: flex;
+  gap: var(--espaco-2);
+  margin-left: auto;
+}
+.painel__nav-item {
+  padding: var(--espaco-2) var(--espaco-3);
+  border-radius: var(--raio-md);
+  color: var(--texto-suave);
+}
+.painel__nav-item[aria-disabled='true'] {
+  opacity: 0.6;
+}
+.painel__nav-item--ativo {
+  background: var(--fundo-suave);
+  color: var(--texto);
+  font-weight: 600;
+}
+.painel__conteudo {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: var(--espaco-6);
+}
+.painel__titulo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espaco-4);
+}
+.painel__titulo h1 {
+  margin: 0;
+}
+.painel__mensagem {
+  min-height: 1.5em;
+  margin: var(--espaco-3) 0;
+  color: var(--texto-suave);
+}
+.painel__mensagem[data-erro] {
+  color: var(--status-atrasado-texto, var(--texto));
+}
+.painel__colunas {
+  display: grid;
+  grid-template-columns: minmax(180px, 240px) 1fr;
+  gap: var(--espaco-6);
+  align-items: start;
+}
+@media (max-width: 720px) {
+  .painel__colunas {
+    grid-template-columns: 1fr;
+  }
+  .painel__barra,
+  .painel__conteudo {
+    padding-left: var(--espaco-4);
+    padding-right: var(--espaco-4);
+  }
+}
+.painel__categorias h2,
+.painel__itens h2 {
+  margin: 0 0 var(--espaco-3);
+}
+.painel__categorias ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-1);
+}
+.painel__categoria {
+  width: 100%;
+  min-height: var(--alvo-toque);
+  padding: 0 var(--espaco-3);
+  border: 0;
+  border-radius: var(--raio-md);
+  background: transparent;
+  color: var(--texto);
+  text-align: left;
+  cursor: pointer;
+}
+.painel__categoria[aria-current='true'] {
+  background: var(--fundo-elevado);
+  box-shadow: var(--sombra-cartao);
+  font-weight: 600;
+}
+.painel__categoria:focus-visible,
+.painel__chave input:focus-visible {
+  outline: none;
+  box-shadow: var(--foco);
+}
+.painel__itens {
+  padding: var(--espaco-4);
+  border-radius: var(--raio-lg);
+  background: var(--fundo-elevado);
+  box-shadow: var(--sombra-cartao);
+}
+.painel__tabela {
+  width: 100%;
+  border-collapse: collapse;
+}
+.painel__tabela th,
+.painel__tabela td {
+  padding: var(--espaco-3) var(--espaco-2);
+  border-bottom: 1px solid var(--linha);
+  text-align: left;
+}
+.painel__tabela thead th {
+  color: var(--texto-suave);
+}
+.painel__preco {
+  white-space: nowrap;
+}
+.painel__tabela tr[data-esgotado] th,
+.painel__tabela tr[data-esgotado] .painel__preco {
+  color: var(--texto-suave);
+  text-decoration: line-through;
+}
+.painel__chave {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espaco-2);
+  min-height: var(--alvo-toque);
+  cursor: pointer;
+}
+.painel__chave input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--marca-acao);
+  cursor: pointer;
+}

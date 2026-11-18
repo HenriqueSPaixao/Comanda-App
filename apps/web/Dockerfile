@@ -1,0 +1,19 @@
+# Telas (PWAs) servidas pelo Caddy, que também repassa /api para a API.
+# Construída a partir da raiz do repositório: docker compose build web
+FROM node:24-alpine AS construcao
+WORKDIR /repo
+RUN corepack enable
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml tsconfig.base.json ./
+COPY apps/web/package.json apps/web/
+RUN pnpm install --frozen-lockfile --filter "@comanda/web..."
+COPY design-system/forneria-guadalupe/project/tokens.json design-system/forneria-guadalupe/project/
+COPY design-system/forneria-guadalupe/project/components design-system/forneria-guadalupe/project/components
+COPY design-system/comanda/project/tokens.json design-system/comanda/project/
+COPY design-system/comanda/project/components design-system/comanda/project/components
+COPY apps/web apps/web
+RUN pnpm --filter @comanda/web run build
+
+FROM caddy:2-alpine
+COPY apps/web/Caddyfile /etc/caddy/Caddyfile
+COPY --from=construcao /repo/apps/web/dist /srv
+EXPOSE 8080
