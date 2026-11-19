@@ -40,6 +40,9 @@ export interface VisaoDaLoja {
   pedidoMinimoCentavos: number;
   tempoEstimadoMin: number;
   zonas: { nome: string; taxaCentavos: number }[];
+  /** Foto de capa e logo do cabeçalho; ausentes, o cabeçalho mostra só o nome. */
+  capa?: string;
+  logo?: string;
 }
 
 export type TipoDePedido = 'Entrega' | 'Retirada';

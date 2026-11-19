@@ -18,6 +18,9 @@ export interface VisaoDaLoja {
   pedidoMinimoCentavos: number;
   tempoEstimadoMin: number;
   zonas: { nome: string; taxaCentavos: number }[];
+  /** Foto de capa e logo do cabeçalho; ausentes, o cabeçalho mostra só o nome. */
+  capa?: string;
+  logo?: string;
 }
 
 export interface LinhaDaVisao {
@@ -111,6 +114,8 @@ export class ControladorDePedidos {
         pedidoMinimoCentavos: loja.pedidoMinimo.centavos,
         tempoEstimadoMin: loja.tempoPreparoPadraoMin,
         zonas: loja.zonas.map((z) => ({ nome: z.nome, taxaCentavos: z.taxa.centavos })),
+        ...(loja.capa ? { capa: loja.capa } : {}),
+        ...(loja.logo ? { logo: loja.logo } : {}),
       };
     });
   }

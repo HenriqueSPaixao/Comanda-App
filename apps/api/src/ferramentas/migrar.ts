@@ -78,10 +78,11 @@ async function migrar(): Promise<void> {
     const pedidos = new RepositorioDePedidos(criarBanco<BancoDePedidos>(config, 'mod_pedidos'));
     try {
       const dominio = process.env.DOMINIO_FORNERIA ?? 'forneria.localhost';
-      const { resultado, fotosNovas, lojaCriada } = await carregarForneria(tenants, cardapios, pedidos, dominio);
+      const { resultado, fotosNovas, lojaCriada, identidadeAplicada } = await carregarForneria(tenants, cardapios, pedidos, dominio);
       console.log(resultado === 'carregado' ? `carga inicial da Forneria feita em ${dominio}` : `Forneria já existe em ${dominio}`);
       if (fotosNovas > 0) console.log(`${fotosNovas} fotos de demonstração aplicadas`);
       if (lojaCriada) console.log('loja da Forneria criada com regras de entrega provisórias');
+      else if (identidadeAplicada) console.log('capa e logo aplicados no cabeçalho da loja');
     } finally {
       await tenants.onApplicationShutdown();
       await cardapios.onApplicationShutdown();

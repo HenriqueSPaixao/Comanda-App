@@ -38,17 +38,18 @@ export function LojaCardapio(props: Props) {
   const { cardapio, funcionamento } = props;
   const [abaAtiva, setAbaAtiva] = useState<string>();
   const categorias = cardapio.categorias.filter((c) => c.itens.length > 0);
-  const menorTaxa = funcionamento?.zonas.length ? Math.min(...funcionamento.zonas.map((z) => z.taxaCentavos)) : undefined;
+  // Decisão do dono do produto (18/11): o cabeçalho não mostra taxa "a partir de"
+  // nem pedido mínimo. A taxa do bairro aparece na sacola, quando o cliente escolhe.
   const horario = funcionamento ? horarioDoCabecalho(funcionamento) : '';
 
   return (
     <div className={`loja${funcionamento ? '' : ' loja--sem-horario'}`}>
       <C.CabecalhoLoja
         nome={props.nomeDaLoja}
+        {...(funcionamento?.capa ? { capa: funcionamento.capa } : {})}
+        {...(funcionamento?.logo ? { logo: funcionamento.logo } : {})}
         {...(funcionamento ? { aberto: funcionamento.aberta, tempoEntrega: `${funcionamento.tempoEstimadoMin} min` } : {})}
         {...(horario ? { horario } : {})}
-        {...(menorTaxa !== undefined ? { taxaEntrega: menorTaxa / 100 } : {})}
-        {...(funcionamento?.pedidoMinimoCentavos ? { pedidoMinimo: funcionamento.pedidoMinimoCentavos / 100 } : {})}
       />
       <C.AbasCategoria
         fixas

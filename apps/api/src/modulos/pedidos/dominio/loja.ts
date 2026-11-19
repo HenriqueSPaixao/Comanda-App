@@ -17,7 +17,14 @@ export interface EstadoDaLoja {
   zonas: ZonaDeEntrega[];
   /** Sem horário cadastrado, a loja não bloqueia pedidos por horário. */
   horario?: HorarioDeFuncionamento;
+  /** Foto de capa do cabeçalho (LJ-01): caminho no site ou endereço https. */
+  capa?: string;
+  /** Logo para fundo escuro, sobre a capa. */
+  logo?: string;
 }
+
+/** Caminho no próprio site ("/fotos/capa.jpg") ou endereço https. */
+const ENDERECO_DE_IMAGEM = /^(\/[^/\s]|https:\/\/)\S{1,295}$/;
 
 /** A loja do tenant: regras de entrega, zonas e numeração diária dos pedidos. */
 export class Loja {
@@ -57,6 +64,12 @@ export class Loja {
   get horario(): HorarioDeFuncionamento | undefined {
     return this.estado.horario;
   }
+  get capa(): string | undefined {
+    return this.estado.capa;
+  }
+  get logo(): string | undefined {
+    return this.estado.logo;
+  }
   get pedidoMinimo(): Quantia {
     return this.estado.pedidoMinimo;
   }
@@ -84,6 +97,21 @@ export class Loja {
   /** RF-29: horário por dia da semana (carga inicial no Ciclo 1; UC10 no Ciclo 2). */
   definirHorario(horario: HorarioDeFuncionamento): void {
     this.estado.horario = horario;
+  }
+
+  /** Capa e logo do cabeçalho (carga inicial no Ciclo 1; UC10 no Ciclo 2). Sem valor, o item sai. */
+  definirIdentidade(identidade: { capa?: string; logo?: string }): void {
+    for (const endereco of [identidade.capa, identidade.logo]) {
+      exigir(
+        endereco === undefined || ENDERECO_DE_IMAGEM.test(endereco),
+        'IMAGEM_INVALIDA',
+        'Use um caminho do site (/fotos/...) ou um endereço https para a imagem.',
+      );
+    }
+    delete this.estado.capa;
+    delete this.estado.logo;
+    if (identidade.capa) this.estado.capa = identidade.capa;
+    if (identidade.logo) this.estado.logo = identidade.logo;
   }
 
   /** R9.1: aberta ou fechada agora, com o texto do cabeçalho da loja. */

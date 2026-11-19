@@ -280,3 +280,20 @@ describe('Pedido — eventos de outros módulos (DC-15)', () => {
     expect(resumo.itens).toBe('1x Calabresa · 1x Coca-Cola 2 L');
   });
 });
+
+describe('Loja — identidade do cabeçalho (LJ-01)', () => {
+  it('guarda capa e logo do site ou https e apaga o que não vier', () => {
+    const loja = lojaDaForneria();
+    loja.definirIdentidade({ capa: '/fotos/forneria/capa-forno.jpg', logo: 'https://cdn.exemplo.com/logo.png' });
+    expect([loja.capa, loja.logo]).toEqual(['/fotos/forneria/capa-forno.jpg', 'https://cdn.exemplo.com/logo.png']);
+    loja.definirIdentidade({ capa: '/fotos/outra.jpg' });
+    expect([loja.capa, loja.logo]).toEqual(['/fotos/outra.jpg', undefined]);
+  });
+
+  it('recusa endereço que não é do site nem https', () => {
+    const loja = lojaDaForneria();
+    for (const capa of ['http://exemplo.com/a.jpg', '//exemplo.com/a.jpg', 'javascript:alert(1)', 'fotos/a.jpg']) {
+      expect(() => loja.definirIdentidade({ capa })).toThrow(/caminho do site/);
+    }
+  });
+});

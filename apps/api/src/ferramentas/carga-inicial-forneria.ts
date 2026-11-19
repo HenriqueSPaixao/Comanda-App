@@ -63,7 +63,7 @@ async function aplicarFotosDeDemonstracao(
  * dia; o real de uma pizzaria costuma ser só à noite.
  */
 const LOJA_PROVISORIA = {
-  pedidoMinimo: reais(40),
+  pedidoMinimo: reais(0), // sem pedido mínimo (decisão de 18/11); a regra continua disponível (R4.2)
   tempoPreparoMin: 40,
   horario: 'dom=10:00-24:00;seg=10:00-24:00;ter=10:00-24:00;qua=10:00-24:00;qui=10:00-24:00;sex=10:00-24:00;sab=10:00-24:00',
   zonas: [
@@ -74,20 +74,39 @@ const LOJA_PROVISORIA = {
   ] as const,
 };
 
-/** Cria a loja do módulo Pedidos se ela ainda não existe. Não troca loja já configurada. */
+/**
+ * Capa e logo do cabeçalho (design system: foto do forno e logo branco).
+ * A foto é um recorte do Instagram em ~350 px; trocar pela original quando a loja enviar.
+ */
+const IDENTIDADE_DA_FORNERIA = {
+  capa: '/fotos/forneria/capa-forno.jpg',
+  logo: '/fotos/forneria/logo-branco.png',
+};
+
+/**
+ * Cria a loja do módulo Pedidos se ela ainda não existe. Não troca loja já
+ * configurada; só põe capa e logo numa loja que ainda não tem nenhum dos dois.
+ */
 async function garantirLoja(
   pedidos: RepositorioDePedidos,
   contexto: { idTenant: string; nome: string; dominio: string },
-): Promise<boolean> {
+): Promise<{ lojaCriada: boolean; identidadeAplicada: boolean }> {
   return executarNoTenant(contexto, () =>
     pedidos.emTransacao(async (sessao) => {
-      if (await sessao.existeLoja()) return false;
+      if (await sessao.existeLoja()) {
+        const loja = await sessao.loja();
+        if (loja.capa || loja.logo) return { lojaCriada: false, identidadeAplicada: false };
+        loja.definirIdentidade(IDENTIDADE_DA_FORNERIA);
+        await sessao.salvarLoja(loja);
+        return { lojaCriada: false, identidadeAplicada: true };
+      }
       const loja = Loja.criar(contexto.idTenant, contexto.nome, new Date());
       loja.definirRegrasDeEntrega(LOJA_PROVISORIA.pedidoMinimo, LOJA_PROVISORIA.tempoPreparoMin);
       loja.definirHorario(HorarioDeFuncionamento.deTexto(LOJA_PROVISORIA.horario));
+      loja.definirIdentidade(IDENTIDADE_DA_FORNERIA);
       for (const [bairro, taxa] of LOJA_PROVISORIA.zonas) loja.cadastrarZona(bairro, reais(taxa));
       await sessao.salvarLoja(loja);
-      return true;
+      return { lojaCriada: true, identidadeAplicada: true };
     }),
   );
 }
@@ -107,13 +126,12 @@ export async function carregarForneria(
   cardapios: RepositorioDeCardapios,
   pedidos: RepositorioDePedidos,
   dominio: string,
-): Promise<{ resultado: 'carregado' | 'ja-existia'; fotosNovas: number; lojaCriada: boolean }> {
+): Promise<{ resultado: 'carregado' | 'ja-existia'; fotosNovas: number; lojaCriada: boolean; identidadeAplicada: boolean }> {
   const existente = await tenants.porDominio(dominio);
   if (existente) {
     const contexto = { idTenant: existente.id, nome: existente.nome, dominio };
     const fotosNovas = await aplicarFotosDeDemonstracao(cardapios, contexto);
-    const lojaCriada = await garantirLoja(pedidos, contexto);
-    return { resultado: 'ja-existia', fotosNovas, lojaCriada };
+    return { resultado: 'ja-existia', fotosNovas, ...(await garantirLoja(pedidos, contexto)) };
   }
 
   const tenant = Tenant.criar({ nome: 'Forneria Guadalupe', documento: '11.222.333/0001-81' }, dominio, new Date());
@@ -187,6 +205,5 @@ export async function carregarForneria(
   );
   const contexto = { idTenant: tenant.id, nome: tenant.nome, dominio };
   const fotosNovas = await aplicarFotosDeDemonstracao(cardapios, contexto);
-  const lojaCriada = await garantirLoja(pedidos, contexto);
-  return { resultado: 'carregado', fotosNovas, lojaCriada };
+  return { resultado: 'carregado', fotosNovas, ...(await garantirLoja(pedidos, contexto)) };
 }

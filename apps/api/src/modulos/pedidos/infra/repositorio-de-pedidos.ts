@@ -20,6 +20,8 @@ interface TabelaLoja {
   pedido_minimo: string;
   tempo_preparo_padrao_min: number;
   horario_funcionamento: string | null;
+  capa: string | null;
+  logo: string | null;
   ultimo_numero_dia: number;
   data_ultimo_numero: string;
   versao: number;
@@ -158,6 +160,8 @@ export class RepositorioDePedidos {
       dataUltimoNumero: l.data_ultimo_numero,
       zonas: zonas.map((z) => ZonaDeEntrega.reconstituir({ id: z.id, nome: z.nome, taxa: quantiaDoBanco(z.taxa) })),
       ...(l.horario_funcionamento ? { horario: HorarioDeFuncionamento.deTexto(l.horario_funcionamento) } : {}),
+      ...(l.capa ? { capa: l.capa } : {}),
+      ...(l.logo ? { logo: l.logo } : {}),
     });
     this.versoesDeLoja.set(loja, l.versao);
     return loja;
@@ -171,6 +175,8 @@ export class RepositorioDePedidos {
       pedido_minimo: quantiaParaBanco(e.pedidoMinimo),
       tempo_preparo_padrao_min: e.tempoPreparoPadraoMin,
       horario_funcionamento: e.horario?.emTexto() ?? null,
+      capa: e.capa ?? null,
+      logo: e.logo ?? null,
       ultimo_numero_dia: e.ultimoNumeroDoDia,
       data_ultimo_numero: e.dataUltimoNumero,
     };
