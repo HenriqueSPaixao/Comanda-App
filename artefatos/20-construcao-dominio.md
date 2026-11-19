@@ -249,6 +249,8 @@ Decisão do dono do produto (17/11/2026): construir o Ciclo 1 **um caso de uso d
 | CO-D18 | **`confirmarPedido` em três tempos:** confere sem gravar, pede a cobrança ao Pagamentos, e só então grava número, cobrança e evento juntos. Se outra confirmação pegou o mesmo número (conflito de versão da Loja), repete até 3 vezes | Regra R6: nenhuma transação abrange dois módulos. O Pagamentos devolve a mesma cobrança para o mesmo pedido, então repetir é seguro |
 | CO-D19 | `definirEntrega` e `definirPagamento` são chamados quando o cliente toca em *Confirmar*; antes disso a tela calcula a prévia (taxa do bairro, mínimo, troco) com os dados da loja | Menos idas ao servidor enquanto o cliente digita. O servidor confere tudo de novo na confirmação |
 | CO-D20 | **Loja fechada bloqueia a confirmação** (`LOJA_FECHADA`), não a montagem do carrinho | R9.1. O cliente pode ver o cardápio e montar o pedido fora do horário |
+| CO-D21 | **A Loja ganha capa e logo** (`definirIdentidade`), mostrados no cabeçalho de LJ-01. Migração `0002-identidade-da-loja.sql`; o banco guarda o caminho no site ou um endereço https, nunca o arquivo | Pedido do dono do produto (18/11). O componente `CabecalhoLoja` já previa os dois. Fica na Loja do Pedidos porque é configuração da loja (UC10, Ciclo 2) |
+| CO-D22 | **O cabeçalho não mostra pedido mínimo nem "entrega a partir de"**; a Forneria fica sem pedido mínimo | Decisão do dono do produto (18/11): não interessa ao comprador. A regra do mínimo (R4.2) continua no domínio para a loja que quiser |
 
 **Decisões técnicas desta rodada** (dentro da stack; nenhuma muda produto):
 
@@ -261,7 +263,7 @@ Decisão do dono do produto (17/11/2026): construir o Ciclo 1 **um caso de uso d
 | CO-T12 | Navegação da loja por caminho (`/`, `/sacola`, `/pedido/<id>`) com `history.pushState`, sem biblioteca de rotas | São três telas; o botão Voltar do celular funciona e o Caddy já devolve o `index.html` para qualquer caminho |
 | CO-T13 | Fachadas expostas com módulos `@Global()` do NestJS | O Pedidos recebe as Fachadas pelo token sem importar o módulo de outro contexto |
 
-**Dados provisórios** (decisão do dono do produto em 18/11/2026: seguir sem os dados reais): bairros Centro (R$ 5), Setor Norte (R$ 7), Setor Sul (R$ 7) e Jardim das Flores (R$ 10); pedido mínimo de entrega R$ 40; preparo de 40 min; horário largo, todo dia das 10h à meia-noite, para dar para testar de dia. Estão em `carga-inicial-forneria.ts`, que cria a loja só se ela ainda não existe.
+**Dados provisórios** (decisão do dono do produto em 18/11/2026: seguir sem os dados reais): bairros Centro (R$ 5), Setor Norte (R$ 7), Setor Sul (R$ 7) e Jardim das Flores (R$ 10); sem pedido mínimo (era R$ 40 até a CO-D22); preparo de 40 min; horário largo, todo dia das 10h à meia-noite, para dar para testar de dia. Estão em `carga-inicial-forneria.ts`, que cria a loja só se ela ainda não existe.
 
 **Testes desta rodada:**
 - unidade, `horario-de-funcionamento.test.ts`: turnos, meia-noite, dia fechado, próximo horário de abertura e confirmação bloqueada com a loja fechada;
@@ -273,7 +275,7 @@ Decisão do dono do produto (17/11/2026): construir o Ciclo 1 **um caso de uso d
   - duas confirmações ao mesmo tempo recebem números diferentes;
 - conferência pelo navegador (Edge sem janela, tela de 390 px): pedido de entrega com meio a meio, borda, Coca e troco, e pedido de retirada com Pix, sem erro no console.
 
-Total: 84 testes de unidade e 9 de integração.
+Total: 86 testes de unidade (2 da capa e do logo) e 9 de integração.
 
 **Pendências desta rodada:**
 
@@ -284,3 +286,5 @@ Total: 84 testes de unidade e 9 de integração.
 | O pedido confirmado ainda não aparece na cozinha (o evento está na outbox, falta o distribuidor) | Rodadas 3 e 4 |
 | Se o carrinho muda durante a confirmação (outra aba), o pagamento já criado fica com o valor antigo e a nova tentativa recebe `COBRANCA_DIVERGENTE` | Raro; tratar junto com o Pix de verdade na rodada 3 |
 | Quem tem o link do pedido vê nome, telefone e endereço (não há login de cliente no Ciclo 1) | Rever na rodada 6, com o login |
+| A capa e as fotos são recortes do Instagram em ~350 px e ficam borradas em tela grande | **Pedir à Forneria** as fotos originais |
+| Requisitos novos de 18/11: combos, promoções, busca e etiquetas (RF-81 a RF-83); ponto de entrega (RF-78 a RF-80); cartão na entrega (RF-84) | Cardápio depois da rodada 3; ponto e cartão na rodada 5 |

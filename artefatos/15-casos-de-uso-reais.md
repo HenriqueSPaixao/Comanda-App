@@ -270,6 +270,20 @@ O §14.17 do livro prevê que o projeto revele ajustes na análise. Os casos rea
 | [Modelo conceitual](10-modelo-conceitual.md) e [MER](11-mer-dicionario-dados.md) | **Entrega** ganha `enviadaEm` e o link (no MER, `token_hash`). `saiuEm` deixa de ser obrigatório, porque a entrega nasce no envio e a saída vem depois. | ✅ 14/11 |
 | [MER §ENTREGADOR](11-mer-dicionario-dados.md) | `telefone` deixa de ser "login tel+PIN" e passa a ser o WhatsApp que recebe a entrega. | ✅ 14/11 |
 
+### 5.1 Pedidos do dono do produto depois da versão 1 (18/11/2026)
+
+Estas mudanças entram na versão 2 das telas da loja. As regras estão na SRS (06 §3.2.1.4 a §3.2.1.6).
+
+| Tela | Mudança | Situação |
+|---|---|:--:|
+| LJ-01 | O cabeçalho mostra a foto de capa e o logo da loja (`capa` e `logo` do `CabecalhoLoja`). | ✅ 18/11 |
+| LJ-01 | O cabeçalho não mostra pedido mínimo nem a taxa "entrega a partir de". A taxa aparece em LJ-03, quando o cliente escolhe o bairro. | ✅ 18/11 |
+| LJ-01 | Busca por nome ou ingrediente; filtros "Promoções e combos" e por etiqueta; preço de/por com selo "Promoção"; combos no cardápio (RF-81 a RF-83). | Depois da rodada 3 |
+| LJ-02 | Montar combo: uma escolha por grupo, com acréscimos, meio a meio e borda (RF-81). | Depois da rodada 3 |
+| LJ-03 | Ponto de entrega: "Usar minha localização" ou link do Google Maps, e "Entregar no mesmo lugar?" com o ponto salvo (RF-78, RF-79). | Rodada 5 |
+| LJ-03 | Forma de pagamento "Cartão na entrega", com crédito ou débito (RF-84). | Rodada 5 |
+| PN-02 | Cadastro de combos, promoções e etiquetas (RF-81, RF-82, RF-83). | Depois da rodada 3 |
+
 ## 6. Rastreabilidade
 
 | Caso de uso | Telas | Operações do sistema | Contratos | Diagramas de colaboração |

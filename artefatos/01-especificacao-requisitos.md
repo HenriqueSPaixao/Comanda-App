@@ -71,6 +71,12 @@ Com o modelo white-label, há **dois níveis de cliente**, mais o provedor da pl
 | R1.6 | Destacar itens em vitrine | Enfeite |
 | R1.7 | Definir preço promocional (de/por) por item | Evidente |
 | R1.8 | Controlar estoque de produtos e adicionais; esgotar automaticamente ao zerar | Evidente |
+| R1.9 | Cadastrar combos com escolhas: a loja define grupos (ex.: 1 pizza grande tradicional à escolha + 1 refrigerante 2 L à escolha), o preço fechado e a validade | Evidente |
+| R1.10 | Cadastrar promoções da loja (de/por com período, dia da semana e horário, 2ª pizza com desconto, entrega grátis acima de um valor), que entram e saem sozinhas | Evidente |
+| R1.11 | Buscar no cardápio por nome ou ingrediente e filtrar por "Promoções e combos" e por etiqueta | Evidente |
+| R1.12 | Marcar itens com etiquetas criadas pela loja (ex.: Vegetariana, Picante, Novidade) | Evidente |
+
+> **Combos, promoções e filtros (18/11/2026).** Pedido do dono do produto: a loja cadastra os próprios combos e promoções, e o cliente filtra o cardápio. Os combos têm escolhas por grupo. As regras estão na SRS ([06 §3.2.1.5](06-especificacao-requisitos-ieee830.md)).
 
 ### R2 — Pedido e Carrinho
 | Ref# | Função | Categoria |
@@ -88,6 +94,7 @@ Com o modelo white-label, há **dois níveis de cliente**, mais o provedor da pl
 | R3.1 | Identificar cliente (telefone/nome) e manter histórico | Evidente |
 | R3.2 | Manter múltiplos endereços; padrão pré-preenchido; editar/cadastrar novo | Evidente |
 | R3.3 | Persistir dados do cliente conforme LGPD | **Oculta** |
+| R3.4 | Guardar o ponto de entrega com o endereço do cliente e sugeri-lo no próximo pedido | Evidente |
 
 ### R4 — Entrega e Taxa
 | Ref# | Função | Categoria |
@@ -98,6 +105,10 @@ Com o modelo white-label, há **dois níveis de cliente**, mais o provedor da pl
 | R4.4 | Suportar tipos entrega, retirada e consumo no local (cada um configurável on/off; sem taxa na retirada e no consumo no local) | Evidente |
 | R4.5 | Calcular taxa por cidade ou por distância (km) via geolocalização (evolução pós-MVP) | Enfeite |
 | R4.6 | Gerar QR Code do cardápio para delivery e para consumo no local (mesa) | Evidente |
+| R4.7 | Pedir o ponto de entrega no mapa: localização atual do aparelho (com permissão do cliente) ou link do Google Maps colado por ele; opcional, mas oferecido em destaque | Evidente |
+| R4.8 | Proteger o ponto de entrega: pontos salvos só aparecem para o próprio cliente, e o entregador vê só o da entrega dele, até ela fechar | **Oculta** |
+
+> **Localização do cliente (18/11/2026).** Pedido do dono do produto: na entrega, o sistema pede a localização do cliente para o entregador chegar certo. É opcional, mas fica em destaque, e o ponto fica salvo e é sugerido no próximo pedido. Regras e privacidade na SRS ([06 §3.2.1.4](06-especificacao-requisitos-ieee830.md)).
 
 ### R5 — Pagamento
 | Ref# | Função | Categoria |
@@ -109,6 +120,9 @@ Com o modelo white-label, há **dois níveis de cliente**, mais o provedor da pl
 | R5.5 | Tokenizar e **não** armazenar dados completos de cartão | **Oculta** |
 | R5.6 | Aceitar **Pix manual**: exibir a chave/QR da loja, receber o comprovante anexado ao pedido e registrar a conferência feita pela loja | Evidente |
 | R5.7 | Aplicar taxa ou desconto conforme a forma de pagamento escolhida | Evidente |
+| R5.8 | Aceitar cartão na entrega (crédito ou débito na maquininha levada pelo entregador) | Evidente |
+
+> **Cartão (18/11/2026).** Decisão do dono do produto: no lançamento, cartão só na entrega, com a maquininha que a loja já tem. O cartão online (R5.2) vem depois, pelo mesmo gateway do Pix. A SRS ([06 §3.2.1.6](06-especificacao-requisitos-ieee830.md)) explica como um gateway cobra e por que não vale montar um próprio.
 
 ### R6 — Ciclo do Pedido
 | Ref# | Função | Categoria |

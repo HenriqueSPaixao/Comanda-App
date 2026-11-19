@@ -6,10 +6,15 @@
 |---|---|
 | **Pedido** | Solicitação de itens feita por um cliente, com tipo (entrega/retirada), itens, forma de pagamento e, quando entrega, endereço. |
 | **Item** | Produto do cardápio (pizza, bebida, sobremesa, acompanhamento). |
-| **Combo** | Agrupamento de itens vendido como conjunto, possivelmente com preço promocional. |
+| **Combo** | Conjunto vendido por preço fechado, montado pela loja em grupos de escolha (ex.: 1 pizza grande tradicional à escolha + 1 refrigerante 2 L à escolha). |
+| **Grupo de escolha** | Parte de um combo que diz quantos itens o cliente escolhe e de onde (uma categoria ou uma lista), com acréscimo opcional por item. |
+| **Promoção** | Desconto cadastrado pela loja, com a regra de quando vale: de/por com período, dia da semana e horário, 2ª pizza com desconto ou entrega grátis acima de um valor. Entra e sai sozinha. |
+| **Etiqueta** | Marca criada pela loja e posta nos itens (Vegetariana, Picante, Novidade). Cada etiqueta em uso vira um filtro do cardápio. |
 | **Meio a meio** | Pizza com dois sabores. O 2º sabor é outro item do cardápio, no mesmo tamanho; o preço segue a regra do meio a meio da loja (**maior valor** ou **média**). |
 | **Borda recheada** | Customização que adiciona recheio à borda da pizza, com custo adicional. |
 | **Bairro / Zona** | Unidade geográfica usada na tabela de taxa de entrega. |
+| **Ponto de entrega** | Latitude e longitude do local de entrega, com a precisão em metros. Vem da localização do aparelho do cliente ou de um link do Google Maps. Completa o endereço, não o substitui. |
+| **Link de rota** | Endereço do Google Maps ou do Waze que abre a navegação até o ponto de entrega (ou até o endereço, quando não há ponto). Vai na mensagem do entregador. |
 | **Taxa de entrega (frete)** | Valor cobrado pela entrega, definido por bairro/zona. |
 | **Pedido mínimo** | Valor mínimo de subtotal para que um pedido de entrega seja aceito (global ou por região). |
 | **Retirada no local** | Tipo de pedido em que o cliente busca na loja; não aplica taxa de entrega. |
@@ -20,7 +25,12 @@
 | **Baixa de pagamento** | Registro, na entrega, de que o pedido foi pago (online) ou recebido (dinheiro/troco), para reconciliação. |
 | **Reconciliação financeira** | Conferência entre os pagamentos esperados e os efetivamente recebidos. |
 | **Flag de risco** | Marcação no pedido (ex.: 1º pedido, pagamento na entrega) que apoia a decisão de aceite/recusa. |
-| **Gateway de pagamento** | Serviço externo que processa Pix, cartão de crédito e débito. |
+| **Gateway de pagamento** | Serviço externo que processa Pix, cartão de crédito e débito. Cobra um percentual por venda, sem mensalidade nos planos básicos. |
+| **Adquirente (credenciadora)** | Empresa autorizada pelas bandeiras a processar cartão e pagar a loja (ex.: Cielo, Rede, Stone, Getnet). |
+| **Prazo de recebimento** | Quantos dias o dinheiro de uma venda no cartão leva para cair na conta (na hora, 14 ou 30 dias). Quanto menor o prazo, maior a taxa. |
+| **Chargeback (contestação)** | Devolução de uma compra no cartão contestada pelo titular. A loja perde o valor da venda e pode pagar tarifa. |
+| **PCI DSS** | Norma de segurança das bandeiras para quem guarda, processa ou transmite número de cartão. Com o formulário do gateway, o número nunca passa pelo servidor da loja, que fica no nível mais simples da norma. |
+| **Cartão na entrega** | Pagamento com cartão de crédito ou débito na maquininha que o entregador leva ou no balcão. Não usa gateway; o pagamento é dado como recebido na baixa. |
 | **Webhook** | Chamada automática do gateway que confirma o pagamento; fonte da verdade para o Pix automático. |
 | **Pix automático** | Pix cobrado pelo gateway; o pedido é confirmado sozinho quando chega o webhook. |
 | **Pix manual** | Pix feito direto na chave da loja; o cliente anexa o comprovante ao pedido e a loja confere antes de liberar a produção. |
@@ -65,12 +75,12 @@
 | **CEP** | 8 dígitos sem hífen (uso futuro; Ciclo 1 localiza por bairro/zona). |
 | **Data/Hora** | ISO 8601 com fuso (ex.: `2026-07-08T19:30:00-03:00`). |
 | **Status do Pedido** | `EmMontagem → AguardandoPagamento → EmProducao → Pronto → SaiuParaEntrega → Entregue` (+ `Cancelado` de qualquer estado ativo). Ciclo 1 sem aceite manual. |
-| **Status do Pagamento** | `Pendente → Aprovado` (Pix automático/cartão, **só via webhook**) · `AguardandoConferencia → Aprovado` ou `Recusado` (Pix manual, pela loja) · `PendenteRecebimento → Recebido` (dinheiro, na baixa) · `Expirado`. |
+| **Status do Pagamento** | `Pendente → Aprovado` (Pix automático/cartão, **só via webhook**) · `AguardandoConferencia → Aprovado` ou `Recusado` (Pix manual, pela loja) · `PendenteRecebimento → Recebido` (dinheiro e cartão na entrega, na baixa) · `Expirado`. |
 | **Etapa de produção** | `Preparando`, `NoForno`, `Pronto`. |
 | **Tipo de opção** | `Tamanho`, `Borda`, `Extra` (catálogo de opções do cardápio). O tamanho dá o preço final; borda e extra somam. |
 | **Faixa de tamanhos** | Grupo de tamanhos de uma linha de preço: Tradicionais (P 43, M 46, G 49), Especiais (P 60, M 64, G 69). |
 | **Regra do meio a meio** | `MaiorValor` (vale o sabor mais caro, como na Forneria) ou `Media`. Configuração do cardápio. |
-| **Forma de pagamento** | `Pix` (automático), `PixManual`, `Dinheiro`, `Cartao` (Ciclo 1: Pix e Dinheiro; `PixManual` entra no MVP, RF-42). |
+| **Forma de pagamento** | `Pix` (automático), `PixManual`, `Dinheiro`, `CartaoNaEntrega` (crédito ou débito, na maquininha), `Cartao` (online, pelo gateway). Ciclo 1: Pix e Dinheiro; `PixManual` (RF-42) e `CartaoNaEntrega` (RF-84) entram no MVP; `Cartao` online vem depois. |
 | **Tipo de pedido** | `Entrega`, `Retirada`, `ConsumoNoLocal` (Fase 2, RF-50). |
 | **Canal de origem** | `Site`, `WhatsApp`, `Marketplace`, `Manual` (RF-69). |
 | **Domínio do tenant** | Subdomínio (`{tenant}.comanda.app`) ou domínio próprio; minúsculo, DNS-válido, único na plataforma. |

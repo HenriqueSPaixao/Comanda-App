@@ -90,7 +90,7 @@ Ver [03-relatorio-investigacao-preliminar.md](03-relatorio-investigacao-prelimin
 | RF-12 | Validar pedido mínimo e área de cobertura | R4.2, R4.3 | UC01 |
 | RF-13 | Suportar tipos entrega e retirada (retirada configurável; consumo no local em RF-50) | R4.4 | UC01, UC10 |
 | RF-14 | Cadastrar formas de pagamento | R5.1 | UC10 |
-| RF-15 | Processar Pix automático/cartão via gateway e confirmar por webhook | R5.2, R5.3 | UC04 |
+| RF-15 | Processar Pix automático/cartão via gateway e confirmar por webhook (cartão online depois do lançamento; no MVP, cartão na entrega, RF-84) | R5.2, R5.3 | UC04 |
 | RF-16 | Tratar pagamento na entrega (dinheiro/troco) | R5.4 | UC04, UC17 |
 | RF-17 | Aceitar/recusar pedido com motivo | R6.1 | UC07 |
 | RF-18 | Cancelar pedido com motivo obrigatório | R6.2 | UC08 |
@@ -132,7 +132,7 @@ A fase é provisória. Ela depende de quais recursos da Bigdim a Forneria usa de
 |---|---|---|---|---|
 | RF-42 | Aceitar Pix manual (chave/QR da loja, comprovante anexado ao pedido, conferência pela loja) | R5.6 | UC04, UC07 | MVP |
 | RF-43 | Aplicar taxa ou desconto por forma de pagamento | R5.7 | UC04, UC10 | Fase 2 |
-| RF-44 | Definir preço promocional (de/por) por item | R1.7 | UC09 | MVP |
+| RF-44 | Definir preço promocional (de/por) por item (detalhado em RF-82) | R1.7 | UC09 | MVP |
 | RF-45 | Controlar estoque de produtos e adicionais | R1.8, R16.9 | UC09 | Fase 2 |
 | RF-46 | Imprimir pedidos automaticamente (térmica 58/80 mm, por setor, formato completo ou reduzido) | R7.6 | UC16 | MVP |
 | RF-47 | Cadastrar setores de produção e rotear itens por setor (KDS e impressão) | R7.7 | UC10, UC16 | MVP |
@@ -148,7 +148,7 @@ A fase é provisória. Ela depende de quais recursos da Bigdim a Forneria usa de
 | RF-57 | Gerenciar opt-out de marketing (lista de não envio e descadastro por link) | R14.5 | — | Fase 2 |
 | RF-58 | Enviar pesquisa de satisfação | R14.6 | — | Fase 2 |
 | RF-59 | Manter programa de fidelidade (cashback ou pontos) pelo telefone, com cartão digital, área do cliente e aviso de saldo | R15.1–R15.3 | — | Fase 2 |
-| RF-60 | Emitir cupons de desconto e promoções automáticas (entrega grátis, primeira compra) | R15.5, R15.6 | — | Fase 2 |
+| RF-60 | Emitir cupons de desconto e a promoção de primeira compra (a entrega grátis acima de um valor passou para a RF-82, no MVP) | R15.5, R15.6 | — | Fase 2 |
 | RF-61 | Manter loja de prêmios, indicação de clientes e sorteios | R15.4, R15.7 | — | Fase 3 |
 | RF-62 | Emitir cartão presente, cortesia e pré-pago | R15.8 | — | Fase 3 |
 | RF-63 | Gerar relatório de pontos e resgates para o fechamento de caixa | R15.9 | UC14 | Fase 2 |
@@ -206,6 +206,119 @@ Decisão de 13/11/2026, do dono do produto: no início, o entregador não instal
 
 5. **Regras do modo não oficial.** Vem desligado; o dono da loja liga na configuração e aceita o risco registrado ali. Só com um **número exclusivo de entregas**, nunca o número de vendas. Só para entregadores cadastrados que já trocaram mensagem com esse número. Só mensagens de entrega, uma por pedido, no ritmo da operação: nunca marketing, aviso a cliente ou envio em massa (R14). O painel mostra se a conexão está ativa.
 6. **Volta automática para o link.** Se o modo automático falhar (sessão caída, número bloqueado, API fora do ar), o painel volta na hora para o botão de link e avisa o operador. A entrega nunca fica parada esperando o canal.
+
+#### 3.2.1.4 Ponto de entrega (localização do cliente)
+
+Decisão de 18/11/2026, do dono do produto: na entrega, o sistema pede a localização do cliente para o entregador chegar certo. É opcional, mas fica em destaque, e o ponto fica salvo e é sugerido no próximo pedido.
+
+| RF | Descrição | Função (Larman) | Caso de uso | Fase |
+|---|---|---|---|---|
+| RF-78 | Pedir o ponto de entrega na sacola: botão "Usar minha localização" (localização do aparelho, com permissão) ou campo para colar o link do Google Maps | R4.7 | UC01 | MVP |
+| RF-79 | Guardar o ponto de entrega com o endereço do cliente e sugeri-lo no próximo pedido | R3.4, R3.2 | UC01, UC02 | MVP |
+| RF-80 | Mostrar o ponto no pedido do painel e mandá-lo ao entregador como link de rota (Google Maps e Waze) | R8.8, R4.8 | UC12, UC17 | MVP |
+
+**Regras**
+
+1. **Opcional, mas pedido.** Na entrega, a sacola mostra em destaque o botão "Usar minha localização" e, logo abaixo, "ou cole o link do Google Maps". Sem ponto, o pedido segue com o endereço digitado. Ninguém deixa de pedir por causa do GPS.
+2. **O endereço continua obrigatório.** O ponto completa o endereço, não o substitui. Bairro, rua e número continuam obrigatórios, porque o bairro define a taxa e a cobertura (RF-11, RF-12). A taxa por distância é a RF-51, na Fase 2.
+3. **Permissão só no toque.** O navegador pede a permissão de localização só quando o cliente toca no botão, nunca ao abrir a loja. Ela só funciona em HTTPS, exigência do navegador. Se o cliente negar ou o GPS falhar, a tela explica e oferece o link do Maps.
+4. **Precisão.** O sistema guarda latitude, longitude e a precisão informada pelo aparelho. Se a precisão for pior que 100 m, a tela avisa "Localização aproximada (± 350 m)" e sugere colar o link do Maps.
+5. **Link do Google Maps.** O campo aceita:
+   - link com coordenadas (`…/maps/…@-19.92,-43.94…` ou `?q=-19.92,-43.94`);
+   - link curto do app (`maps.app.goo.gl/…`);
+   - coordenadas digitadas.
+
+   O link curto é aberto pelo servidor, que segue só redirecionamentos para domínios do Google, com tempo limite. Link sem coordenadas, só com o nome de um lugar, é recusado com explicação.
+6. **Salvo e sugerido.** O ponto fica salvo com o endereço do cliente (RF-10). No pedido seguinte, a sacola sugere "Entregar no mesmo lugar?" com o endereço e o ponto salvos, e o cliente confirma ou troca.
+7. **Privacidade (LGPD).** Localização é dado pessoal.
+   - Antes do login do cliente (Ciclo 1), a sugestão vem só do próprio aparelho. O servidor nunca devolve endereço ou ponto a quem só digitou um telefone.
+   - Com login (código pelo WhatsApp), a sugestão vem do cadastro.
+   - O entregador vê só o ponto da entrega dele, e só até ela fechar.
+   - O ponto não é usado em marketing.
+8. **Custo zero.** Os links de rota usam os endereços públicos do Google Maps (`https://www.google.com/maps/dir/?api=1&destination=LAT,LNG`) e do Waze (`https://waze.com/ul?ll=LAT,LNG&navigate=yes`), que não pedem chave de API. Mostrar um mapa para o cliente arrastar o pino fica para depois, porque exige escolher um provedor de mapas e avaliar o custo.
+
+#### 3.2.1.5 Combos, promoções e filtros do cardápio
+
+Decisão de 18/11/2026, do dono do produto: a loja cadastra os próprios combos e promoções, e o cliente busca e filtra o cardápio. Na mesma data, o cabeçalho da loja deixou de mostrar o pedido mínimo e a taxa "entrega a partir de". A taxa aparece na sacola, quando o cliente escolhe o bairro.
+
+| RF | Descrição | Função (Larman) | Caso de uso | Fase |
+|---|---|---|---|---|
+| RF-81 | Cadastrar combos com escolhas: grupos com quantidade e itens permitidos, preço fechado, foto e validade | R1.9, R1.1 | UC09, UC01 | MVP |
+| RF-82 | Cadastrar promoções da loja: de/por com período, por dia da semana e horário, 2ª pizza com desconto e entrega grátis acima de um valor | R1.7, R1.10, R15.6 | UC09, UC01 | MVP |
+| RF-83 | Buscar no cardápio por nome ou ingrediente e filtrar por "Promoções e combos" e pelas etiquetas da loja | R1.11, R1.12 | UC01, UC09 | MVP |
+
+**Regras dos combos**
+
+1. **Combo com escolhas.** A loja define nome, foto, descrição, preço fechado, validade e os grupos. Cada grupo diz quantos itens o cliente escolhe e de onde: uma categoria inteira ou uma lista de itens. Quando o grupo é de pizza, o grupo também fixa o tamanho. Exemplo: "1 pizza grande tradicional + 1 refrigerante 2 L por R$ 55".
+2. **Acréscimo por item.** Um item do grupo pode custar a mais, por exemplo "+ R$ 15 se a pizza for Especial".
+3. **Customização dentro do combo.** A pizza do combo aceita meio a meio e borda, como fora dele. O 2º sabor precisa estar entre os permitidos no grupo. Borda e extras somam ao preço fechado.
+4. **Esgotado.** Item esgotado some das escolhas. Se um grupo fica sem nenhum item disponível, o combo sai do cardápio sozinho.
+5. **Preço congelado.** O pedido guarda o preço do combo e as escolhas no momento da compra, como já faz com as linhas.
+6. **Na cozinha.** A comanda e o KDS mostram o combo desmembrado nos itens, com o nome do combo junto ("Combo Família: Calabresa G + Coca 2 L").
+
+**Regras das promoções**
+
+1. **Tipos.**
+   - **De/por:** num item, num tamanho ou num combo, com início e fim.
+   - **Dia da semana:** com dias e horário (ex.: "Terça da pizza: grande tradicional por R$ 39, às terças, das 18h às 23h").
+   - **2ª pizza com desconto:** percentual ou valor fixo, aplicado na mais barata de cada par. A meio a meio conta como uma pizza.
+   - **Entrega grátis acima de um valor:** zera a taxa quando o subtotal passa do valor definido.
+2. **Entram e saem sozinhas**, pelo relógio e pelo fuso da loja.
+3. **Não acumulam no mesmo item.** Quando duas promoções valem para o mesmo item, vale a que dá o menor preço ao cliente. A entrega grátis acumula com as outras, porque age sobre a taxa. *(Padrão proposto; a confirmar com a loja.)*
+4. **O cliente vê a oferta.** O cardápio mostra o preço antigo riscado e o selo "Promoção". A sacola mostra quanto o cliente economizou.
+5. **O preço vem do servidor.** A promoção entra na cotação do cardápio (`cotar`), nunca no navegador. O pedido guarda o preço com desconto e o nome da promoção.
+
+**Regras dos filtros**
+
+1. **Busca** por nome e descrição, que inclui os ingredientes. Não diferencia acento nem maiúscula: "catupiry" acha "Catupiry". A busca roda no aparelho, sobre o cardápio já carregado.
+2. **"Promoções e combos"** só aparece quando há promoção ou combo valendo naquele momento.
+3. **Etiquetas** são criadas pela loja (Vegetariana, Picante, Novidade…) e marcadas nos itens. Cada etiqueta em uso vira um filtro; etiqueta sem item não aparece.
+4. **Busca, filtros e abas de categoria se combinam.** Sem resultado, a tela diz "Nenhum item encontrado" e oferece "Limpar filtros".
+
+#### 3.2.1.6 Cartão: na entrega agora, online depois
+
+Decisão de 18/11/2026, do dono do produto: no lançamento, o cartão é pago na entrega, na maquininha que a loja já tem. O cartão online (RF-15) vem depois, pelo mesmo gateway do Pix.
+
+| RF | Descrição | Função (Larman) | Caso de uso | Fase |
+|---|---|---|---|---|
+| RF-84 | Aceitar cartão na entrega (crédito ou débito na maquininha levada pelo entregador ou passada no balcão), com baixa no recebimento | R5.8, R5.4 | UC04, UC17 | MVP |
+
+**Regras**
+
+1. **Forma de pagamento "Cartão na entrega".** O cliente escolhe crédito ou débito. O pedido e a mensagem do entregador dizem "Levar maquininha · crédito". Não há integração nem taxa nova: vale a taxa da maquininha que a loja já paga.
+2. **Recebimento.** Funciona como o dinheiro: o pagamento fica *Pendente de recebimento* e vira *Recebido* na baixa (UC17), quando o entregador marca "Recebido no cartão". A flag de risco de pagamento na entrega (R11.2) vale igual.
+3. **Retirada.** O balcão passa o cartão e marca o pedido como retirado e recebido, como no dinheiro (CO-D14).
+4. **Cartão online, depois.**
+   - Entra pelo mesmo gateway do Pix, com o formulário seguro do próprio gateway.
+   - O número do cartão nunca passa pelo servidor do Comanda: tokenização (R5.5) e o nível mais simples do PCI DSS.
+   - O pagamento só é confirmado por webhook (R5.3).
+
+**Por que não montar um gateway próprio.** Processar cartão exige:
+- credenciamento com as bandeiras e com uma credenciadora (adquirente);
+- certificação PCI DSS do ambiente que toca no número do cartão;
+- as regras do Banco Central para instituições de pagamento.
+
+Para uma loja ou um SaaS pequeno, o caminho é usar um gateway pronto. O código já isola o gateway num adaptador (`AdaptadorDoGateway`), então trocar de gateway mexe só nesse ponto.
+
+**Não existe gateway grátis por transação.** Os principais não cobram mensalidade nem adesão. Cobram um percentual por venda, menor quanto mais a loja espera para receber.
+
+Valores anunciados em novembro de 2026, de páginas dos gateways e de comparativos. As fontes divergem em alguns pontos e os valores mudam ou são negociados, então devem ser conferidos na contratação.
+
+| Gateway | Pix online | Crédito à vista | Observação |
+|---|---|---|---|
+| Mercado Pago | 0,99% | 4,98% na hora · 3,98% em 30 dias | Já escolhido para o Pix (rodada 3); sandbox grátis; o "na hora" depende de análise da conta |
+| PagBank | varia conforme a fonte | 4,99% na hora · 3,19% em 30 dias (+ R$ 0,40) | — |
+| Pagar.me (Stone) | 0,99% | 4,19%, recebe em 1 dia | Oferta "Essencial" |
+| Efí | 1,19% | 3,49% | — |
+| Asaas | valor fixo por Pix, com cota grátis | 2,99% + R$ 0,49 | Só pessoa jurídica |
+
+Num pedido de R$ 60, cada forma custa à loja:
+- crédito a 4,98%: R$ 2,99;
+- crédito a 3,98%: R$ 2,39;
+- Pix a 0,99%: R$ 0,59;
+- Pix manual na chave da loja (RF-42): R$ 0, mas a loja confere cada comprovante.
+
+Antes de contratar, vale comparar com a maquininha que a Forneria já usa. Concentrar as vendas num só fornecedor costuma render taxa melhor.
 
 ### 3.2.2 Diagrama de Casos de Uso (modularizado)
 
@@ -411,7 +524,7 @@ UC20 ..> UC21 : <<include>>
 - **Propósito:** Permitir que o cliente monte e confirme um pedido de entrega ou retirada.
 - **Visão geral:** O cliente navega no cardápio, adiciona itens ao carrinho, informa endereço e forma de pagamento e confirma; o sistema valida cobertura/mínimo, calcula total e tempo estimado e registra o pedido.
 - **Tipo:** Primário; essencial.
-- **Referências cruzadas:** RF-01, RF-04, RF-05, RF-06, RF-07, RF-11, RF-12, RF-13, RF-22; UC02, UC04, UC03.
+- **Referências cruzadas:** RF-01, RF-04, RF-05, RF-06, RF-07, RF-11, RF-12, RF-13, RF-22, RF-78, RF-79, RF-81 a RF-83; UC02, UC04, UC03.
 
 | # | Ação do Ator | Resposta do Sistema |
 |---|---|---|
@@ -425,6 +538,9 @@ UC20 ..> UC21 : <<include>>
   - *Linha 6:* endereço fora da área de cobertura → informar e solicitar outro endereço.
   - *Linha 6:* subtotal abaixo do pedido mínimo → bloquear a confirmação e informar o valor faltante.
   - *Linha 2:* item esgotado → exibir como indisponível, sem permitir adição.
+  - *Linha 2:* o cliente busca por nome ou ingrediente, ou filtra por "Promoções e combos" ou por etiqueta → mostrar só os itens que atendem (§3.2.1.5).
+  - *Linha 3:* o cliente escolhe um combo → pedir uma escolha em cada grupo e somar ao preço fechado só os acréscimos, a borda e os extras (§3.2.1.5).
+  - *Linha 5:* entrega → oferecer "Usar minha localização" ou o link do Google Maps; com ponto salvo neste aparelho, sugerir "Entregar no mesmo lugar?" (§3.2.1.4).
   - *Linha 10:* pagamento Pix → o pedido fica **pendente** até a confirmação do gateway (ver UC04).
 
 #### UC04 — Pagar Pedido
@@ -432,7 +548,7 @@ UC20 ..> UC21 : <<include>>
 - **Propósito:** Receber o pagamento de forma segura, confirmando-o pela fonte correta.
 - **Visão geral:** Para Pix automático/cartão, o sistema integra-se ao gateway e só confirma o pedido com o **webhook**. Para Pix manual, exibe a chave da loja, recebe o comprovante e aguarda a conferência da loja. Para dinheiro, registra como pagamento na entrega.
 - **Tipo:** Primário; essencial.
-- **Referências cruzadas:** RF-14, RF-15, RF-16, RF-42; UC01, UC07, UC17.
+- **Referências cruzadas:** RF-14, RF-15, RF-16, RF-42, RF-84; UC01, UC07, UC17.
 
 | # | Ação do Ator | Resposta do Sistema |
 |---|---|---|
@@ -442,6 +558,7 @@ UC20 ..> UC21 : <<include>>
 
 - **Cursos alternativos:**
   - *Linha 1:* pagamento na entrega (dinheiro) → registrar como pendente de recebimento; sinalizar flag de risco (ver UC13); confirmar na baixa (UC17).
+  - *Linha 1:* cartão na entrega (crédito ou débito) → igual ao dinheiro, sem troco; a mensagem do entregador diz para levar a maquininha (§3.2.1.6).
   - *Linha 4:* webhook não recebido no prazo → manter pendente, não liberar produção, notificar o operador.
   - *Linha 1:* Pix manual (chave da loja) → exibir a chave e o QR da loja com botão de copiar; o cliente anexa o comprovante no próprio pedido; o pagamento fica *Aguardando conferência* e o pedido não entra em produção até a loja confirmar no painel (UC07). Comprovante ausente ou divergente → a loja recusa com motivo (RF-17).
   - *Pix automático:* o comprovante enviado pelo cliente **nunca** substitui o webhook (regra de negócio).
@@ -467,7 +584,7 @@ UC20 ..> UC21 : <<include>>
 - **Propósito:** Manter itens, preços, combos e disponibilidade do cardápio.
 - **Visão geral:** O operador cria, edita ou remove itens/combos e marca disponibilidade ("esgotado hoje").
 - **Tipo:** Primário; essencial.
-- **Referências cruzadas:** RF-02, RF-03, RF-04; UC01.
+- **Referências cruzadas:** RF-02, RF-03, RF-04, RF-44, RF-81, RF-82, RF-83; UC01.
 
 | # | Ação do Ator | Resposta do Sistema |
 |---|---|---|
@@ -477,6 +594,7 @@ UC20 ..> UC21 : <<include>>
 
 - **Cursos alternativos:**
   - *Linha 4:* dados inválidos (ex.: preço vazio) → informar e não salvar.
+  - *Linha 3:* o operador cria um combo (grupos, preço fechado, validade), uma promoção (tipo, período, dias e horário) ou uma etiqueta → validar e publicar no cardápio no início da validade (§3.2.1.5).
 
 #### UC16 — Acompanhar Produção (KDS)
 - **Atores:** Cozinha (iniciador); Operador e Gestor (mudam a ordem e os tempos, com permissão).
@@ -502,12 +620,12 @@ UC20 ..> UC21 : <<include>>
 - **Propósito:** Conduzir a entrega, dar baixa do pagamento e atualizar o status.
 - **Visão geral:** O entregador recebe a entrega no WhatsApp, abre o link da entrega, abre a rota, entrega, registra a baixa (pago online ou recebido em dinheiro/troco) e o resultado.
 - **Tipo:** Primário; essencial.
-- **Referências cruzadas:** RF-24, RF-26, RF-27, RF-28, RF-16, RF-75, RF-76; UC12, UC04.
+- **Referências cruzadas:** RF-24, RF-26, RF-27, RF-28, RF-16, RF-75, RF-76, RF-80, RF-84; UC12, UC04.
 
 | # | Ação do Ator | Resposta do Sistema |
 |---|---|---|
 | 1 | O entregador recebe a entrega no WhatsApp e abre o link da entrega. | 2. Exibe a entrega com itens, endereço, forma de pagamento e troco, sem pedir login. |
-| 3 | Inicia a entrega e abre a rota. | 4. Gera o link de rota (Waze/Maps) e marca "Saiu para entrega" (notifica o cliente). |
+| 3 | Inicia a entrega e abre a rota. | 4. Gera o link de rota (Waze/Maps) para o ponto de entrega, ou para o endereço quando não há ponto, e marca "Saiu para entrega" (notifica o cliente). |
 | 5 | Entrega e registra a baixa (pago/recebido + troco). | 6. Marca "Entregue", registra a baixa para reconciliação e fecha o pedido. |
 
 - **Cursos alternativos:**
@@ -520,7 +638,7 @@ UC20 ..> UC21 : <<include>>
 - **Propósito:** Manter o cadastro do cliente e seus endereços para agilizar pedidos.
 - **Visão geral:** O cliente é identificado por telefone/nome; cadastra, edita ou escolhe endereços e define o endereço padrão.
 - **Tipo:** Primário; essencial.
-- **Referências cruzadas:** RF-09, RF-10; UC01.
+- **Referências cruzadas:** RF-09, RF-10, RF-79; UC01.
 
 | # | Ação do Ator | Resposta do Sistema |
 |---|---|---|
@@ -531,6 +649,7 @@ UC20 ..> UC21 : <<include>>
 - **Cursos alternativos:**
   - *Linha 2:* cliente novo → criar cadastro conforme LGPD.
   - *Linha 4:* endereço incompleto → solicitar os dados faltantes.
+  - *Linha 4:* o cliente marca o ponto no mapa (localização do aparelho ou link do Maps) → guardar o ponto com o endereço para sugerir no próximo pedido (§3.2.1.4).
 
 #### UC03 — Acompanhar Status do Pedido
 - **Atores:** Cliente (iniciador); WhatsApp.
