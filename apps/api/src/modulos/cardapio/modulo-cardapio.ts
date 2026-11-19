@@ -1,10 +1,13 @@
-import { Module } from '@nestjs/common';
+import { Global, Module } from '@nestjs/common';
+import { FACHADA_DO_CARDAPIO } from '../../comum/fachadas';
 import { criarBanco } from '../../comum/infra/banco';
 import { CONFIGURACAO, type Configuracao } from '../../comum/infra/configuracao';
 import { RotasDoCardapio } from './api/rotas-do-cardapio';
 import { ControladorDoCardapio } from './aplicacao/controlador-do-cardapio';
 import { type BancoDoCardapio, RepositorioDeCardapios } from './infra/repositorio-de-cardapios';
 
+/** Global: a Fachada fica disponível aos outros módulos pelo token, sem import entre módulos (R1). */
+@Global()
 @Module({
   controllers: [RotasDoCardapio],
   providers: [
@@ -19,7 +22,8 @@ import { type BancoDoCardapio, RepositorioDeCardapios } from './infra/repositori
       useFactory: (repositorio: RepositorioDeCardapios) => new ControladorDoCardapio(repositorio),
       inject: [RepositorioDeCardapios],
     },
+    { provide: FACHADA_DO_CARDAPIO, useExisting: ControladorDoCardapio },
   ],
-  exports: [ControladorDoCardapio],
+  exports: [ControladorDoCardapio, FACHADA_DO_CARDAPIO],
 })
 export class ModuloCardapio {}

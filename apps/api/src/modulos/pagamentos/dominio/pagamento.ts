@@ -115,6 +115,11 @@ export class Pagamento {
     return true;
   }
 
+  /** Para o repositório gravar (desmaterialização, cap. 38). */
+  copiaDoEstado(): EstadoDoPagamento {
+    return { ...this.estado };
+  }
+
   /** O que volta ao serviço Pedidos (DC-16). O QR vem do gateway, não do domínio. */
   comoCobranca(qr?: { qrCode: string; copiaECola: string }): Cobranca {
     const cobranca: Cobranca = { idPagamento: this.id, status: this.status };

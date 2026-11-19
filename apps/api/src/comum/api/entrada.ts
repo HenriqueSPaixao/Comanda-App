@@ -1,4 +1,21 @@
-import { ErroDeEntrada } from '../infra/erros';
+import { ErroDeEntrada, NaoEncontrado } from '../infra/erros';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Id vindo da URL: o que não é um id válido simplesmente não existe (404, não 500). */
+export function idDoCaminho(valor: string, oQue = 'Pedido'): string {
+  if (!UUID.test(valor)) throw new NaoEncontrado('NAO_ENCONTRADO', `${oQue} não encontrado.`);
+  return valor;
+}
+
+/** Texto que tem de ser um dos valores aceitos (ex.: Entrega ou Retirada). */
+export function umDe<T extends string>(corpo: Record<string, unknown>, campo: string, aceitos: readonly T[]): T {
+  const valor = corpo[campo];
+  if (typeof valor !== 'string' || !aceitos.includes(valor as T)) {
+    throw new ErroDeEntrada(campo, `O campo ${campo} deve ser ${aceitos.join(' ou ')}.`);
+  }
+  return valor as T;
+}
 
 /** Leitura defensiva do corpo da requisição: só tipos; regra de negócio fica no domínio. */
 export function objeto(corpo: unknown): Record<string, unknown> {

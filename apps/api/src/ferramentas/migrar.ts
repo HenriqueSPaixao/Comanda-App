@@ -6,6 +6,7 @@ import pg from 'pg';
 import { criarBanco } from '../comum/infra/banco';
 import { PAPEIS_DO_BANCO, lerConfiguracao, variavelDaSenha } from '../comum/infra/configuracao';
 import { type BancoDoCardapio, RepositorioDeCardapios } from '../modulos/cardapio/infra/repositorio-de-cardapios';
+import { type BancoDePedidos, RepositorioDePedidos } from '../modulos/pedidos/infra/repositorio-de-pedidos';
 import { type BancoDaPlataforma, RepositorioDeTenants } from '../modulos/plataforma/infra/repositorio-de-tenants';
 import { carregarForneria } from './carga-inicial-forneria';
 
@@ -74,14 +75,17 @@ async function migrar(): Promise<void> {
   if (process.env.CARGA_INICIAL === 'forneria') {
     const tenants = new RepositorioDeTenants(criarBanco<BancoDaPlataforma>(config, 'mod_plataforma'));
     const cardapios = new RepositorioDeCardapios(criarBanco<BancoDoCardapio>(config, 'mod_cardapio'));
+    const pedidos = new RepositorioDePedidos(criarBanco<BancoDePedidos>(config, 'mod_pedidos'));
     try {
       const dominio = process.env.DOMINIO_FORNERIA ?? 'forneria.localhost';
-      const { resultado, fotosNovas } = await carregarForneria(tenants, cardapios, dominio);
+      const { resultado, fotosNovas, lojaCriada } = await carregarForneria(tenants, cardapios, pedidos, dominio);
       console.log(resultado === 'carregado' ? `carga inicial da Forneria feita em ${dominio}` : `Forneria já existe em ${dominio}`);
       if (fotosNovas > 0) console.log(`${fotosNovas} fotos de demonstração aplicadas`);
+      if (lojaCriada) console.log('loja da Forneria criada com regras de entrega provisórias');
     } finally {
       await tenants.onApplicationShutdown();
       await cardapios.onApplicationShutdown();
+      await pedidos.onApplicationShutdown();
     }
   }
 }

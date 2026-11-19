@@ -158,7 +158,7 @@ Decisão do dono do produto (17/11/2026): construir o Ciclo 1 **um caso de uso d
 | Rodada | O que entra |
 |---|---|
 | ✅ **1. Cardápio** | UC09 + consulta do UC01: banco, API, telas LJ-01 e PN-01 (§8) |
-| **2. Pedido** | Montar o carrinho e confirmar (UC01): telas LJ-02 a LJ-04, módulo Pedidos, horário e regras da loja |
+| ✅ **2. Pedido** | Montar o carrinho e confirmar (UC01): telas LJ-02 a LJ-04, módulo Pedidos, horário e regras da loja (§9) |
 | **3. Pix** | Pagamento com webhook (UC04), outbox e distribuidor de eventos |
 | **4. Cozinha** | KDS em tempo real (UC16), WebSocket, fila do painel |
 | **5. Entrega** | Link do WhatsApp (UC17) |
@@ -211,7 +211,7 @@ Decisão do dono do produto (17/11/2026): construir o Ciclo 1 **um caso de uso d
 
 | Pendência | Quando |
 |---|---|
-| Horário e "aberto/fechado" no cabeçalho da loja (o selo fica escondido até lá) | Rodada 2, com a Loja do módulo Pedidos |
+| ~~Horário e "aberto/fechado" no cabeçalho da loja~~ | ✅ Feito na rodada 2 (§9) |
 | Tamanhos e preços das pizzas doces: entraram com preço único | **Confirmar com a Forneria** |
 | Nota das seções de pizza ("Todas com mussarela, molho e orégano, salvo indicação"): o modelo não tem nota por categoria | Quando a Forneria pedir; é um atributo novo em `CategoriaDeCardapio` |
 | Tela PN-02 (editar item e categoria): a API já existe, a tela não | Junto com a configuração da loja (UC10, Ciclo 2) ou antes, se a Forneria precisar |
@@ -219,3 +219,68 @@ Decisão do dono do produto (17/11/2026): construir o Ciclo 1 **um caso de uso d
 | Capa (forno) e logo da loja no cabeçalho: os arquivos já estão no design system | Com a marca do restaurante (UC21, Ciclo 2) ou antes, se o dono do produto pedir |
 | Manifesto e funcionamento offline da PWA | Antes do piloto |
 | CNPJ e domínio da carga inicial são fictícios | Trocar no cadastro real (rodada 6) |
+
+## 9. Rodada 2 — pedido de ponta a ponta (18/11/2026)
+
+**O que roda:** em http://forneria.localhost:8080 o cliente faz o pedido inteiro no celular:
+
+| Tela | O que faz |
+|---|---|
+| **LJ-01** | O cabeçalho mostra "Aberto agora" ou "Fechado", com o horário, o tempo, a menor taxa e o pedido mínimo. O "+" de um item sem opções (bebida) põe direto na sacola. A barra do carrinho fica presa no pé da tela |
+| **LJ-02** | Folha sobre o cardápio: tamanho (obrigatório), 2º sabor do meio a meio, borda, observação e quantidade. O botão mostra o preço calculado com a mesma regra do Cardápio |
+| **LJ-03** (`/sacola`) | Itens com *Remover*, entrega ou retirada, dados, endereço com os bairros atendidos, "meu bairro não está na lista", Pix ou dinheiro, troco, resumo e *Confirmar pedido*. Avisos de loja fechada, fora da área, abaixo do mínimo e troco insuficiente |
+| **LJ-04** (`/pedido/<id>`) | Número do pedido do dia e tempo estimado. No dinheiro, "Pedido confirmado"; no Pix, "Aguardando pagamento" com o código para copiar |
+
+**Camadas implementadas** (artefato 18 §4):
+
+| Módulo | Camadas |
+|---|---|
+| **Pedidos** | `RotasDePedidos` · `ControladorDePedidos` (Fachada, DC-10 a DC-14) · `RepositorioDePedidos` (Loja com zonas e horário; Pedido com cliente, endereço, linhas e opções; outbox) · domínio novo `HorarioDeFuncionamento` |
+| **Pagamentos** | `ControladorDePagamentos` (Fachada, DC-16) · `RepositorioDePagamentos` · `AdaptadorDoGateway` com o `GatewaySimulado` |
+| **Cardápio** | O `ControladorDoCardapio` passa a ser oferecido como `FachadaDoCardapio` |
+
+**Mudanças em relação ao projeto** (§23.2.1 e §23.6 do Larman: a programação revela detalhes):
+
+| # | Mudança | Motivo |
+|---|---|---|
+| CO-D15 | **O carrinho nasce no primeiro item**, não ao abrir a loja (DC-10, linha 2 do UC01 real) | Cada visita criaria um pedido vazio no banco. O aparelho guarda só o id do carrinho |
+| CO-D16 | **CardapioRemoto e PagamentosRemoto** são as interfaces de Fachada (`comum/fachadas.ts`), injetadas por token | A regra R1 proíbe importar até o controlador de outro módulo. Com interface e token, o Pedidos não conhece classe nenhuma de fora, e no sistema distribuído basta trocar a implementação por um cliente HTTP |
+| CO-D17 | **RepositorioDeLojas** ficou dentro do `RepositorioDePedidos`, na mesma sessão | A confirmação grava a Loja (número do dia) e o Pedido na mesma transação |
+| CO-D18 | **`confirmarPedido` em três tempos:** confere sem gravar, pede a cobrança ao Pagamentos, e só então grava número, cobrança e evento juntos. Se outra confirmação pegou o mesmo número (conflito de versão da Loja), repete até 3 vezes | Regra R6: nenhuma transação abrange dois módulos. O Pagamentos devolve a mesma cobrança para o mesmo pedido, então repetir é seguro |
+| CO-D19 | `definirEntrega` e `definirPagamento` são chamados quando o cliente toca em *Confirmar*; antes disso a tela calcula a prévia (taxa do bairro, mínimo, troco) com os dados da loja | Menos idas ao servidor enquanto o cliente digita. O servidor confere tudo de novo na confirmação |
+| CO-D20 | **Loja fechada bloqueia a confirmação** (`LOJA_FECHADA`), não a montagem do carrinho | R9.1. O cliente pode ver o cardápio e montar o pedido fora do horário |
+
+**Decisões técnicas desta rodada** (dentro da stack; nenhuma muda produto):
+
+| # | Decisão | Motivo |
+|---|---|---|
+| CO-T8 | Horário guardado como texto no `varchar(200)` que já existia: `seg=fechado;ter=18:00-23:30;sex=18:00-00:30`. Aceita turno que passa da meia-noite e mais de um turno por dia | Sem mudar o esquema; o texto é legível no banco |
+| CO-T9 | Coluna `date` chega como texto AAAA-MM-DD (parser do `pg`) | Convertida em `Date`, o dia do número do pedido poderia mudar com o fuso do servidor |
+| CO-T10 | `GatewaySimulado` no lugar do Mercado Pago: código Pix claramente falso ("PIX SIMULADO - NAO PAGUE"), sem QR | Mostra o fluxo do Pix sem cobrar ninguém; a rodada 3 troca só o adaptador |
+| CO-T11 | O evento `PedidoAptoParaProducao` já é gravado na outbox do Pedidos, na mesma transação da confirmação | O distribuidor da rodada 3 só precisa ler a outbox; nenhum pedido em dinheiro se perde até lá |
+| CO-T12 | Navegação da loja por caminho (`/`, `/sacola`, `/pedido/<id>`) com `history.pushState`, sem biblioteca de rotas | São três telas; o botão Voltar do celular funciona e o Caddy já devolve o `index.html` para qualquer caminho |
+| CO-T13 | Fachadas expostas com módulos `@Global()` do NestJS | O Pedidos recebe as Fachadas pelo token sem importar o módulo de outro contexto |
+
+**Dados provisórios** (decisão do dono do produto em 18/11/2026: seguir sem os dados reais): bairros Centro (R$ 5), Setor Norte (R$ 7), Setor Sul (R$ 7) e Jardim das Flores (R$ 10); pedido mínimo de entrega R$ 40; preparo de 40 min; horário largo, todo dia das 10h à meia-noite, para dar para testar de dia. Estão em `carga-inicial-forneria.ts`, que cria a loja só se ela ainda não existe.
+
+**Testes desta rodada:**
+- unidade, `horario-de-funcionamento.test.ts`: turnos, meia-noite, dia fechado, próximo horário de abertura e confirmação bloqueada com a loja fechada;
+- integração, `fluxo-do-pedido.integracao.test.ts`, contra o PostgreSQL real, com os três módulos ligados como no monólito, em 5 testes:
+  - carrinho com cotação, taxa da zona, remoção e releitura do banco;
+  - bairro fora da área e retirada sem taxa;
+  - dinheiro: confirma, numera, vai para a produção e grava o evento na outbox;
+  - Pix: aguarda o pagamento com o código do gateway simulado;
+  - duas confirmações ao mesmo tempo recebem números diferentes;
+- conferência pelo navegador (Edge sem janela, tela de 390 px): pedido de entrega com meio a meio, borda, Coca e troco, e pedido de retirada com Pix, sem erro no console.
+
+Total: 84 testes de unidade e 9 de integração.
+
+**Pendências desta rodada:**
+
+| Pendência | Quando |
+|---|---|
+| Bairros, taxas, pedido mínimo, tempo e horário reais da Forneria | **Pedir à Forneria**; troca pelo banco ou pela carga, sem mudar código |
+| Pix de verdade (Mercado Pago), QR code e confirmação pelo webhook | Rodada 3 |
+| O pedido confirmado ainda não aparece na cozinha (o evento está na outbox, falta o distribuidor) | Rodadas 3 e 4 |
+| Se o carrinho muda durante a confirmação (outra aba), o pagamento já criado fica com o valor antigo e a nova tentativa recebe `COBRANCA_DIVERGENTE` | Raro; tratar junto com o Pix de verdade na rodada 3 |
+| Quem tem o link do pedido vê nome, telefone e endereço (não há login de cliente no Ciclo 1) | Rever na rodada 6, com o login |

@@ -289,6 +289,11 @@ export class Pedido {
     return resumo;
   }
 
+  /** Para o repositório gravar (desmaterialização, cap. 38). */
+  copiaDoEstado(): EstadoDoPedido {
+    return { ...this.estado, linhas: [...this.estado.linhas] };
+  }
+
   private transitar(de: StatusDoPedido, para: StatusDoPedido): boolean {
     if (this.estado.status === de) {
       this.estado.status = para;

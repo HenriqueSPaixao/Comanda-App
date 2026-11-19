@@ -32,6 +32,79 @@ export interface VisaoDoCardapio {
   categorias: CategoriaDoCardapio[];
 }
 
+/** Cabeçalho e regras da loja (LJ-01 e LJ-03). */
+export interface VisaoDaLoja {
+  aberta: boolean;
+  /** "Aberta até 23:30", "Fechada · abre amanhã às 18:00"; vazio se a loja não tem horário. */
+  situacao: string;
+  pedidoMinimoCentavos: number;
+  tempoEstimadoMin: number;
+  zonas: { nome: string; taxaCentavos: number }[];
+}
+
+export type TipoDePedido = 'Entrega' | 'Retirada';
+export type FormaDePagamento = 'Pix' | 'Dinheiro';
+export type StatusDoPedido =
+  | 'EmMontagem'
+  | 'AguardandoPagamento'
+  | 'EmProducao'
+  | 'Pronto'
+  | 'SaiuParaEntrega'
+  | 'Entregue'
+  | 'Cancelado';
+
+export interface DadosDoEndereco {
+  logradouro: string;
+  numero: string;
+  complemento?: string;
+  bairro: string;
+  referencia?: string;
+}
+
+export interface LinhaDoPedido {
+  id: string;
+  quantidade: number;
+  nome: string;
+  opcoes: string[];
+  observacao?: string;
+  precoUnitarioCentavos: number;
+  subtotalCentavos: number;
+}
+
+export interface VisaoDoPedido {
+  id: string;
+  status: StatusDoPedido;
+  numero?: number;
+  tipo?: TipoDePedido;
+  tempoEstimadoMin?: number;
+  linhas: LinhaDoPedido[];
+  subtotalCentavos: number;
+  taxaEntregaCentavos: number;
+  totalCentavos: number;
+  faltaParaMinimoCentavos: number;
+  cliente?: { nome: string; telefone: string };
+  endereco?: DadosDoEndereco;
+  forma?: FormaDePagamento;
+  trocoParaCentavos?: number;
+  cobranca?: { idPagamento: string; status: string; qrCode?: string; copiaECola?: string };
+  situacaoDoPagamento?: string;
+}
+
+export interface ItemParaAdicionar {
+  idItem: string;
+  idsOpcoes: string[];
+  idSegundoSabor?: string;
+  quantidade: number;
+  observacao?: string;
+}
+
+export interface DadosDaEntrega {
+  tipo: TipoDePedido;
+  nome: string;
+  telefone: string;
+  endereco?: DadosDoEndereco;
+}
+
 export class ErroDaApi extends Error {
   constructor(
     mensagem: string,
@@ -60,7 +133,26 @@ export const api = {
   cardapio: () => pedir<VisaoDoCardapio>('/api/cardapio'),
   marcarEsgotado: (idItem: string) => pedir<void>(`/api/cardapio/itens/${idItem}/esgotado`, { method: 'PUT' }),
   marcarDisponivel: (idItem: string) => pedir<void>(`/api/cardapio/itens/${idItem}/esgotado`, { method: 'DELETE' }),
+
+  // Pedido do cliente (UC01): LJ-01 a LJ-04.
+  funcionamento: () => pedir<VisaoDaLoja>('/api/loja/funcionamento'),
+  iniciarPedido: () => pedir<{ id: string }>('/api/pedidos', { method: 'POST' }),
+  pedido: (id: string) => pedir<VisaoDoPedido>(`/api/pedidos/${id}`),
+  adicionarItem: (id: string, item: ItemParaAdicionar) =>
+    pedir<VisaoDoPedido>(`/api/pedidos/${id}/itens`, { method: 'POST', body: JSON.stringify(item) }),
+  removerItem: (id: string, idLinha: string) =>
+    pedir<VisaoDoPedido>(`/api/pedidos/${id}/itens/${idLinha}`, { method: 'DELETE' }),
+  definirEntrega: (id: string, dados: DadosDaEntrega) =>
+    pedir<VisaoDoPedido>(`/api/pedidos/${id}/entrega`, { method: 'PUT', body: JSON.stringify(dados) }),
+  definirPagamento: (id: string, forma: FormaDePagamento, trocoParaCentavos?: number) =>
+    pedir<VisaoDoPedido>(`/api/pedidos/${id}/pagamento`, {
+      method: 'PUT',
+      body: JSON.stringify(trocoParaCentavos !== undefined ? { forma, trocoParaCentavos } : { forma }),
+    }),
+  confirmar: (id: string) => pedir<VisaoDoPedido>(`/api/pedidos/${id}/confirmacao`, { method: 'POST' }),
 };
+
+export const reais = (centavos: number) => window.Comanda.formatarPreco(centavos / 100);
 
 export function tamanhosDe(item: ItemDoCardapio): OpcaoDoItem[] {
   return item.opcoes.filter((o) => o.tipo === 'Tamanho');

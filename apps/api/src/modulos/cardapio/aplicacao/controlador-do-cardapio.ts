@@ -1,5 +1,6 @@
 import type { ItemCotado } from '@comanda/contratos';
 import { Quantia } from '../../../comum/dominio/quantia';
+import type { FachadaDoCardapio } from '../../../comum/fachadas';
 import type { VisaoDoCardapio } from '../dominio/cardapio';
 import type { RepositorioDeCardapios } from '../infra/repositorio-de-cardapios';
 
@@ -18,7 +19,7 @@ export interface EntradaDoItem {
  * Cada método é uma operação do sistema, numa transação: obter, mudar, salvar
  * (diagramas de colaboração DC-04 a DC-08).
  */
-export class ControladorDoCardapio {
+export class ControladorDoCardapio implements FachadaDoCardapio {
   constructor(private readonly repositorio: RepositorioDeCardapios) {}
 
   /** DC-04. */
@@ -83,7 +84,7 @@ export class ControladorDoCardapio {
     });
   }
 
-  /** DC-08: Fachada usada pelo módulo Pedidos (CardapioRemoto) na próxima rodada. */
+  /** DC-08: Fachada usada pelo módulo Pedidos (CardapioRemoto = FachadaDoCardapio injetada). */
   cotar(idItem: string, idsOpcoes: string[], idSegundoSabor?: string): Promise<ItemCotado> {
     return this.repositorio.emTransacao(async (s) => (await s.obter()).cotar(idItem, idsOpcoes, idSegundoSabor));
   }

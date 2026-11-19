@@ -2,6 +2,7 @@ import { exigir } from '../../../comum/dominio/erro-de-dominio';
 import { diaNaLoja, mesmoTexto } from '../../../comum/dominio/data';
 import { novoId } from '../../../comum/dominio/id';
 import { Quantia } from '../../../comum/dominio/quantia';
+import type { HorarioDeFuncionamento, SituacaoDaLoja } from './horario-de-funcionamento';
 import { Pedido } from './pedido';
 import { ZonaDeEntrega } from './zona-de-entrega';
 
@@ -14,6 +15,8 @@ export interface EstadoDaLoja {
   ultimoNumeroDoDia: number;
   dataUltimoNumero: string;
   zonas: ZonaDeEntrega[];
+  /** Sem horário cadastrado, a loja não bloqueia pedidos por horário. */
+  horario?: HorarioDeFuncionamento;
 }
 
 /** A loja do tenant: regras de entrega, zonas e numeração diária dos pedidos. */
@@ -42,6 +45,18 @@ export class Loja {
   get id(): string {
     return this.estado.id;
   }
+  get idTenant(): string {
+    return this.estado.idTenant;
+  }
+  get nome(): string {
+    return this.estado.nome;
+  }
+  get tempoPreparoPadraoMin(): number {
+    return this.estado.tempoPreparoPadraoMin;
+  }
+  get horario(): HorarioDeFuncionamento | undefined {
+    return this.estado.horario;
+  }
   get pedidoMinimo(): Quantia {
     return this.estado.pedidoMinimo;
   }
@@ -64,6 +79,16 @@ export class Loja {
     );
     this.estado.pedidoMinimo = pedidoMinimo;
     this.estado.tempoPreparoPadraoMin = tempoPreparoPadraoMin;
+  }
+
+  /** RF-29: horário por dia da semana (carga inicial no Ciclo 1; UC10 no Ciclo 2). */
+  definirHorario(horario: HorarioDeFuncionamento): void {
+    this.estado.horario = horario;
+  }
+
+  /** R9.1: aberta ou fechada agora, com o texto do cabeçalho da loja. */
+  situacao(agora: Date): SituacaoDaLoja {
+    return this.estado.horario ? this.estado.horario.situacao(agora) : { aberta: true, texto: '' };
   }
 
   cadastrarZona(nome: string, taxa: Quantia): ZonaDeEntrega {
@@ -96,10 +121,17 @@ export class Loja {
 
   /** CO-02 / DC-14, 3: valida, numera e confirma. */
   confirmar(pedido: Pedido, agora: Date): void {
+    const situacao = this.situacao(agora);
+    exigir(situacao.aberta, 'LOJA_FECHADA', `A loja não está recebendo pedidos agora (${situacao.texto.toLowerCase()}).`);
     this.validar(pedido);
     const dia = diaNaLoja(agora);
     const numero = this.proximoNumero(dia);
     pedido.confirmar(numero, dia, this.tempoEstimado(pedido), agora);
+  }
+
+  /** Para o repositório gravar (desmaterialização, cap. 38). */
+  copiaDoEstado(): EstadoDaLoja {
+    return { ...this.estado, zonas: [...this.estado.zonas] };
   }
 
   private validar(pedido: Pedido): void {

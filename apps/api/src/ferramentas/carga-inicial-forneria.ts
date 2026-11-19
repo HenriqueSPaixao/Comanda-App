@@ -2,6 +2,9 @@ import { executarNoTenant } from '../comum/infra/contexto-do-tenant';
 import { Quantia } from '../comum/dominio/quantia';
 import { Cardapio } from '../modulos/cardapio/dominio/cardapio';
 import type { RepositorioDeCardapios } from '../modulos/cardapio/infra/repositorio-de-cardapios';
+import { HorarioDeFuncionamento } from '../modulos/pedidos/dominio/horario-de-funcionamento';
+import { Loja } from '../modulos/pedidos/dominio/loja';
+import type { RepositorioDePedidos } from '../modulos/pedidos/infra/repositorio-de-pedidos';
 import { Tenant } from '../modulos/plataforma/dominio/tenant';
 import type { RepositorioDeTenants } from '../modulos/plataforma/infra/repositorio-de-tenants';
 
@@ -54,6 +57,42 @@ async function aplicarFotosDeDemonstracao(
 }
 
 /**
+ * Regras de entrega PROVISÓRIAS (decisão de 18/11/2026: seguir a rodada 2 sem os dados
+ * reais). Bairros, taxas, pedido mínimo, tempo e horário são exemplos até a Forneria
+ * passar os dela. O horário largo (todo dia, 10h à meia-noite) deixa testar a loja de
+ * dia; o real de uma pizzaria costuma ser só à noite.
+ */
+const LOJA_PROVISORIA = {
+  pedidoMinimo: reais(40),
+  tempoPreparoMin: 40,
+  horario: 'dom=10:00-24:00;seg=10:00-24:00;ter=10:00-24:00;qua=10:00-24:00;qui=10:00-24:00;sex=10:00-24:00;sab=10:00-24:00',
+  zonas: [
+    ['Centro', 5],
+    ['Setor Norte', 7],
+    ['Setor Sul', 7],
+    ['Jardim das Flores', 10],
+  ] as const,
+};
+
+/** Cria a loja do módulo Pedidos se ela ainda não existe. Não troca loja já configurada. */
+async function garantirLoja(
+  pedidos: RepositorioDePedidos,
+  contexto: { idTenant: string; nome: string; dominio: string },
+): Promise<boolean> {
+  return executarNoTenant(contexto, () =>
+    pedidos.emTransacao(async (sessao) => {
+      if (await sessao.existeLoja()) return false;
+      const loja = Loja.criar(contexto.idTenant, contexto.nome, new Date());
+      loja.definirRegrasDeEntrega(LOJA_PROVISORIA.pedidoMinimo, LOJA_PROVISORIA.tempoPreparoMin);
+      loja.definirHorario(HorarioDeFuncionamento.deTexto(LOJA_PROVISORIA.horario));
+      for (const [bairro, taxa] of LOJA_PROVISORIA.zonas) loja.cadastrarZona(bairro, reais(taxa));
+      await sessao.salvarLoja(loja);
+      return true;
+    }),
+  );
+}
+
+/**
  * Carga inicial do Ciclo 1 (configurar a loja, UC10, é do Ciclo 2): o tenant
  * piloto e o cardápio real da Forneria Guadalupe, do cardápio impresso e do
  * design system. Só roda se o domínio ainda não existe.
@@ -66,16 +105,15 @@ async function aplicarFotosDeDemonstracao(
 export async function carregarForneria(
   tenants: RepositorioDeTenants,
   cardapios: RepositorioDeCardapios,
+  pedidos: RepositorioDePedidos,
   dominio: string,
-): Promise<{ resultado: 'carregado' | 'ja-existia'; fotosNovas: number }> {
+): Promise<{ resultado: 'carregado' | 'ja-existia'; fotosNovas: number; lojaCriada: boolean }> {
   const existente = await tenants.porDominio(dominio);
   if (existente) {
-    const fotosNovas = await aplicarFotosDeDemonstracao(cardapios, {
-      idTenant: existente.id,
-      nome: existente.nome,
-      dominio,
-    });
-    return { resultado: 'ja-existia', fotosNovas };
+    const contexto = { idTenant: existente.id, nome: existente.nome, dominio };
+    const fotosNovas = await aplicarFotosDeDemonstracao(cardapios, contexto);
+    const lojaCriada = await garantirLoja(pedidos, contexto);
+    return { resultado: 'ja-existia', fotosNovas, lojaCriada };
   }
 
   const tenant = Tenant.criar({ nome: 'Forneria Guadalupe', documento: '11.222.333/0001-81' }, dominio, new Date());
@@ -147,6 +185,8 @@ export async function carregarForneria(
       await sessao.salvar(c);
     }),
   );
-  const fotosNovas = await aplicarFotosDeDemonstracao(cardapios, { idTenant: tenant.id, nome: tenant.nome, dominio });
-  return { resultado: 'carregado', fotosNovas };
+  const contexto = { idTenant: tenant.id, nome: tenant.nome, dominio };
+  const fotosNovas = await aplicarFotosDeDemonstracao(cardapios, contexto);
+  const lojaCriada = await garantirLoja(pedidos, contexto);
+  return { resultado: 'carregado', fotosNovas, lojaCriada };
 }
