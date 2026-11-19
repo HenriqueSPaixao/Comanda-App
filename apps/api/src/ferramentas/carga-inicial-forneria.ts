@@ -13,12 +13,14 @@ const reais = Quantia.deReais;
 /**
  * Fotos de demonstração: recortes do Instagram da loja, em baixa resolução, guardados
  * em design-system/forneria-guadalupe/project/assets/Fotos (copiados para
- * apps/web/public/fotos/forneria). Só existem estas quatro.
+ * apps/web/public/fotos/forneria). Das pizzas, só existem estas quatro.
  * - Guadalupe, Sertaneja e Nutella com M&M seguem o README do design system (a confirmar).
  * - A foto de milho, cebola e azeitona é de sabor não identificado; vai na Portuguesa,
  *   a mais parecida, até a loja dizer qual é.
  * - Provisórias (decisão de 18/11/2026): as pizzas sem foto própria repetem a mais
- *   parecida até chegarem as fotos certas. Bebidas ficam sem foto.
+ *   parecida até chegarem as fotos certas.
+ * - Refrigerantes 2 L: fotos de produto enviadas pelo dono do produto em 19/11/2026,
+ *   só em apps/web/public/fotos/forneria.
  */
 const FOTOS_DE_DEMONSTRACAO: Record<string, string> = {
   Guadalupe: '/fotos/forneria/guadalupe.jpg',
@@ -30,6 +32,8 @@ const FOTOS_DE_DEMONSTRACAO: Record<string, string> = {
   Camarão: '/fotos/forneria/milho-cebola-azeitona.jpg',
   Marguerita: '/fotos/forneria/milho-cebola-azeitona.jpg',
   KitKat: '/fotos/forneria/nutella-mm.jpg',
+  'Coca-Cola 2 L': '/fotos/forneria/coca-cola-2l.jpg',
+  'Guaraná Antarctica 2 L': '/fotos/forneria/guarana-antarctica-2l.jpg',
 };
 
 /** Põe as fotos nos itens que ainda não têm foto. Não troca foto já definida. */
