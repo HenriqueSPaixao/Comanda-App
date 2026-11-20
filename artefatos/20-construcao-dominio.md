@@ -160,6 +160,7 @@ Decisão do dono do produto (17/11/2026): construir o Ciclo 1 **um caso de uso d
 | ✅ **1. Cardápio** | UC09 + consulta do UC01: banco, API, telas LJ-01 e PN-01 (§8) |
 | ✅ **2. Pedido** | Montar o carrinho e confirmar (UC01): telas LJ-02 a LJ-04, módulo Pedidos, horário e regras da loja (§9) |
 | ✅ **3. Pix** | Pagamento com webhook (UC04), outbox e distribuidor de eventos (§10) |
+| **Cardápio novo** | Busca e etiquetas ✅ (§11), promoções e combos (RF-81 a RF-83), cada parte com o cadastro no painel |
 | **4. Cozinha** | KDS em tempo real (UC16), WebSocket, fila do painel |
 | **5. Entrega** | Link do WhatsApp (UC17) |
 | **6. Cadastro de restaurantes e login** | UC20 e login do gestor; antes de qualquer publicação na internet |
@@ -373,3 +374,49 @@ Total: 94 testes de unidade e 10 de integração.
 - variáveis no `.env`: `PIX_GATEWAY=mercado-pago`, `MERCADO_PAGO_TOKEN_DE_ACESSO`, `MERCADO_PAGO_SEGREDO_DO_WEBHOOK`, `MERCADO_PAGO_EMAIL_DO_PAGADOR=test_payer@example.com` e `MERCADO_PAGO_NOME_DO_PAGADOR=APRO` (só no teste);
 - túnel: `node scripts/tunel-do-webhook.mjs <id da loja>`. Ele usa o túnel rápido da Cloudflare (`cloudflared`) e deixa passar só `POST /api/webhooks/pix/<id da loja>`; todo o resto responde 404, porque o ambiente local tem o painel sem login;
 - o endereço do túnel muda a cada execução: atualizar no painel do Mercado Pago (Configuração de Webhooks > Teste, evento "Order (Mercado Pago)"), sem gerar outra assinatura secreta.
+
+## 11. Cardápio novo, parte 1 — busca e etiquetas (20/11/2026)
+
+Depois do Pix, o dono do produto decidiu (18/11) entrar no cardápio novo antes da cozinha. Em 20/11 ele fixou a ordem: **busca e etiquetas, promoções e combos**, cada parte já com a tela de cadastro no painel (RF-81 a RF-83, SRS §3.2.1.5).
+
+**O que roda:**
+
+| Tela | O que faz |
+|---|---|
+| **LJ-01** | Campo "Buscar pizza ou ingrediente" e, abaixo dele, um filtro para cada etiqueta marcada em algum item. Busca, filtros e abas de categoria se combinam; sem resultado, aparece "Nenhum item encontrado" com o botão "Limpar filtros". As etiquetas do item aparecem como selos no card |
+| **PN-01** | Seção **Etiquetas** na coluna lateral (criar, renomear e remover, com quantos itens usam cada uma) e coluna **Etiquetas** na tabela, com um botão por etiqueta para ligar ou desligar no item |
+
+**Mudanças em relação ao projeto:**
+
+| # | Mudança | Motivo |
+|---|---|---|
+| CO-D28 | **A etiqueta faz parte do agregado Cardápio** (`Etiqueta`, migração `0004`: tabelas `etiqueta` e `item_etiqueta`). Nome sem repetir, sem diferenciar acento nem maiúscula; até 24 caracteres, 20 etiquetas por loja e 4 por item | Os limites fazem os filtros e os selos caberem na tela do celular. Remover a etiqueta tira ela de todos os itens |
+| CO-D29 | **O cadastro das etiquetas ficou na PN-01**, não numa tela nova | A PN-02 ainda não existe; marcar na própria tabela do cardápio é mais rápido para o operador |
+| CO-D30 | **A busca roda no aparelho**, sobre o cardápio já carregado, no nome e na descrição (onde estão os ingredientes). Com mais de um filtro, o item precisa ter **todas** as etiquetas escolhidas | Resposta na hora, sem ida ao servidor a cada letra; filtros que estreitam o resultado são o que o cliente espera |
+
+**Decisão técnica:**
+
+| # | Decisão | Motivo |
+|---|---|---|
+| CO-T20 | O repositório do cardápio passa a apagar as etiquetas que saíram do agregado (a cascata tira as marcações dos itens) | Até aqui o cardápio só inseria e atualizava: categorias e itens não são excluídos |
+
+**Testes desta parte:**
+- unidade, em `cardapio.test.ts` (4 testes):
+  - criar, listar em ordem alfabética e marcar no item;
+  - nome repetido com acento ou maiúscula, nome vazio e nome longo;
+  - remoção que limpa os itens e etiqueta inexistente;
+  - limites por item e por loja;
+- integração, em `repositorio-de-cardapios.integracao.test.ts`: grava as etiquetas marcadas, renomeia e remove, e a remoção tira dos itens;
+- pela API do app: nome repetido (com acento, maiúscula ou espaços) recebe 422;
+- pelo navegador (Chrome sem janela): filtro, busca por ingrediente, busca sem resultado e "Limpar filtros" na loja; cadastro e marcação no painel; sem erro no console.
+
+Total: 98 testes de unidade e 11 de integração.
+
+**Dados de exemplo:** a loja local ficou com as etiquetas Picante (na Calabresa) e Vegetariana (na Marguerita), só para mostrar os filtros. A Forneria define as suas pelo painel.
+
+**Pendências desta parte:**
+
+| Pendência | Quando |
+|---|---|
+| Filtro "Promoções e combos" | Nas partes 2 e 3 |
+| A busca não acha por sinônimo nem com erro de digitação ("calabreza") | Se fizer falta no uso; o cardápio é pequeno |

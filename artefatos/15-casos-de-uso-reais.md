@@ -278,11 +278,13 @@ Estas mudanças entram na versão 2 das telas da loja. As regras estão na SRS (
 |---|---|:--:|
 | LJ-01 | O cabeçalho mostra a foto de capa e o logo da loja (`capa` e `logo` do `CabecalhoLoja`). | ✅ 18/11 |
 | LJ-01 | O cabeçalho não mostra pedido mínimo nem a taxa "entrega a partir de". A taxa aparece em LJ-03, quando o cliente escolhe o bairro. | ✅ 18/11 |
-| LJ-01 | Busca por nome ou ingrediente; filtros "Promoções e combos" e por etiqueta; preço de/por com selo "Promoção"; combos no cardápio (RF-81 a RF-83). | Depois da rodada 3 |
+| LJ-01 | Busca por nome ou ingrediente e filtros por etiqueta, com selos das etiquetas no card (RF-83). | ✅ 20/11 |
+| LJ-01 | Filtro "Promoções e combos"; preço de/por com selo "Promoção"; combos no cardápio (RF-81, RF-82). | Partes 2 e 3 do cardápio novo |
 | LJ-02 | Montar combo: uma escolha por grupo, com acréscimos, meio a meio e borda (RF-81). | Depois da rodada 3 |
 | LJ-03 | Ponto de entrega: "Usar minha localização" ou link do Google Maps, e "Entregar no mesmo lugar?" com o ponto salvo (RF-78, RF-79). | Rodada 5 |
 | LJ-03 | Forma de pagamento "Cartão na entrega", com crédito ou débito (RF-84). | Rodada 5 |
-| PN-02 | Cadastro de combos, promoções e etiquetas (RF-81, RF-82, RF-83). | Depois da rodada 3 |
+| PN-01 | Cadastro de etiquetas na coluna lateral e marcação na tabela de itens (RF-83). | ✅ 20/11 |
+| PN-02 | Cadastro de combos e promoções (RF-81, RF-82). | Partes 2 e 3 do cardápio novo |
 
 ## 6. Rastreabilidade
 
