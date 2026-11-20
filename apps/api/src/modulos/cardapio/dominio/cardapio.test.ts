@@ -165,3 +165,48 @@ describe('Cardápio — manutenção (UC09)', () => {
     expect(c.item(calabresa.id).preco.centavos).toBe(4600);
   });
 });
+
+describe('Cardápio — etiquetas da loja (RF-83)', () => {
+  it('cria, lista em ordem alfabética e marca no item; a visão do item traz os ids', () => {
+    const { c, calabresa } = cardapioDaForneria();
+    const picante = c.cadastrarEtiqueta('  Picante ');
+    const novidade = c.cadastrarEtiqueta('Novidade');
+    c.marcarEtiquetas(calabresa.id, [picante.id, novidade.id, picante.id]);
+
+    const v = c.visao();
+    expect(v.etiquetas.map((e) => e.nome)).toEqual(['Novidade', 'Picante']);
+    const item = v.categorias.flatMap((cat) => cat.itens).find((i) => i.id === calabresa.id);
+    expect(item?.etiquetas).toEqual([picante.id, novidade.id]);
+  });
+
+  it('não repete nome (sem diferenciar acento nem maiúscula) e limita o tamanho', () => {
+    const { c } = cardapioDaForneria();
+    const vegana = c.cadastrarEtiqueta('Vegetariana');
+    expect(() => c.cadastrarEtiqueta('VEGETARIANA')).toThrow(/Já existe/);
+    const novidade = c.cadastrarEtiqueta('Novidade');
+    expect(() => c.renomearEtiqueta(novidade.id, 'vegetariána')).toThrow(/Já existe/);
+    expect(c.renomearEtiqueta(vegana.id, 'Vegetariana ').nome).toBe('Vegetariana');
+    expect(() => c.cadastrarEtiqueta('')).toThrow(/Informe o nome/);
+    expect(() => c.cadastrarEtiqueta('x'.repeat(25))).toThrow(/no máximo 24/);
+  });
+
+  it('remover a etiqueta tira ela de todos os itens; etiqueta inexistente é recusada', () => {
+    const { c, calabresa, guadalupe } = cardapioDaForneria();
+    const picante = c.cadastrarEtiqueta('Picante');
+    c.marcarEtiquetas(calabresa.id, [picante.id]);
+    c.marcarEtiquetas(guadalupe.id, [picante.id]);
+    c.removerEtiqueta(picante.id);
+    expect(c.visao().etiquetas).toEqual([]);
+    expect(calabresa.etiquetas).toEqual([]);
+    expect(guadalupe.etiquetas).toEqual([]);
+    expect(() => c.marcarEtiquetas(calabresa.id, [picante.id])).toThrow(/Etiqueta não encontrada/);
+  });
+
+  it('limita etiquetas por item e por loja, para caberem na tela', () => {
+    const { c, coca } = cardapioDaForneria();
+    const ids = ['A', 'B', 'C', 'D', 'E'].map((n) => c.cadastrarEtiqueta(n).id);
+    expect(() => c.marcarEtiquetas(coca.id, ids)).toThrow(/até 4 etiquetas/);
+    for (let i = 5; i < 20; i++) c.cadastrarEtiqueta(`Etiqueta ${i}`);
+    expect(() => c.cadastrarEtiqueta('Mais uma')).toThrow(/até 20 etiquetas/);
+  });
+});

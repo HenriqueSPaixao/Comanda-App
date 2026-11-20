@@ -22,6 +22,8 @@ const tenantB = { idTenant: novoId(), nome: 'Teste B', dominio: 'b.teste' };
 async function apagar(idTenant: string): Promise<void> {
   await db.transaction().execute(async (trx) => {
     await sql`select set_config('app.tenant_id', ${idTenant}, true)`.execute(trx);
+    await trx.deleteFrom('cardapio.item_etiqueta').execute();
+    await trx.deleteFrom('cardapio.etiqueta').execute();
     await trx.deleteFrom('cardapio.item_opcao').execute();
     await trx.deleteFrom('cardapio.item_cardapio').execute();
     await trx.deleteFrom('cardapio.categoria').execute();
@@ -83,5 +85,35 @@ describe('RepositorioDeCardapios no PostgreSQL', () => {
     await expect(executarNoTenant(tenantA, () => repositorio.emTransacao((s) => s.salvar(segundo)))).rejects.toBeInstanceOf(
       ConflitoDeVersao,
     );
+  });
+
+  it('etiquetas: grava as marcadas no item, renomeia e remove (a remoção tira dos itens)', async () => {
+    const noA = <T>(fn: Parameters<typeof repositorio.emTransacao<T>>[0]) =>
+      executarNoTenant(tenantA, () => repositorio.emTransacao(fn));
+    const calabresaDe = (v: Awaited<ReturnType<Cardapio['visao']>>) =>
+      v.categorias.flatMap((c) => c.itens).find((i) => i.nome === 'Calabresa');
+
+    const ids = await noA(async (s) => {
+      const c = await s.obter();
+      const picante = c.cadastrarEtiqueta('Picante');
+      const novidade = c.cadastrarEtiqueta('Novidade');
+      const calabresa = calabresaDe(c.visao())?.id ?? '';
+      c.marcarEtiquetas(calabresa, [picante.id, novidade.id]);
+      await s.salvar(c);
+      return { picante: picante.id, novidade: novidade.id };
+    });
+    let v = await noA(async (s) => (await s.obter()).visao());
+    expect(v.etiquetas.map((e) => e.nome)).toEqual(['Novidade', 'Picante']);
+    expect([...(calabresaDe(v)?.etiquetas ?? [])].sort()).toEqual([ids.novidade, ids.picante].sort());
+
+    await noA(async (s) => {
+      const c = await s.obter();
+      c.renomearEtiqueta(ids.novidade, 'Nova');
+      c.removerEtiqueta(ids.picante);
+      await s.salvar(c);
+    });
+    v = await noA(async (s) => (await s.obter()).visao());
+    expect(v.etiquetas).toEqual([{ id: ids.novidade, nome: 'Nova' }]);
+    expect(calabresaDe(v)?.etiquetas).toEqual([ids.novidade]);
   });
 });

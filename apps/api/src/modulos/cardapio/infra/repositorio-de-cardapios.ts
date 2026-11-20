@@ -4,6 +4,7 @@ import { ConflitoDeVersao, NaoEncontrado } from '../../../comum/infra/erros';
 import { quantiaDoBanco, quantiaParaBanco } from '../../../comum/infra/numeric';
 import { Cardapio, type RegraMeioAMeio } from '../dominio/cardapio';
 import { CategoriaDeCardapio } from '../dominio/categoria-de-cardapio';
+import { Etiqueta } from '../dominio/etiqueta';
 import { ItemDeCardapio } from '../dominio/item-de-cardapio';
 import { OpcaoDeCustomizacao, type TipoDeOpcao } from '../dominio/opcao-de-customizacao';
 
@@ -45,6 +46,17 @@ interface TabelaItemOpcao {
   opcao_id: string;
   tenant_id: string;
 }
+interface TabelaEtiqueta {
+  id: string;
+  tenant_id: string;
+  cardapio_id: string;
+  nome: string;
+}
+interface TabelaItemEtiqueta {
+  item_id: string;
+  etiqueta_id: string;
+  tenant_id: string;
+}
 
 export interface BancoDoCardapio {
   'cardapio.cardapio': TabelaCardapio;
@@ -52,6 +64,8 @@ export interface BancoDoCardapio {
   'cardapio.item_cardapio': TabelaItem;
   'cardapio.opcao_customizacao': TabelaOpcao;
   'cardapio.item_opcao': TabelaItemOpcao;
+  'cardapio.etiqueta': TabelaEtiqueta;
+  'cardapio.item_etiqueta': TabelaItemEtiqueta;
 }
 
 /** Operações do repositório dentro de uma transação já ligada ao restaurante. */
@@ -91,7 +105,7 @@ export class RepositorioDeCardapios {
     const c = await trx.selectFrom('cardapio.cardapio').selectAll().executeTakeFirst();
     if (!c) throw new NaoEncontrado('CARDAPIO_INEXISTENTE', 'Esta loja ainda não tem cardápio.');
 
-    const [categorias, itens, opcoes, admissoes] = await Promise.all([
+    const [categorias, itens, opcoes, admissoes, etiquetas, marcas] = await Promise.all([
       trx.selectFrom('cardapio.categoria').selectAll().where('cardapio_id', '=', c.id).execute(),
       trx
         .selectFrom('cardapio.item_cardapio as i')
@@ -102,7 +116,11 @@ export class RepositorioDeCardapios {
         .execute(),
       trx.selectFrom('cardapio.opcao_customizacao').selectAll().where('cardapio_id', '=', c.id).orderBy('id').execute(),
       trx.selectFrom('cardapio.item_opcao').selectAll().execute(),
+      trx.selectFrom('cardapio.etiqueta').selectAll().where('cardapio_id', '=', c.id).orderBy('id').execute(),
+      trx.selectFrom('cardapio.item_etiqueta').selectAll().orderBy('etiqueta_id').execute(),
     ]);
+    const etiquetasDoItem = new Map<string, string[]>();
+    for (const m of marcas) etiquetasDoItem.set(m.item_id, [...(etiquetasDoItem.get(m.item_id) ?? []), m.etiqueta_id]);
 
     const opcoesPorId = new Map(
       opcoes.map((o) => [
@@ -127,6 +145,7 @@ export class RepositorioDeCardapios {
       idTenant: c.tenant_id,
       regraMeioAMeio: c.regra_meio_a_meio,
       opcoes: [...opcoesPorId.values()],
+      etiquetas: etiquetas.map((e) => Etiqueta.reconstituir(e.id, e.nome)),
       categorias: categorias.map((cat) =>
         CategoriaDeCardapio.reconstituir({
           id: cat.id,
@@ -142,6 +161,7 @@ export class RepositorioDeCardapios {
                 disponivel: i.disponivel,
                 admiteMeioAMeio: i.admite_meio_a_meio,
                 opcoesAdmitidas: opcoesDoItem.get(i.id) ?? [],
+                etiquetas: etiquetasDoItem.get(i.id) ?? [],
                 ...(i.descricao ? { descricao: i.descricao } : {}),
                 ...(i.foto_url ? { foto: i.foto_url } : {}),
               }),
@@ -196,6 +216,18 @@ export class RepositorioDeCardapios {
             faixa: eb.ref('excluded.faixa'),
           })),
         )
+        .execute();
+    }
+
+    // Etiquetas: as removidas do agregado saem do banco (e dos itens, pela cascata).
+    const etiquetas = cardapio.todasAsEtiquetas;
+    const remocao = trx.deleteFrom('cardapio.etiqueta').where('cardapio_id', '=', cardapio.id);
+    await (etiquetas.length > 0 ? remocao.where('id', 'not in', etiquetas.map((e) => e.id)) : remocao).execute();
+    if (etiquetas.length > 0) {
+      await trx
+        .insertInto('cardapio.etiqueta')
+        .values(etiquetas.map((e) => ({ id: e.id, tenant_id: idTenant, cardapio_id: cardapio.id, nome: e.nome })))
+        .onConflict((oc) => oc.column('id').doUpdateSet((eb) => ({ nome: eb.ref('excluded.nome') })))
         .execute();
     }
 
@@ -260,6 +292,12 @@ export class RepositorioDeCardapios {
         item.opcoesAdmitidas.map((o) => ({ item_id: item.id, opcao_id: o.id, tenant_id: idTenant })),
       );
       if (admissoes.length > 0) await trx.insertInto('cardapio.item_opcao').values(admissoes).execute();
+
+      await trx.deleteFrom('cardapio.item_etiqueta').where('item_id', 'in', idsDosItens).execute();
+      const marcas = itens.flatMap(({ item }) =>
+        item.etiquetas.map((idEtiqueta) => ({ item_id: item.id, etiqueta_id: idEtiqueta, tenant_id: idTenant })),
+      );
+      if (marcas.length > 0) await trx.insertInto('cardapio.item_etiqueta').values(marcas).execute();
     }
   }
 

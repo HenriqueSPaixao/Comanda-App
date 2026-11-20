@@ -4,6 +4,7 @@ import { mesmoTexto } from '../../../comum/dominio/data';
 import { novoId } from '../../../comum/dominio/id';
 import { Quantia } from '../../../comum/dominio/quantia';
 import { CategoriaDeCardapio, type VisaoDaCategoria } from './categoria-de-cardapio';
+import { Etiqueta } from './etiqueta';
 import type { DadosDoItem, ItemDeCardapio } from './item-de-cardapio';
 import { OpcaoDeCustomizacao, type TipoDeOpcao } from './opcao-de-customizacao';
 
@@ -12,8 +13,14 @@ export type RegraMeioAMeio = 'MaiorValor' | 'Media';
 
 export interface VisaoDoCardapio {
   regraMeioAMeio: RegraMeioAMeio;
+  /** Etiquetas da loja em ordem alfabética; os itens trazem os ids das suas. */
+  etiquetas: { id: string; nome: string }[];
   categorias: VisaoDaCategoria[];
 }
+
+/** Limites para os filtros e os selos caberem na tela do celular. */
+const ETIQUETAS_POR_LOJA = 20;
+const ETIQUETAS_POR_ITEM = 4;
 
 /** Cardápio da loja: categorias, itens e o catálogo de opções (Cataloga). */
 export class Cardapio {
@@ -23,11 +30,12 @@ export class Cardapio {
     private _regraMeioAMeio: RegraMeioAMeio,
     private readonly categorias: CategoriaDeCardapio[],
     private readonly opcoes: OpcaoDeCustomizacao[],
+    private readonly etiquetas: Etiqueta[],
   ) {}
 
   /** DC-03: nasce vazio quando o tenant é provisionado. */
   static criar(idTenant: string): Cardapio {
-    return new Cardapio(novoId(), idTenant, 'MaiorValor', [], []);
+    return new Cardapio(novoId(), idTenant, 'MaiorValor', [], [], []);
   }
 
   static reconstituir(dados: {
@@ -36,6 +44,7 @@ export class Cardapio {
     regraMeioAMeio: RegraMeioAMeio;
     categorias: CategoriaDeCardapio[];
     opcoes: OpcaoDeCustomizacao[];
+    etiquetas?: Etiqueta[];
   }): Cardapio {
     return new Cardapio(
       dados.id,
@@ -43,6 +52,7 @@ export class Cardapio {
       dados.regraMeioAMeio,
       [...dados.categorias],
       [...dados.opcoes],
+      [...(dados.etiquetas ?? [])],
     );
   }
 
@@ -55,6 +65,9 @@ export class Cardapio {
   get catalogoDeOpcoes(): readonly OpcaoDeCustomizacao[] {
     return this.opcoes;
   }
+  get todasAsEtiquetas(): readonly Etiqueta[] {
+    return this.etiquetas;
+  }
 
   definirRegraMeioAMeio(regra: RegraMeioAMeio): void {
     this._regraMeioAMeio = regra;
@@ -64,6 +77,9 @@ export class Cardapio {
   visao(): VisaoDoCardapio {
     return {
       regraMeioAMeio: this.regraMeioAMeio,
+      etiquetas: [...this.etiquetas]
+        .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+        .map((e) => ({ id: e.id, nome: e.nome })),
       categorias: [...this.categorias]
         .sort((a, b) => a.ordemExibicao - b.ordemExibicao)
         .map((c) => c.visao()),
@@ -116,6 +132,49 @@ export class Cardapio {
     const categoria = this.categoria(idCategoria);
     const admitidas = [...new Set(dados.idsOpcoes)].map((id) => this.opcaoDoCatalogo(id));
     return categoria.salvarItem(idItem, dados, admitidas);
+  }
+
+  /** RF-83: a loja cria a etiqueta; o nome não se repete (sem diferenciar acento nem maiúscula). */
+  cadastrarEtiqueta(nome: string): Etiqueta {
+    exigir(
+      this.etiquetas.length < ETIQUETAS_POR_LOJA,
+      'ETIQUETAS_DEMAIS',
+      `A loja pode ter até ${ETIQUETAS_POR_LOJA} etiquetas. Remova uma que não usa mais.`,
+    );
+    const etiqueta = Etiqueta.criar(nome);
+    this.exigirNomeLivre(etiqueta.nome);
+    this.etiquetas.push(etiqueta);
+    return etiqueta;
+  }
+
+  renomearEtiqueta(idEtiqueta: string, nome: string): Etiqueta {
+    const etiqueta = this.etiqueta(idEtiqueta);
+    this.exigirNomeLivre(nome, idEtiqueta);
+    etiqueta.renomear(nome);
+    return etiqueta;
+  }
+
+  /** Remove a etiqueta da loja e de todos os itens marcados com ela. */
+  removerEtiqueta(idEtiqueta: string): void {
+    const etiqueta = this.etiqueta(idEtiqueta);
+    this.etiquetas.splice(this.etiquetas.indexOf(etiqueta), 1);
+    for (const categoria of this.categorias) {
+      for (const item of categoria.todosOsItens) item.tirarEtiqueta(idEtiqueta);
+    }
+  }
+
+  /** Marca no item exatamente estas etiquetas (lista vazia tira todas). */
+  marcarEtiquetas(idItem: string, idsEtiquetas: string[]): ItemDeCardapio {
+    const item = this.item(idItem);
+    const ids = [...new Set(idsEtiquetas)];
+    exigir(
+      ids.length <= ETIQUETAS_POR_ITEM,
+      'ETIQUETAS_DEMAIS_NO_ITEM',
+      `Um item pode ter até ${ETIQUETAS_POR_ITEM} etiquetas.`,
+    );
+    for (const id of ids) this.etiqueta(id);
+    item.definirEtiquetas(ids);
+    return item;
   }
 
   /** DC-07: localiza o item em qualquer categoria. */
@@ -190,6 +249,17 @@ export class Cardapio {
     const categoria = this.categorias.find((c) => c.id === idCategoria);
     exigir(categoria, 'CATEGORIA_INEXISTENTE', 'Categoria não encontrada.');
     return categoria;
+  }
+
+  private etiqueta(idEtiqueta: string): Etiqueta {
+    const etiqueta = this.etiquetas.find((e) => e.id === idEtiqueta);
+    exigir(etiqueta, 'ETIQUETA_INEXISTENTE', 'Etiqueta não encontrada.');
+    return etiqueta;
+  }
+
+  private exigirNomeLivre(nome: string, idDaPropria?: string): void {
+    const repetida = this.etiquetas.find((e) => e.id !== idDaPropria && mesmoTexto(e.nome, nome));
+    exigir(!repetida, 'ETIQUETA_REPETIDA', `Já existe a etiqueta ${nome.trim()}.`);
   }
 
   private opcaoDoCatalogo(idOpcao: string): OpcaoDeCustomizacao {

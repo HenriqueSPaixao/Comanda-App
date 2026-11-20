@@ -70,6 +70,34 @@ export class RotasDoCardapio {
     return this.controlador.salvarItem(idCategoria, id, lerItem(objeto(corpo)));
   }
 
+  /** PN-01, etiquetas da loja (RF-83). */
+  @Post('etiquetas')
+  @UseGuards(GuardaDoPainel)
+  criarEtiqueta(@Body() corpo: unknown) {
+    return this.controlador.cadastrarEtiqueta(texto(objeto(corpo), 'nome'));
+  }
+
+  @Put('etiquetas/:id')
+  @UseGuards(GuardaDoPainel)
+  renomearEtiqueta(@Param('id') id: string, @Body() corpo: unknown) {
+    return this.controlador.renomearEtiqueta(id, texto(objeto(corpo), 'nome'));
+  }
+
+  @Delete('etiquetas/:id')
+  @HttpCode(204)
+  @UseGuards(GuardaDoPainel)
+  async removerEtiqueta(@Param('id') id: string): Promise<void> {
+    await this.controlador.removerEtiqueta(id);
+  }
+
+  /** PN-01: marca no item exatamente as etiquetas enviadas (lista vazia tira todas). */
+  @Put('itens/:id/etiquetas')
+  @HttpCode(204)
+  @UseGuards(GuardaDoPainel)
+  async marcarEtiquetas(@Param('id') id: string, @Body() corpo: unknown): Promise<void> {
+    await this.controlador.marcarEtiquetas(id, listaDeTextos(objeto(corpo), 'idsEtiquetas'));
+  }
+
   /** PN-01, chave C ligada (CO-04). */
   @Put('itens/:id/esgotado')
   @HttpCode(204)

@@ -18,6 +18,14 @@ export interface ItemDoCardapio {
   disponivel: boolean;
   admiteMeioAMeio: boolean;
   opcoes: OpcaoDoItem[];
+  /** Ids das etiquetas da loja marcadas no item. */
+  etiquetas: string[];
+}
+
+/** Etiqueta criada pela loja (Vegetariana, Picante…); cada uma em uso vira um filtro. */
+export interface Etiqueta {
+  id: string;
+  nome: string;
 }
 
 export interface CategoriaDoCardapio {
@@ -29,6 +37,8 @@ export interface CategoriaDoCardapio {
 
 export interface VisaoDoCardapio {
   regraMeioAMeio: 'MaiorValor' | 'Media';
+  /** Em ordem alfabética. */
+  etiquetas: Etiqueta[];
   categorias: CategoriaDoCardapio[];
 }
 
@@ -136,6 +146,14 @@ export const api = {
   cardapio: () => pedir<VisaoDoCardapio>('/api/cardapio'),
   marcarEsgotado: (idItem: string) => pedir<void>(`/api/cardapio/itens/${idItem}/esgotado`, { method: 'PUT' }),
   marcarDisponivel: (idItem: string) => pedir<void>(`/api/cardapio/itens/${idItem}/esgotado`, { method: 'DELETE' }),
+
+  // Etiquetas da loja (PN-01, RF-83).
+  criarEtiqueta: (nome: string) => pedir<Etiqueta>('/api/cardapio/etiquetas', { method: 'POST', body: JSON.stringify({ nome }) }),
+  renomearEtiqueta: (id: string, nome: string) =>
+    pedir<Etiqueta>(`/api/cardapio/etiquetas/${id}`, { method: 'PUT', body: JSON.stringify({ nome }) }),
+  removerEtiqueta: (id: string) => pedir<void>(`/api/cardapio/etiquetas/${id}`, { method: 'DELETE' }),
+  marcarEtiquetas: (idItem: string, idsEtiquetas: string[]) =>
+    pedir<void>(`/api/cardapio/itens/${idItem}/etiquetas`, { method: 'PUT', body: JSON.stringify({ idsEtiquetas }) }),
 
   // Pedido do cliente (UC01): LJ-01 a LJ-04.
   funcionamento: () => pedir<VisaoDaLoja>('/api/loja/funcionamento'),

@@ -24,6 +24,8 @@ export interface ResumoDoItem {
   disponivel: boolean;
   admiteMeioAMeio: boolean;
   opcoes: { id: string; nome: string; tipo: TipoDeOpcao; precoCentavos: number }[];
+  /** Ids das etiquetas da loja marcadas no item (RF-83). */
+  etiquetas: string[];
 }
 
 export interface EstadoDoItem {
@@ -35,6 +37,8 @@ export interface EstadoDoItem {
   disponivel: boolean;
   admiteMeioAMeio: boolean;
   opcoesAdmitidas: OpcaoDeCustomizacao[];
+  /** Ids das etiquetas do Cardápio marcadas no item. Quem confere que existem é o Cardápio. */
+  etiquetas: string[];
 }
 
 /** Especificação de produto do cardápio (Larman §9.9). */
@@ -49,13 +53,14 @@ export class ItemDeCardapio {
       disponivel: true,
       admiteMeioAMeio: false,
       opcoesAdmitidas: [],
+      etiquetas: [],
     });
     item.alterar(dados, admitidas);
     return item;
   }
 
   static reconstituir(estado: EstadoDoItem): ItemDeCardapio {
-    return new ItemDeCardapio({ ...estado, opcoesAdmitidas: [...estado.opcoesAdmitidas] });
+    return new ItemDeCardapio({ ...estado, opcoesAdmitidas: [...estado.opcoesAdmitidas], etiquetas: [...estado.etiquetas] });
   }
 
   get id(): string {
@@ -75,6 +80,18 @@ export class ItemDeCardapio {
   }
   get opcoesAdmitidas(): readonly OpcaoDeCustomizacao[] {
     return this.estado.opcoesAdmitidas;
+  }
+  get etiquetas(): readonly string[] {
+    return this.estado.etiquetas;
+  }
+
+  /** Chamado pelo Cardápio, que já conferiu as etiquetas. */
+  definirEtiquetas(idsEtiquetas: string[]): void {
+    this.estado.etiquetas = [...new Set(idsEtiquetas)];
+  }
+
+  tirarEtiqueta(idEtiqueta: string): void {
+    this.estado.etiquetas = this.estado.etiquetas.filter((id) => id !== idEtiqueta);
   }
 
   /** Cria ou edita o item (UC09 linhas 3–4). Dados inválidos não alteram nada. */
@@ -183,6 +200,7 @@ export class ItemDeCardapio {
         tipo: o.tipo,
         precoCentavos: o.precoAdicional.centavos,
       })),
+      etiquetas: [...this.estado.etiquetas],
     };
     if (this.estado.descricao) r.descricao = this.estado.descricao;
     if (this.estado.foto) r.foto = this.estado.foto;

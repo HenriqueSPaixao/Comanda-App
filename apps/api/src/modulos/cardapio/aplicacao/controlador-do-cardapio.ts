@@ -84,6 +84,41 @@ export class ControladorDoCardapio implements FachadaDoCardapio {
     });
   }
 
+  /** RF-83: etiquetas da loja (PN-01). */
+  cadastrarEtiqueta(nome: string): Promise<{ id: string; nome: string }> {
+    return this.repositorio.emTransacao(async (s) => {
+      const cardapio = await s.obter();
+      const etiqueta = cardapio.cadastrarEtiqueta(nome);
+      await s.salvar(cardapio);
+      return { id: etiqueta.id, nome: etiqueta.nome };
+    });
+  }
+
+  renomearEtiqueta(idEtiqueta: string, nome: string): Promise<{ id: string; nome: string }> {
+    return this.repositorio.emTransacao(async (s) => {
+      const cardapio = await s.obter();
+      const etiqueta = cardapio.renomearEtiqueta(idEtiqueta, nome);
+      await s.salvar(cardapio);
+      return { id: etiqueta.id, nome: etiqueta.nome };
+    });
+  }
+
+  removerEtiqueta(idEtiqueta: string): Promise<void> {
+    return this.repositorio.emTransacao(async (s) => {
+      const cardapio = await s.obter();
+      cardapio.removerEtiqueta(idEtiqueta);
+      await s.salvar(cardapio);
+    });
+  }
+
+  marcarEtiquetas(idItem: string, idsEtiquetas: string[]): Promise<void> {
+    return this.repositorio.emTransacao(async (s) => {
+      const cardapio = await s.obter();
+      cardapio.marcarEtiquetas(idItem, idsEtiquetas);
+      await s.salvar(cardapio);
+    });
+  }
+
   /** DC-08: Fachada usada pelo módulo Pedidos (CardapioRemoto = FachadaDoCardapio injetada). */
   cotar(idItem: string, idsOpcoes: string[], idSegundoSabor?: string): Promise<ItemCotado> {
     return this.repositorio.emTransacao(async (s) => (await s.obter()).cotar(idItem, idsOpcoes, idSegundoSabor));

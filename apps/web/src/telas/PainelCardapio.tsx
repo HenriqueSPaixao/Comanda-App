@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { ErroDaApi, type ItemDoCardapio, type VisaoDoCardapio, api, tamanhosDe } from '../api';
+import { type FormEvent, useCallback, useEffect, useState } from 'react';
+import { ErroDaApi, type Etiqueta, type ItemDoCardapio, type VisaoDoCardapio, api, tamanhosDe } from '../api';
 
 const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -8,7 +8,7 @@ function precoExibido(item: ItemDoCardapio): string {
   return tamanhosDe(item).length > 0 ? `a partir de ${preco}` : preco;
 }
 
-/** PN-01 · Cardápio do painel da loja (UC09, linhas 1–2 e 5–6). Tema Comanda (papel). */
+/** PN-01 · Cardápio do painel da loja (UC09, linhas 1–2 e 5–6) e etiquetas (RF-83). Tema Comanda (papel). */
 export function PainelCardapio() {
   const P = window.ComandaPainel;
   const [nomeDaLoja, setNomeDaLoja] = useState<string>();
@@ -16,6 +16,8 @@ export function PainelCardapio() {
   const [idCategoria, setIdCategoria] = useState<string>();
   const [mensagem, setMensagem] = useState<{ texto: string; erro: boolean }>();
   const [salvando, setSalvando] = useState<string>();
+  const [novaEtiqueta, setNovaEtiqueta] = useState('');
+  const [editando, setEditando] = useState<Etiqueta>();
 
   const carregar = useCallback(async () => {
     try {
@@ -59,6 +61,75 @@ export function PainelCardapio() {
     }
   }
 
+  const erroDe = (e: unknown) => (e instanceof ErroDaApi ? e.message : 'Não foi possível salvar.');
+
+  /** Cadastro de etiquetas: grava, recarrega e conta na mensagem. Devolve se deu certo. */
+  async function salvarEtiqueta(acao: () => Promise<unknown>, sucesso: string): Promise<boolean> {
+    try {
+      await acao();
+      setMensagem({ texto: sucesso, erro: false });
+      await carregar();
+      return true;
+    } catch (e) {
+      setMensagem({ texto: erroDe(e), erro: true });
+      return false;
+    }
+  }
+
+  async function criarEtiqueta(evento: FormEvent) {
+    evento.preventDefault();
+    const nome = novaEtiqueta.trim();
+    if (!nome) return;
+    if (await salvarEtiqueta(() => api.criarEtiqueta(nome), `Etiqueta ${nome} criada. Marque nos itens da tabela.`)) {
+      setNovaEtiqueta('');
+    }
+  }
+
+  async function renomearEtiqueta(evento: FormEvent) {
+    evento.preventDefault();
+    if (!editando) return;
+    const nome = editando.nome.trim();
+    if (await salvarEtiqueta(() => api.renomearEtiqueta(editando.id, nome), `Etiqueta renomeada para ${nome}.`)) {
+      setEditando(undefined);
+    }
+  }
+
+  async function removerEtiqueta(etiqueta: Etiqueta) {
+    const usos = itensCom(etiqueta.id);
+    const aviso = usos > 0 ? ` Ela sai de ${usos} ${usos === 1 ? 'item' : 'itens'}.` : '';
+    if (!window.confirm(`Remover a etiqueta "${etiqueta.nome}"?${aviso}`)) return;
+    await salvarEtiqueta(() => api.removerEtiqueta(etiqueta.id), `Etiqueta ${etiqueta.nome} removida.`);
+  }
+
+  /** Liga ou desliga a etiqueta no item. Muda na tela na hora e desfaz se a API recusar. */
+  async function alternarEtiqueta(item: ItemDoCardapio, idEtiqueta: string) {
+    const ids = item.etiquetas.includes(idEtiqueta)
+      ? item.etiquetas.filter((id) => id !== idEtiqueta)
+      : [...item.etiquetas, idEtiqueta];
+    setSalvando(item.id);
+    setCardapio(
+      (atual) =>
+        atual && {
+          ...atual,
+          categorias: atual.categorias.map((c) => ({
+            ...c,
+            itens: c.itens.map((i) => (i.id === item.id ? { ...i, etiquetas: ids } : i)),
+          })),
+        },
+    );
+    try {
+      await api.marcarEtiquetas(item.id, ids);
+    } catch (e) {
+      setMensagem({ texto: erroDe(e), erro: true });
+      await carregar();
+    } finally {
+      setSalvando(undefined);
+    }
+  }
+
+  const etiquetas = cardapio?.etiquetas ?? [];
+  const itensCom = (idEtiqueta: string) =>
+    (cardapio?.categorias ?? []).reduce((total, c) => total + c.itens.filter((i) => i.etiquetas.includes(idEtiqueta)).length, 0);
   const categorias = cardapio?.categorias ?? [];
   const selecionada = categorias.find((c) => c.id === idCategoria) ?? categorias[0];
 
@@ -93,6 +164,7 @@ export function PainelCardapio() {
           <p className="corpo">Carregando…</p>
         ) : (
           <div className="painel__colunas">
+            <div className="painel__lateral">
             <nav className="painel__categorias" aria-label="Categorias">
               <h2 className="rotulo">Categorias</h2>
               <ul>
@@ -112,6 +184,68 @@ export function PainelCardapio() {
               </ul>
             </nav>
 
+            <section className="painel__etiquetas" aria-labelledby="titulo-etiquetas">
+              <h2 id="titulo-etiquetas" className="rotulo">
+                Etiquetas
+              </h2>
+              <p className="legenda texto-suave">Cada etiqueta marcada em algum item vira um filtro na loja.</p>
+              {etiquetas.length > 0 ? (
+                <ul>
+                  {etiquetas.map((e) =>
+                    editando?.id === e.id ? (
+                      <li key={e.id}>
+                        <form className="painel__etiqueta" onSubmit={(ev) => void renomearEtiqueta(ev)}>
+                          <input
+                            className="painel__campo corpo"
+                            aria-label={`Novo nome da etiqueta ${e.nome}`}
+                            maxLength={24}
+                            value={editando.nome}
+                            onChange={(ev) => setEditando({ ...editando, nome: ev.target.value })}
+                          />
+                          <button type="submit" className="painel__link legenda">
+                            Salvar
+                          </button>
+                          <button type="button" className="painel__link legenda" onClick={() => setEditando(undefined)}>
+                            Cancelar
+                          </button>
+                        </form>
+                      </li>
+                    ) : (
+                      <li key={e.id} className="painel__etiqueta">
+                        <span className="corpo">
+                          {e.nome}
+                          <span className="legenda texto-suave"> · {itensCom(e.id)}</span>
+                        </span>
+                        <button type="button" className="painel__link legenda" onClick={() => setEditando(e)}>
+                          Renomear
+                        </button>
+                        <button type="button" className="painel__link legenda" onClick={() => void removerEtiqueta(e)}>
+                          Remover
+                        </button>
+                      </li>
+                    ),
+                  )}
+                </ul>
+              ) : null}
+              <form className="painel__nova-etiqueta" onSubmit={(ev) => void criarEtiqueta(ev)}>
+                <label htmlFor="nova-etiqueta" className="legenda">
+                  Nova etiqueta
+                </label>
+                <input
+                  id="nova-etiqueta"
+                  className="painel__campo corpo"
+                  placeholder="Ex.: Vegetariana"
+                  maxLength={24}
+                  value={novaEtiqueta}
+                  onChange={(ev) => setNovaEtiqueta(ev.target.value)}
+                />
+                <P.Botao type="submit" variante="secundario" disabled={!novaEtiqueta.trim()}>
+                  Criar etiqueta
+                </P.Botao>
+              </form>
+            </section>
+            </div>
+
             <section className="painel__itens" aria-labelledby="titulo-itens">
               <h2 id="titulo-itens" className="titulo-secao">
                 {selecionada?.nome}
@@ -121,6 +255,7 @@ export function PainelCardapio() {
                   <tr className="rotulo">
                     <th scope="col">Item</th>
                     <th scope="col">Preço</th>
+                    <th scope="col">Etiquetas</th>
                     <th scope="col">Esgotado hoje</th>
                   </tr>
                 </thead>
@@ -131,6 +266,26 @@ export function PainelCardapio() {
                         {item.nome}
                       </th>
                       <td className="painel__preco">{precoExibido(item)}</td>
+                      <td>
+                        {etiquetas.length > 0 ? (
+                          <div className="painel__marcas" role="group" aria-label={`Etiquetas de ${item.nome}`}>
+                            {etiquetas.map((e) => (
+                              <button
+                                key={e.id}
+                                type="button"
+                                className="painel__marca-etiqueta legenda"
+                                aria-pressed={item.etiquetas.includes(e.id)}
+                                disabled={salvando === item.id}
+                                onClick={() => void alternarEtiqueta(item, e.id)}
+                              >
+                                {e.nome}
+                              </button>
+                            ))}
+                          </div>
+                        ) : (
+                          <span className="legenda texto-suave">Crie ao lado</span>
+                        )}
+                      </td>
                       <td>
                         <label className="painel__chave">
                           <input
