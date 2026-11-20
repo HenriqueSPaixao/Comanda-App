@@ -17,12 +17,14 @@ interface Props {
   onNovoPedido: () => void;
 }
 
-/** LJ-04 · Pedido confirmado (UC01 linha 14 e UC04). Pix aprovado chega na rodada 3. */
+/** LJ-04 · Pedido confirmado (UC01 linha 14 e UC04): o Pix aprovado pelo webhook leva o pedido à cozinha. */
 export function PedidoConfirmado({ idPedido, inicial, onNovoPedido }: Props) {
   const C = window.Comanda;
   const [pedido, setPedido] = useState<VisaoDoPedido | undefined>(inicial);
   const [erro, setErro] = useState<string>();
   const [copiado, setCopiado] = useState(false);
+  const [simulando, setSimulando] = useState(false);
+  const aguardandoPix = pedido?.status === 'AguardandoPagamento';
 
   const carregar = useCallback(async () => {
     try {
@@ -35,10 +37,14 @@ export function PedidoConfirmado({ idPedido, inicial, onNovoPedido }: Props) {
 
   useEffect(() => {
     if (!inicial) void carregar();
-    // Sem tempo real até a rodada 4: a situação do pedido é relida a cada 15 s.
-    const intervalo = window.setInterval(() => void carregar(), 15_000);
-    return () => window.clearInterval(intervalo);
   }, [carregar, inicial]);
+
+  useEffect(() => {
+    // Sem tempo real até a rodada 4: enquanto o Pix não é confirmado, relê a cada 4 s;
+    // depois, a cada 15 s.
+    const intervalo = window.setInterval(() => void carregar(), aguardandoPix ? 4_000 : 15_000);
+    return () => window.clearInterval(intervalo);
+  }, [carregar, aguardandoPix]);
 
   useEffect(() => {
     if (pedido?.numero) document.title = `Pedido nº ${pedido.numero}`;
@@ -55,6 +61,19 @@ export function PedidoConfirmado({ idPedido, inicial, onNovoPedido }: Props) {
 
   const situacao = SITUACAO[pedido.status];
   const pix = pedido.status === 'AguardandoPagamento' ? pedido.cobranca : undefined;
+
+  async function simularPagamento() {
+    if (!pix) return;
+    setSimulando(true);
+    try {
+      await api.simularPix(pix.idPagamento);
+      await carregar();
+    } catch (e) {
+      setErro(e instanceof ErroDaApi ? e.message : 'Não foi possível simular o pagamento.');
+    } finally {
+      setSimulando(false);
+    }
+  }
 
   async function copiar() {
     if (!pix?.copiaECola) return;
@@ -89,22 +108,28 @@ export function PedidoConfirmado({ idPedido, inicial, onNovoPedido }: Props) {
             <h2 id="pix-titulo" className="titulo-3">
               Pague com Pix
             </h2>
-            {pix.qrCode ? (
-              <img className="confirmado__qr" src={pix.qrCode} alt="QR code do Pix" />
-            ) : (
+            {pix.qrCode ? <img className="confirmado__qr" src={pix.qrCode} alt="QR code do Pix" /> : null}
+            {pix.simulada ? (
               <p className="confirmado__simulado legenda">
-                Pix simulado nesta fase do sistema: não há QR code e o código abaixo não paga nada. O Pix de verdade entra na
-                próxima rodada.
+                Pix de teste (ambiente local): o código abaixo não paga nada. Use "Simular pagamento" para fazer o papel do
+                banco.
               </p>
-            )}
+            ) : null}
             <code className="confirmado__codigo">{pix.copiaECola}</code>
             <C.Botao bloco variante="secundario" onClick={() => void copiar()}>
               {copiado ? 'Código copiado' : 'Copiar código Pix'}
             </C.Botao>
+            {pix.simulada ? (
+              <C.Botao bloco variante="fantasma" disabled={simulando} onClick={() => void simularPagamento()}>
+                {simulando ? 'Simulando…' : 'Simular pagamento'}
+              </C.Botao>
+            ) : null}
             <p className="legenda texto-suave">
               Assim que o banco confirmar, o pedido vai para a cozinha. Esta tela atualiza sozinha.
             </p>
           </section>
+        ) : pedido.forma === 'Pix' && pedido.situacaoDoPagamento === 'Aprovado' ? (
+          <p className="corpo confirmado__pagamento">Pagamento com Pix aprovado.</p>
         ) : pedido.forma === 'Dinheiro' ? (
           <p className="corpo confirmado__pagamento">
             Pagamento em dinheiro {pedido.tipo === 'Retirada' ? 'no balcão' : 'na entrega'}

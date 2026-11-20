@@ -1,4 +1,11 @@
-import type { Cobranca, FormaDePagamento, PedidoAptoParaProducao, StatusDoPagamento, TipoDePedido } from '@comanda/contratos';
+import type {
+  Cobranca,
+  FormaDePagamento,
+  PagamentoAprovado,
+  PedidoAptoParaProducao,
+  StatusDoPagamento,
+  TipoDePedido,
+} from '@comanda/contratos';
 import { exigir } from '../../../comum/dominio/erro-de-dominio';
 import { novoId } from '../../../comum/dominio/id';
 import { Quantia } from '../../../comum/dominio/quantia';
@@ -209,6 +216,22 @@ export class ControladorDePedidos {
         if (!(erro instanceof ConflitoDeVersao) || tentativa >= 3) throw erro;
       }
     }
+  }
+
+  /**
+   * DC-15, caminho 2a (CO-03): o Pix foi aprovado e o pedido vai para a produção, com o
+   * evento PedidoAptoParaProducao na outbox. O Pedidos é o único que muda o status do
+   * pedido. Evento repetido (entrega "pelo menos uma vez") não muda nada.
+   */
+  aoReceberPagamentoAprovado(evento: PagamentoAprovado): Promise<void> {
+    const agora = this.relogio();
+    return this.repositorio.emTransacao(async (s) => {
+      if (!(await s.registrarNaInbox(evento.id, 'pedidos'))) return;
+      const [loja, pedido] = [await s.loja(), await s.pedido(evento.dados.idPedido)];
+      if (!pedido.registrarPagamentoAprovado()) return;
+      await s.salvarPedido(pedido, loja.id);
+      await s.publicar(this.aptoParaProducao(pedido, loja, agora), pedido.id);
+    });
   }
 
   private alterar(idPedido: string, mudar: (pedido: Pedido, loja: Loja) => void): Promise<VisaoDoPedido> {

@@ -1,6 +1,8 @@
 import { Controller, Get, Global, Module } from '@nestjs/common';
 import { GuardaDoPainel } from './api/guarda-do-painel';
-import { CONFIGURACAO, lerConfiguracao } from './infra/configuracao';
+import { criarBanco } from './infra/banco';
+import { CONFIGURACAO, type Configuracao, lerConfiguracao } from './infra/configuracao';
+import { DistribuidorDeEventos } from './infra/distribuidor-de-eventos';
 
 @Controller('api/saude')
 class RotasDeSaude {
@@ -13,7 +15,16 @@ class RotasDeSaude {
 @Global()
 @Module({
   controllers: [RotasDeSaude],
-  providers: [{ provide: CONFIGURACAO, useFactory: () => lerConfiguracao() }, GuardaDoPainel],
-  exports: [CONFIGURACAO, GuardaDoPainel],
+  providers: [
+    { provide: CONFIGURACAO, useFactory: () => lerConfiguracao() },
+    GuardaDoPainel,
+    {
+      // Os módulos assinantes se registram nele ao subir; o main.ts liga o laço.
+      provide: DistribuidorDeEventos,
+      useFactory: (config: Configuracao) => new DistribuidorDeEventos(criarBanco(config, 'comanda_distribuidor')),
+      inject: [CONFIGURACAO],
+    },
+  ],
+  exports: [CONFIGURACAO, GuardaDoPainel, DistribuidorDeEventos],
 })
 export class ModuloComum {}

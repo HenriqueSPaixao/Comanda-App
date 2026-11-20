@@ -6,6 +6,7 @@ import { Quantia } from './comum/dominio/quantia';
 import { criarBanco } from './comum/infra/banco';
 import { lerConfiguracao } from './comum/infra/configuracao';
 import { executarNoTenant } from './comum/infra/contexto-do-tenant';
+import { DistribuidorDeEventos } from './comum/infra/distribuidor-de-eventos';
 import { ControladorDoCardapio } from './modulos/cardapio/aplicacao/controlador-do-cardapio';
 import { Cardapio } from './modulos/cardapio/dominio/cardapio';
 import { type BancoDoCardapio, RepositorioDeCardapios } from './modulos/cardapio/infra/repositorio-de-cardapios';
@@ -16,9 +17,11 @@ import { ControladorDePedidos } from './modulos/pedidos/aplicacao/controlador-de
 import { HorarioDeFuncionamento } from './modulos/pedidos/dominio/horario-de-funcionamento';
 import { Loja } from './modulos/pedidos/dominio/loja';
 import { type BancoDePedidos, RepositorioDePedidos } from './modulos/pedidos/infra/repositorio-de-pedidos';
+import { AssinanteDeEventosDoPedidos } from './modulos/pedidos/api/assinante-de-eventos';
 
-// Rodada 2 de ponta a ponta no PostgreSQL do docker compose (porta 5433), com os três
-// módulos ligados como no monólito: Pedidos chama Cardápio e Pagamentos pelas Fachadas.
+// Rodadas 2 e 3 de ponta a ponta no PostgreSQL do docker compose (porta 5433), com os três
+// módulos ligados como no monólito: Pedidos chama Cardápio e Pagamentos pelas Fachadas, e
+// o distribuidor leva os eventos de uma outbox ao assinante do outro módulo.
 if (existsSync('../../.env')) process.loadEnvFile('../../.env');
 const config = lerConfiguracao({ BANCO_HOST: 'localhost', BANCO_PORTA: '5433', ...process.env });
 const bancoCardapio = criarBanco<BancoDoCardapio>(config, 'mod_cardapio');
@@ -30,6 +33,8 @@ const pedidos = new RepositorioDePedidos(bancoPedidos);
 const cardapio = new ControladorDoCardapio(cardapios);
 const pagamentos = new ControladorDePagamentos(new RepositorioDePagamentos(bancoPagamentos), new GatewaySimulado());
 const controlador = new ControladorDePedidos(pedidos, cardapio, pagamentos);
+const distribuidor = new DistribuidorDeEventos(criarBanco(config, 'comanda_distribuidor'));
+new AssinanteDeEventosDoPedidos(distribuidor, controlador).onModuleInit();
 
 const tenant = { idTenant: novoId(), nome: 'Pizzaria de Teste', dominio: 'teste.localhost' };
 const noTenant = <T>(fn: () => Promise<T>) => executarNoTenant(tenant, fn);
@@ -71,10 +76,13 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  // A inbox não tem tenant: sai pelos ids dos eventos que o Pagamentos publicou neste teste.
+  const eventos = await bancoPagamentos.selectFrom('pagamentos.outbox').select('id').where('tenant_id', '=', tenant.idTenant).execute();
+  if (eventos.length > 0) await bancoPedidos.deleteFrom('pedidos.inbox').where('evento_id', 'in', eventos.map((e) => e.id)).execute();
   await apagar(bancoPedidos, ['pedidos.outbox', 'pedidos.linha_opcao', 'pedidos.linha_item', 'pedidos.pedido', 'pedidos.endereco_entrega', 'pedidos.cliente', 'pedidos.zona_entrega', 'pedidos.loja']);
-  await apagar(bancoPagamentos, ['pagamentos.pagamento']);
+  await apagar(bancoPagamentos, ['pagamentos.webhook_recebido', 'pagamentos.outbox', 'pagamentos.pagamento']);
   await apagar(bancoCardapio, ['cardapio.item_opcao', 'cardapio.item_cardapio', 'cardapio.categoria', 'cardapio.opcao_customizacao', 'cardapio.cardapio']);
-  await Promise.all([bancoCardapio.destroy(), bancoPedidos.destroy(), bancoPagamentos.destroy()]);
+  await Promise.all([bancoCardapio.destroy(), bancoPedidos.destroy(), bancoPagamentos.destroy(), distribuidor.onApplicationShutdown()]);
 });
 
 /** O caminho da LJ-01 à LJ-03, até antes de confirmar. */
@@ -141,6 +149,47 @@ describe('Fazer Pedido (UC01) de ponta a ponta', () => {
       expect(v.cobranca?.copiaECola).toMatch(/PIX SIMULADO/);
       const relido = await controlador.consultarPedido(id);
       expect(relido.cobranca?.copiaECola).toBe(v.cobranca?.copiaECola);
+    }));
+
+  it('Pix (rodada 3): o webhook aprova, o distribuidor leva o pedido à produção e nada se repete', () =>
+    noTenant(async () => {
+      const id = await montarPedido('Pix');
+      const idPagamento = (await controlador.confirmarPedido(id)).cobranca?.idPagamento ?? '';
+      const idTransacao = `simulado-${idPagamento}`;
+      const webhook = { consulta: {}, cabecalhos: {}, corpo: { idTransacao } };
+
+      // Assinatura que não confere fica registrada e é recusada; antes de pagar, o gateway diz pendente.
+      expect(await pagamentos.confirmarPagamento({ ...webhook, corpo: { idTransacao: 'forjado' } })).toBe('AssinaturaInvalida');
+      expect(await pagamentos.confirmarPagamento(webhook)).toBe('Pendente');
+      expect(await pagamentos.simularPagamentoPix(idPagamento)).toBe('Aprovado');
+      expect(await pagamentos.confirmarPagamento(webhook)).toBe('JaAprovado');
+
+      // O evento leva o pedido à produção pelo distribuidor (o do app, se estiver rodando, também pode entregar).
+      await distribuidor.distribuirPendentes({ idTenant: tenant.idTenant });
+      const v = await controlador.consultarPedido(id);
+      expect(v).toMatchObject({ status: 'EmProducao', situacaoDoPagamento: 'Aprovado' });
+      expect(v.cobranca).toBeUndefined();
+
+      // Entrega repetida do mesmo evento: a inbox barra e a cozinha não recebe o pedido duas vezes.
+      const [aprovado] = await bancoPagamentos
+        .selectFrom('pagamentos.outbox')
+        .select(['payload', 'publicado_em'])
+        .where('agregado_id', '=', idPagamento)
+        .execute();
+      expect(aprovado?.publicado_em).not.toBeNull();
+      const evento = typeof aprovado?.payload === 'string' ? JSON.parse(aprovado.payload) : aprovado?.payload;
+      await controlador.aoReceberPagamentoAprovado(evento);
+      const paraCozinha = await bancoPedidos.selectFrom('pedidos.outbox').select('tipo').where('agregado_id', '=', id).execute();
+      expect(paraCozinha.map((e) => e.tipo)).toEqual(['PedidoAptoParaProducao']);
+
+      const registros = await noTenant(() =>
+        bancoPagamentos.transaction().execute(async (trx) => {
+          await sql`select set_config('app.tenant_id', ${tenant.idTenant}, true)`.execute(trx);
+          return trx.selectFrom('pagamentos.webhook_recebido').select(['assinatura_valida', 'processado']).where('id_transacao', '=', idTransacao).execute();
+        }),
+      );
+      expect(registros).toHaveLength(3);
+      expect(registros.every((r) => r.assinatura_valida && r.processado)).toBe(true);
     }));
 
   it('duas confirmações ao mesmo tempo recebem números diferentes', () =>

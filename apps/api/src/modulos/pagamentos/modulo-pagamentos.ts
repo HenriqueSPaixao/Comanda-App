@@ -2,13 +2,27 @@ import { Global, Module } from '@nestjs/common';
 import { FACHADA_DE_PAGAMENTOS } from '../../comum/fachadas';
 import { criarBanco } from '../../comum/infra/banco';
 import { CONFIGURACAO, type Configuracao } from '../../comum/infra/configuracao';
+import { RotasDePagamentos } from './api/rotas-de-pagamentos';
 import { ControladorDePagamentos } from './aplicacao/controlador-de-pagamentos';
-import { GatewaySimulado } from './infra/gateway-pix';
+import { GatewayMercadoPago } from './infra/gateway-mercado-pago';
+import { type AdaptadorDoGateway, GatewaySimulado } from './infra/gateway-pix';
 import { type BancoDePagamentos, RepositorioDePagamentos } from './infra/repositorio-de-pagamentos';
+
+function criarGateway(config: Configuracao): AdaptadorDoGateway {
+  const pix = config.pix;
+  if (pix.gateway === 'simulado') return new GatewaySimulado();
+  return new GatewayMercadoPago({
+    tokenDeAcesso: pix.tokenDeAcesso,
+    segredoDoWebhook: pix.segredoDoWebhook,
+    emailDoPagador: pix.emailDoPagador,
+    ...(pix.nomeDoPagador ? { nomeDoPagador: pix.nomeDoPagador } : {}),
+  });
+}
 
 /** Global: a Fachada fica disponível aos outros módulos pelo token, sem import entre módulos (R1). */
 @Global()
 @Module({
+  controllers: [RotasDePagamentos],
   providers: [
     {
       provide: RepositorioDePagamentos,
@@ -18,8 +32,9 @@ import { type BancoDePagamentos, RepositorioDePagamentos } from './infra/reposit
     },
     {
       provide: ControladorDePagamentos,
-      useFactory: (repositorio: RepositorioDePagamentos) => new ControladorDePagamentos(repositorio, new GatewaySimulado()),
-      inject: [RepositorioDePagamentos],
+      useFactory: (repositorio: RepositorioDePagamentos, config: Configuracao) =>
+        new ControladorDePagamentos(repositorio, criarGateway(config)),
+      inject: [RepositorioDePagamentos, CONFIGURACAO],
     },
     { provide: FACHADA_DE_PAGAMENTOS, useExisting: ControladorDePagamentos },
   ],

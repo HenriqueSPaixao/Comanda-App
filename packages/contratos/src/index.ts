@@ -38,6 +38,8 @@ export interface Cobranca {
   status: StatusDoPagamento;
   qrCode?: string;
   copiaECola?: string;
+  /** Pix do gateway simulado (ambiente local): a tela oferece "Simular pagamento". */
+  simulada?: boolean;
 }
 
 // ---- Pedidos → Cozinha (evento PedidoAptoParaProducao, DC-19) ---------------

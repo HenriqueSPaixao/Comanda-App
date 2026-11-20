@@ -1,4 +1,4 @@
-import type { FormaDePagamento, StatusDoPagamento } from '@comanda/contratos';
+import type { EventoDoComanda, FormaDePagamento, StatusDoPagamento } from '@comanda/contratos';
 import type { Generated, Kysely, Transaction } from 'kysely';
 import { emTransacaoDoTenant, tenantAtual } from '../../../comum/infra/contexto-do-tenant';
 import { ConflitoDeVersao, NaoEncontrado } from '../../../comum/infra/erros';
@@ -23,14 +23,54 @@ interface TabelaPagamento {
   versao: number;
 }
 
+interface TabelaWebhookRecebido {
+  id: Generated<string>;
+  tenant_id: string;
+  gateway: string;
+  id_transacao: string | null;
+  assinatura_valida: boolean;
+  processado: Generated<boolean>;
+  pagamento_id: string | null;
+  payload: string;
+  recebido_em: Generated<Date>;
+}
+
+interface TabelaOutbox {
+  id: string;
+  tenant_id: string;
+  tipo: string;
+  agregado_id: string;
+  payload: string;
+  criado_em: Generated<Date>;
+  publicado_em: Date | null;
+  tentativas: Generated<number>;
+}
+
 export interface BancoDePagamentos {
   'pagamentos.pagamento': TabelaPagamento;
+  'pagamentos.webhook_recebido': TabelaWebhookRecebido;
+  'pagamentos.outbox': TabelaOutbox;
+}
+
+export interface WebhookParaRegistrar {
+  gateway: string;
+  idTransacao?: string;
+  assinaturaValida: boolean;
+  /** Parâmetros da URL e corpo; os cabeçalhos ficam de fora. */
+  payload: unknown;
 }
 
 export interface SessaoDePagamentos {
   porPedido(idPedido: string): Promise<Pagamento | undefined>;
   porId(idPagamento: string): Promise<Pagamento>;
+  /** DC-17: o pagamento ligado à transação do gateway (`id_transacao_externa` é único). */
+  porTransacao(idTransacao: string): Promise<Pagamento | undefined>;
   salvar(pagamento: Pagamento): Promise<void>;
+  /** Todo webhook fica registrado, válido ou não (exceção do CO-03). Devolve o id do registro. */
+  registrarWebhook(webhook: WebhookParaRegistrar): Promise<string>;
+  marcarWebhookProcessado(idWebhook: string, idPagamento: string): Promise<void>;
+  /** Outbox na mesma transação da mudança (artefato 19, DF-08). */
+  publicar(evento: EventoDoComanda, idAgregado: string): Promise<void>;
 }
 
 /** RepositorioDePagamentos (CLS-04): um pagamento por pedido no Ciclo 1, com bloqueio otimista. */
@@ -48,14 +88,50 @@ export class RepositorioDePagamentos {
           if (!pagamento) throw new NaoEncontrado('PAGAMENTO_INEXISTENTE', 'Pagamento não encontrado.');
           return pagamento;
         },
+        porTransacao: (id) => this.buscar(trx, 'id_transacao_externa', id),
         salvar: (p) => this.salvar(trx, p),
+        registrarWebhook: async (w) => {
+          const { id } = await trx
+            .insertInto('pagamentos.webhook_recebido')
+            .values({
+              tenant_id: tenantAtual().idTenant,
+              gateway: w.gateway,
+              id_transacao: w.idTransacao?.slice(0, 80) ?? null,
+              assinatura_valida: w.assinaturaValida,
+              pagamento_id: null,
+              payload: JSON.stringify(w.payload ?? null),
+            })
+            .returning('id')
+            .executeTakeFirstOrThrow();
+          return id;
+        },
+        marcarWebhookProcessado: async (idWebhook, idPagamento) => {
+          await trx
+            .updateTable('pagamentos.webhook_recebido')
+            .set({ processado: true, pagamento_id: idPagamento })
+            .where('id', '=', idWebhook)
+            .execute();
+        },
+        publicar: async (evento, idAgregado) => {
+          await trx
+            .insertInto('pagamentos.outbox')
+            .values({
+              id: evento.id,
+              tenant_id: evento.idTenant,
+              tipo: evento.tipo,
+              agregado_id: idAgregado,
+              payload: JSON.stringify(evento),
+              publicado_em: null,
+            })
+            .execute();
+        },
       }),
     );
   }
 
   private async buscar(
     trx: Transaction<BancoDePagamentos>,
-    coluna: 'id' | 'pedido_id',
+    coluna: 'id' | 'pedido_id' | 'id_transacao_externa',
     valor: string,
   ): Promise<Pagamento | undefined> {
     const l = await trx.selectFrom('pagamentos.pagamento').selectAll().where(coluna, '=', valor).executeTakeFirst();

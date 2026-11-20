@@ -100,6 +100,12 @@ interface TabelaOutbox {
   tentativas: Generated<number>;
 }
 
+interface TabelaInbox {
+  evento_id: string;
+  consumidor: string;
+  processado_em: Generated<Date>;
+}
+
 export interface BancoDePedidos {
   'pedidos.loja': TabelaLoja;
   'pedidos.zona_entrega': TabelaZona;
@@ -109,6 +115,7 @@ export interface BancoDePedidos {
   'pedidos.linha_item': TabelaLinha;
   'pedidos.linha_opcao': TabelaLinhaOpcao;
   'pedidos.outbox': TabelaOutbox;
+  'pedidos.inbox': TabelaInbox;
 }
 
 /** Operações numa transação já ligada ao restaurante. Loja e Pedido gravam juntos na confirmação. */
@@ -120,6 +127,11 @@ export interface SessaoDePedidos {
   salvarPedido(pedido: Pedido, idLoja: string): Promise<void>;
   /** Outbox na mesma transação da mudança (artefato 19, DF-08). */
   publicar(evento: EventoDoComanda, idAgregado: string): Promise<void>;
+  /**
+   * Inbox (artefato 19, regra 5): marca o evento como recebido por este consumidor.
+   * Devolve falso se ele já tinha sido processado, e aí nada deve mudar.
+   */
+  registrarNaInbox(idEvento: string, consumidor: string): Promise<boolean>;
 }
 
 /**
@@ -142,6 +154,14 @@ export class RepositorioDePedidos {
         pedido: (id) => this.obterPedido(trx, id),
         salvarPedido: (pedido, idLoja) => this.salvarPedido(trx, pedido, idLoja),
         publicar: (evento, idAgregado) => this.publicar(trx, evento, idAgregado),
+        registrarNaInbox: async (idEvento, consumidor) => {
+          const r = await trx
+            .insertInto('pedidos.inbox')
+            .values({ evento_id: idEvento, consumidor })
+            .onConflict((oc) => oc.doNothing())
+            .executeTakeFirst();
+          return (r.numInsertedOrUpdatedRows ?? 0n) > 0n;
+        },
       }),
     );
   }

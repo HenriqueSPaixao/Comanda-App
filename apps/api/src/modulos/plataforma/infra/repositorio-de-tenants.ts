@@ -37,6 +37,15 @@ export class RepositorioDeTenants implements BuscaDeTenantPorDominio {
       .executeTakeFirst();
   }
 
+  /** Webhook do Pix: o restaurante vem pelo id no caminho da URL. */
+  async porId(idTenant: string): Promise<TenantResolvido | undefined> {
+    return this.db
+      .selectFrom('plataforma.tenant')
+      .select(['id', 'nome', 'dominio', 'status'])
+      .where('id', '=', idTenant)
+      .executeTakeFirst();
+  }
+
   /** DC-01, 1. */
   async dominioLivre(dominio: string): Promise<boolean> {
     return (await this.porDominio(dominio)) === undefined;

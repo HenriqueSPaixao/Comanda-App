@@ -7,6 +7,7 @@ import {
 } from '../../comum/fachadas';
 import { criarBanco } from '../../comum/infra/banco';
 import { CONFIGURACAO, type Configuracao } from '../../comum/infra/configuracao';
+import { AssinanteDeEventosDoPedidos } from './api/assinante-de-eventos';
 import { RotasDePedidos } from './api/rotas-de-pedidos';
 import { ControladorDePedidos } from './aplicacao/controlador-de-pedidos';
 import { type BancoDePedidos, RepositorioDePedidos } from './infra/repositorio-de-pedidos';
@@ -26,6 +27,7 @@ import { type BancoDePedidos, RepositorioDePedidos } from './infra/repositorio-d
         new ControladorDePedidos(repositorio, cardapio, pagamentos),
       inject: [RepositorioDePedidos, FACHADA_DO_CARDAPIO, FACHADA_DE_PAGAMENTOS],
     },
+    AssinanteDeEventosDoPedidos,
   ],
 })
 export class ModuloPedidos {}

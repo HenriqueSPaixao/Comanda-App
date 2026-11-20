@@ -89,7 +89,7 @@ export interface VisaoDoPedido {
   endereco?: DadosDoEndereco;
   forma?: FormaDePagamento;
   trocoParaCentavos?: number;
-  cobranca?: { idPagamento: string; status: string; qrCode?: string; copiaECola?: string };
+  cobranca?: { idPagamento: string; status: string; qrCode?: string; copiaECola?: string; simulada?: boolean };
   situacaoDoPagamento?: string;
 }
 
@@ -153,6 +153,8 @@ export const api = {
       body: JSON.stringify(trocoParaCentavos !== undefined ? { forma, trocoParaCentavos } : { forma }),
     }),
   confirmar: (id: string) => pedir<VisaoDoPedido>(`/api/pedidos/${id}/confirmacao`, { method: 'POST' }),
+  /** Só no ambiente local (gateway simulado): faz o papel do banco pagando o Pix. */
+  simularPix: (idPagamento: string) => pedir<void>(`/api/pagamentos/${idPagamento}/pix-simulado`, { method: 'POST' }),
 };
 
 export const reais = (centavos: number) => window.Comanda.formatarPreco(centavos / 100);

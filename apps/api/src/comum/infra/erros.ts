@@ -27,3 +27,11 @@ export class NaoEncontrado extends Error {
     this.name = 'NaoEncontrado';
   }
 }
+
+/** Um serviço de fora (gateway de pagamento) não respondeu ou recusou. Vira HTTP 503. */
+export class ServicoExternoIndisponivel extends Error {
+  constructor(mensagem: string) {
+    super(mensagem);
+    this.name = 'ServicoExternoIndisponivel';
+  }
+}

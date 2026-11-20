@@ -11,7 +11,14 @@ export interface TenantResolvido {
 /** O que o resolvedor precisa da Plataforma (a Fachada fica do lado de lá, R1). */
 export interface BuscaDeTenantPorDominio {
   porDominio(dominio: string): Promise<TenantResolvido | undefined>;
+  porId(idTenant: string): Promise<TenantResolvido | undefined>;
 }
+
+/**
+ * O webhook do Pix chega sem o domínio do restaurante: o id dele vai no caminho
+ * da URL cadastrada no gateway (artefato 19, regra 4).
+ */
+const CAMINHO_DO_WEBHOOK = /^\/api\/webhooks\/pix\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 
 const VALIDADE_DO_CACHE_MS = 60_000;
 
@@ -27,25 +34,28 @@ export function criarResolvedorDeTenant(busca: BuscaDeTenantPorDominio) {
       next();
       return;
     }
+    const idDoWebhook = CAMINHO_DO_WEBHOOK.exec(req.path)?.[1]?.toLowerCase();
     const cabecalho = String(req.headers['x-forwarded-host'] ?? req.headers.host ?? '');
     const dominio = (cabecalho.split(',')[0] ?? '').trim().split(':')[0]?.toLowerCase() ?? '';
+    const chave = idDoWebhook ? `id:${idDoWebhook}` : dominio;
 
     let tenant: TenantResolvido | undefined;
-    const guardado = cache.get(dominio);
+    const guardado = cache.get(chave);
     if (guardado && guardado.ate > Date.now()) {
       tenant = guardado.tenant;
     } else {
       try {
-        tenant = await busca.porDominio(dominio);
+        tenant = idDoWebhook ? await busca.porId(idDoWebhook) : await busca.porDominio(dominio);
       } catch (erro) {
         next(erro);
         return;
       }
-      cache.set(dominio, { tenant, ate: Date.now() + VALIDADE_DO_CACHE_MS });
+      cache.set(chave, { tenant, ate: Date.now() + VALIDADE_DO_CACHE_MS });
     }
 
     if (!tenant) {
-      res.status(404).json({ codigo: 'LOJA_NAO_ENCONTRADA', mensagem: `Nenhuma loja no endereço ${dominio}.` });
+      const onde = idDoWebhook ? 'para este webhook' : `no endereço ${dominio}`;
+      res.status(404).json({ codigo: 'LOJA_NAO_ENCONTRADA', mensagem: `Nenhuma loja ${onde}.` });
       return;
     }
     if (tenant.status === 'Suspenso') {
