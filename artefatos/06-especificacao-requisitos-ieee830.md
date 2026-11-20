@@ -264,7 +264,7 @@ Decisão de 18/11/2026, do dono do produto: a loja cadastra os próprios combos 
    - **2ª pizza com desconto:** percentual ou valor fixo, aplicado na mais barata de cada par. A meio a meio conta como uma pizza.
    - **Entrega grátis acima de um valor:** zera a taxa quando o subtotal passa do valor definido.
 2. **Entram e saem sozinhas**, pelo relógio e pelo fuso da loja.
-3. **Não acumulam no mesmo item.** Quando duas promoções valem para o mesmo item, vale a que dá o menor preço ao cliente. A entrega grátis acumula com as outras, porque age sobre a taxa. *(Padrão proposto; a confirmar com a loja.)*
+3. **Não acumulam no mesmo item, salvo escolha da loja.** Quando duas promoções valem para o mesmo item, vale a que dá o menor preço ao cliente. A entrega grátis acumula com as outras, porque age sobre a taxa. Nas **opções avançadas** do cadastro, a loja pode marcar que uma promoção acumula com as outras; aí os descontos se aplicam um depois do outro. *(Decisão do dono do produto, 20/11/2026.)*
 4. **O cliente vê a oferta.** O cardápio mostra o preço antigo riscado e o selo "Promoção". A sacola mostra quanto o cliente economizou.
 5. **O preço vem do servidor.** A promoção entra na cotação do cardápio (`cotar`), nunca no navegador. O pedido guarda o preço com desconto e o nome da promoção.
 
