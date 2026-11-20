@@ -159,7 +159,7 @@ Decisão do dono do produto (17/11/2026): construir o Ciclo 1 **um caso de uso d
 |---|---|
 | ✅ **1. Cardápio** | UC09 + consulta do UC01: banco, API, telas LJ-01 e PN-01 (§8) |
 | ✅ **2. Pedido** | Montar o carrinho e confirmar (UC01): telas LJ-02 a LJ-04, módulo Pedidos, horário e regras da loja (§9) |
-| **3. Pix** | Pagamento com webhook (UC04), outbox e distribuidor de eventos |
+| ✅ **3. Pix** | Pagamento com webhook (UC04), outbox e distribuidor de eventos (§10) |
 | **4. Cozinha** | KDS em tempo real (UC16), WebSocket, fila do painel |
 | **5. Entrega** | Link do WhatsApp (UC17) |
 | **6. Cadastro de restaurantes e login** | UC20 e login do gestor; antes de qualquer publicação na internet |
@@ -282,9 +282,94 @@ Total: 86 testes de unidade (2 da capa e do logo) e 9 de integração.
 | Pendência | Quando |
 |---|---|
 | Bairros, taxas, pedido mínimo, tempo e horário reais da Forneria | **Pedir à Forneria**; troca pelo banco ou pela carga, sem mudar código |
-| Pix de verdade (Mercado Pago), QR code e confirmação pelo webhook | Rodada 3 |
-| O pedido confirmado ainda não aparece na cozinha (o evento está na outbox, falta o distribuidor) | Rodadas 3 e 4 |
-| Se o carrinho muda durante a confirmação (outra aba), o pagamento já criado fica com o valor antigo e a nova tentativa recebe `COBRANCA_DIVERGENTE` | Raro; tratar junto com o Pix de verdade na rodada 3 |
+| ~~Pix de verdade (Mercado Pago), QR code e confirmação pelo webhook~~ | ✅ Rodada 3 (§10); falta o teste no sandbox |
+| O pedido confirmado ainda não aparece na cozinha | Distribuidor feito na rodada 3 (§10); a cozinha é a rodada 4 |
+| Se o carrinho muda durante a confirmação (outra aba), o pagamento já criado fica com o valor antigo e a nova tentativa recebe `COBRANCA_DIVERGENTE` | Raro; continua aberto (§10) |
 | Quem tem o link do pedido vê nome, telefone e endereço (não há login de cliente no Ciclo 1) | Rever na rodada 6, com o login |
 | A capa e as fotos são recortes do Instagram em ~350 px e ficam borradas em tela grande | **Pedir à Forneria** as fotos originais |
 | Requisitos novos de 18/11: combos, promoções, busca e etiquetas (RF-81 a RF-83); ponto de entrega (RF-78 a RF-80); cartão na entrega (RF-84) | Cardápio depois da rodada 3; ponto e cartão na rodada 5 |
+
+## 10. Rodada 3 — Pix com webhook e distribuidor de eventos (19/11/2026)
+
+**O que roda:** o pedido Pix sai de "Aguardando pagamento" e vai sozinho para a produção quando o gateway confirma o pagamento. No ambiente local o gateway é o simulado: a LJ-04 mostra o botão **Simular pagamento**, que faz o papel do banco e passa pelo mesmo caminho do webhook de verdade. Enquanto espera o Pix, a LJ-04 relê o pedido a cada 4 s.
+
+**Camadas implementadas** (artefato 18 §4):
+
+| Módulo | Camadas |
+|---|---|
+| **Pagamentos** | `RotasDePagamentos` (webhook `POST /api/webhooks/pix/{idTenant}` e simulação local) · `ControladorDePagamentos.confirmarPagamento` (DC-17) · `GatewayMercadoPago` (API de Orders) e `GatewaySimulado` atrás do `AdaptadorDoGateway` · repositório com `webhook_recebido` e outbox |
+| **Pedidos** | `AssinanteDeEventosDoPedidos` (camada api) · `ControladorDePedidos.aoReceberPagamentoAprovado` (DC-15, caminho 2a) · inbox |
+| **comum** | `DistribuidorDeEventos` · resolvedor de tenant pelo id no caminho do webhook |
+
+**Caminho do Pix (UC04):**
+1. A confirmação do pedido cria o pagamento e a cobrança no gateway (DC-16).
+2. O cliente paga no app do banco, e o Mercado Pago chama o webhook da loja.
+3. O Pagamentos registra a notificação em `webhook_recebido`, confere a assinatura e **pergunta ao gateway** a situação da cobrança. Só com a cobrança paga, no valor e com a referência do pagamento, aprova e grava `PagamentoAprovado` na outbox, na mesma transação (DC-17).
+4. O distribuidor entrega o evento ao Pedidos. O Pedidos registra o evento na inbox, passa o pedido para a produção e grava `PedidoAptoParaProducao` (DC-15). A Cozinha recebe esse evento na rodada 4.
+
+**Mudanças em relação ao projeto** (§23.2.1 e §23.6 do Larman):
+
+| # | Mudança | Motivo |
+|---|---|---|
+| CO-D23 | **Mercado Pago pela API de Orders** (`POST /v1/orders`, Pix como `bank_transfer`), não pela API de Payments | A documentação de 2026 indica Orders para integrações novas; a de Payments está sendo substituída |
+| CO-D24 | **A URL do webhook é cadastrada no painel do Mercado Pago**, uma por aplicação: `https://<domínio da loja>/api/webhooks/pix/<id da loja>` | A documentação da API de Orders não mostra URL de notificação por cobrança. Vale a regra 4 do [19](19-esquema-fisico-banco.md): o id da loja vai no caminho. Cada loja usa a própria conta, e o dinheiro cai direto para ela |
+| CO-D25 | **DC-16 em três tempos:** cria o pagamento, chama o gateway fora da transação do banco e só então liga a transação ao pagamento. A chave de idempotência do gateway é o id do pagamento | Uma resposta lenta do gateway não segura conexão do banco, e repetir a chamada não cria outra cobrança |
+| CO-D26 | **O webhook nunca diz se o Pix foi pago:** o Pagamentos consulta a ordem (`GET /v1/orders/{id}`) e confere valor e referência. A assinatura não tem limite de idade | Uma notificação forjada ou repetida só faz o Comanda perguntar de novo ao gateway |
+| CO-D27 | **Pix simulado só no ambiente local.** Sem `PIX_GATEWAY`, a API usa o simulado só com `PAINEL_SEM_LOGIN=true`; fora disso, não sobe | Num servidor de verdade, o botão "Simular pagamento" deixaria qualquer um "pagar" |
+
+**Decisões técnicas desta rodada** (dentro da stack; nenhuma muda produto):
+
+| # | Decisão | Motivo |
+|---|---|---|
+| CO-T14 | Distribuidor dentro do app: lê as outbox a cada 1 s, um evento por transação, com `FOR UPDATE SKIP LOCKED` | Duas instâncias do app não entregam o mesmo evento ao mesmo tempo. Na implantação distribuída, vira o publicador do RabbitMQ |
+| CO-T15 | Entrega "pelo menos uma vez", com a inbox do assinante gravada na mesma transação da mudança | Evento repetido não muda nada (testado) |
+| CO-T16 | Quando o assinante falha, a próxima tentativa vem em 2, 4, 8 s…, até 10 tentativas (migração `0003`, coluna `proxima_tentativa_em`). O evento com falha não trava os outros | Sem a espera, um evento antigo seria repetido sem pausa |
+| CO-T17 | Código Pix guardado em memória (até 1.000) depois da primeira consulta | A LJ-04 relê o pedido a cada 4 s, e o código não muda |
+| CO-T18 | Validade do Pix de 30 min | Mínimo aceito pelo Mercado Pago |
+| CO-T19 | Erro do gateway vira HTTP 503 (`SERVICO_INDISPONIVEL`), com mensagem para o cliente; a resposta do gateway vai só para o log | O cliente tenta de novo, sem ver detalhe interno |
+
+**Variáveis novas** (`.env.example`, sem valores): `PIX_GATEWAY`, `MERCADO_PAGO_TOKEN_DE_ACESSO`, `MERCADO_PAGO_SEGREDO_DO_WEBHOOK`, `MERCADO_PAGO_EMAIL_DO_PAGADOR`.
+
+**Testes desta rodada:**
+- unidade, `gateway-mercado-pago.test.ts` (8 testes):
+  - corpo e cabeçalhos da criação;
+  - nome do pagador de teste (`APRO`);
+  - consulta até o código Pix aparecer;
+  - ordem paga e ordem expirada;
+  - erro do gateway;
+  - assinatura válida;
+  - assinatura de outro segredo ou adulterada;
+  - notificação de outro assunto;
+- integração, em `fluxo-do-pedido.integracao.test.ts`, contra o PostgreSQL real:
+  - webhook forjado é recusado e fica registrado;
+  - antes do pagamento, a cobrança está "pendente";
+  - o pagamento simulado aprova, e o webhook repetido não muda nada;
+  - o distribuidor leva o pedido à produção;
+  - o mesmo evento entregue de novo não manda o pedido duas vezes para a cozinha;
+- pelo HTTP do app: webhook de loja inexistente responde 404; assinatura falsa, 401.
+
+Total: 94 testes de unidade e 10 de integração.
+
+**Pendências desta rodada:**
+
+| Pendência | Quando |
+|---|---|
+| ~~Testar com o Mercado Pago de verdade (ambiente de teste)~~ | ✅ Feito em 20/11 (abaixo) |
+| O Mercado Pago exige e-mail do pagador, e o Ciclo 1 não pede e-mail ao cliente. No teste foi `test_payer@example.com`; em produção vai o e-mail da loja (`MERCADO_PAGO_EMAIL_DO_PAGADOR`) | Confirmar ao ativar a produção |
+| **Aviso perdido:** se o servidor está fora do ar quando o Mercado Pago avisa, o pedido espera a próxima tentativa dele (a cada 15 min). Aconteceu no teste com o pedido nº 2, criado com o túnel fechado | Conciliação: de tempos em tempos, consultar no gateway os Pix pendentes; junto com o aviso ao operador do UC04 |
+| O Pix expira em 30 min, mas o pedido continua "Aguardando pagamento" | Tratar a expiração (cancelar ou gerar outro Pix) junto com o aviso ao operador do UC04 |
+| Pix pago com valor diferente do pedido só vai para o log | Aviso no painel, com o UC04 |
+| Evento que esgota as 10 tentativas fica parado na outbox, só com erro no log | Tela de eventos com falha, junto com o painel |
+| Carrinho que muda durante a confirmação (outra aba) recebe `COBRANCA_DIVERGENTE` | Continua aberto; é raro |
+| ~~A LJ-04 com o botão "Simular pagamento" não foi conferida no navegador~~ | ✅ Conferida em 20/11 (Chrome sem janela, 412 px): o pedido foi de "Aguardando pagamento" para "Pedido confirmado" pelo distribuidor do app, sem erro no console |
+
+**Teste com o Mercado Pago (20/11/2026).** Aplicação "Comanda Forneria" (Checkout Transparente) na conta de desenvolvedor do dono do produto, com as credenciais do ambiente de teste no `.env`:
+1. O pedido Pix gerou no Mercado Pago uma ordem de teste (`ORDTST…`), com QR code e "copia e cola" no padrão do Banco Central (`000201…`).
+2. Com `payer.first_name = "APRO"`, o Mercado Pago aprovou o Pix sozinho (`processed / accredited`, R$ 12,00 de R$ 12,00).
+3. Dois avisos chegaram pelo túnel, `order.action_required` e `order.processed`, os dois com assinatura válida. No primeiro a ordem ainda estava pendente e nada mudou; no segundo, o pagamento foi aprovado.
+4. O distribuidor levou o pedido nº 3 à produção **em menos de 5 s** depois da confirmação.
+
+**Para repetir o teste:**
+- variáveis no `.env`: `PIX_GATEWAY=mercado-pago`, `MERCADO_PAGO_TOKEN_DE_ACESSO`, `MERCADO_PAGO_SEGREDO_DO_WEBHOOK`, `MERCADO_PAGO_EMAIL_DO_PAGADOR=test_payer@example.com` e `MERCADO_PAGO_NOME_DO_PAGADOR=APRO` (só no teste);
+- túnel: `node scripts/tunel-do-webhook.mjs <id da loja>`. Ele usa o túnel rápido da Cloudflare (`cloudflared`) e deixa passar só `POST /api/webhooks/pix/<id da loja>`; todo o resto responde 404, porque o ambiente local tem o painel sem login;
+- o endereço do túnel muda a cada execução: atualizar no painel do Mercado Pago (Configuração de Webhooks > Teste, evento "Order (Mercado Pago)"), sem gerar outra assinatura secreta.
