@@ -1,4 +1,6 @@
 // Chamadas à API do Comanda. O restaurante vem do endereço da página (forneria.localhost).
+import { type PapelNaLoja, destinoDoLogin } from './regras/acesso';
+import type { DiaComTurnos, PedidoDePausa } from './regras/loja';
 
 export type TipoDeOpcao = 'Tamanho' | 'Borda' | 'Extra';
 
@@ -7,6 +9,8 @@ export interface OpcaoDoItem {
   nome: string;
   tipo: TipoDeOpcao;
   precoCentavos: number;
+  /** Só no tamanho que uma promoção valendo agora baixou. */
+  precoPromocionalCentavos?: number;
 }
 
 export interface ItemDoCardapio {
@@ -20,6 +24,12 @@ export interface ItemDoCardapio {
   opcoes: OpcaoDoItem[];
   /** Ids das etiquetas da loja marcadas no item. */
   etiquetas: string[];
+  /** Preço "a partir de" com promoção, quando uma promoção valendo agora o baixa. */
+  precoPromocionalCentavos?: number;
+  /** "Promoção", "2ª pizza −50%". */
+  selosDePromocao?: string[];
+  /** Nomes das promoções valendo agora ("Terça da pizza"). */
+  promocoes?: string[];
 }
 
 /** Etiqueta criada pela loja (Vegetariana, Picante…); cada uma em uso vira um filtro. */
@@ -40,23 +50,153 @@ export interface VisaoDoCardapio {
   /** Em ordem alfabética. */
   etiquetas: Etiqueta[];
   categorias: CategoriaDoCardapio[];
+  /** Entrega grátis valendo agora. */
+  entregaGratis?: { nome: string; aPartirDeCentavos: number };
+  /** Combos valendo agora, com escolha em todos os grupos. */
+  combos: ComboNaLoja[];
+}
+
+/** Item que o cliente pode escolher num grupo do combo. */
+export interface OpcaoDoGrupo {
+  idItem: string;
+  nome: string;
+  acrescimoCentavos: number;
+  admiteMeioAMeio: boolean;
+  /** Borda e extras do item. */
+  opcoes: OpcaoDoItem[];
+}
+
+export interface GrupoNaLoja {
+  id: string;
+  nome: string;
+  quantidade: number;
+  tamanho?: string;
+  opcoes: OpcaoDoGrupo[];
+}
+
+export interface ComboNaLoja {
+  id: string;
+  nome: string;
+  descricao?: string;
+  foto?: string;
+  precoCentavos: number;
+  precoPromocionalCentavos?: number;
+  promocoes?: string[];
+  grupos: GrupoNaLoja[];
+}
+
+export interface EscolhaNoCombo {
+  idGrupo: string;
+  idItem: string;
+  idSegundoSabor?: string;
+  idsOpcoes: string[];
+}
+
+/** Combo como o painel edita (PN-02). Grupo sem id é grupo novo. */
+export interface DadosDoCombo {
+  nome: string;
+  descricao?: string;
+  foto?: string;
+  precoCentavos: number;
+  grupos: {
+    id?: string;
+    nome: string;
+    quantidade: number;
+    idsCategorias: string[];
+    idsItens: string[];
+    tamanho?: string;
+    acrescimos: { idItem: string; centavos: number }[];
+  }[];
+  vigencia: { inicio?: string; fim?: string; dias: number[]; das?: string; ate?: string };
+  ativo: boolean;
+}
+
+export interface ComboNoPainel extends DadosDoCombo {
+  id: string;
+  valendoAgora: boolean;
+  /** Grupos sem item disponível: o combo saiu da loja. */
+  gruposSemEscolha: string[];
+}
+
+export type TipoDePromocao = 'Preco' | 'SegundaPizza' | 'EntregaGratis';
+export type FormaDoDesconto = 'PrecoFixo' | 'Percentual' | 'ValorFixo';
+
+/** Promoção como o painel edita (PN-02). Dias: 0 = domingo. */
+export interface DadosDaPromocao {
+  nome: string;
+  tipo: TipoDePromocao;
+  forma?: FormaDoDesconto;
+  /** Centavos (PrecoFixo, ValorFixo) ou percentual inteiro. */
+  valor?: number;
+  aPartirDeCentavos?: number;
+  idsCategorias: string[];
+  idsItens: string[];
+  idsCombos?: string[];
+  tamanho?: string;
+  vigencia: { inicio?: string; fim?: string; dias: number[]; das?: string; ate?: string };
+  acumula: boolean;
+  ativa: boolean;
+}
+
+export interface Promocao extends DadosDaPromocao {
+  id: string;
+  valendoAgora: boolean;
+  rotulo: string;
 }
 
 /** Cabeçalho e regras da loja (LJ-01 e LJ-03). */
 export interface VisaoDaLoja {
   aberta: boolean;
-  /** "Aberta até 23:30", "Fechada · abre amanhã às 18:00"; vazio se a loja não tem horário. */
+  /** "Aberta até 23:30", "Fechada · abre amanhã às 18:00", "Pausada · volta às 20:30"; vazio se a loja não tem horário. */
   situacao: string;
   pedidoMinimoCentavos: number;
+  /** O preparo; na entrega, soma-se o tempo do bairro (RF-22). */
   tempoEstimadoMin: number;
-  zonas: { nome: string; taxaCentavos: number }[];
+  zonas: { nome: string; taxaCentavos: number; tempoMin: number }[];
   /** Foto de capa e logo do cabeçalho; ausentes, o cabeçalho mostra só o nome. */
   capa?: string;
   logo?: string;
 }
 
+export interface DadosDoBairro {
+  nome: string;
+  taxaCentavos: number;
+  /** Minutos até o bairro, somados ao preparo. */
+  tempoMin: number;
+}
+
+export interface BairroDaLoja extends DadosDoBairro {
+  id: string;
+  /** Falso: saiu da sacola, mas continua guardado. */
+  ativo: boolean;
+}
+
+/** PN-09: as configurações da loja (UC10). */
+export interface ConfiguracoesDaLoja {
+  situacao: { aberta: boolean; texto: string };
+  /** Só enquanto a pausa vale (ISO). */
+  pausadaAte?: string;
+  /** Sem horário, a loja recebe a qualquer hora. */
+  temHorario: boolean;
+  horario: DiaComTurnos[];
+  pedidoMinimoCentavos: number;
+  tempoPreparoMin: number;
+  bairros: BairroDaLoja[];
+}
+
 export type TipoDePedido = 'Entrega' | 'Retirada';
-export type FormaDePagamento = 'Pix' | 'Dinheiro';
+/** PixManual = já pago na chave da loja, conferido pelo balcão; CartaoNaEntrega = maquininha. */
+export type FormaDePagamento = 'Pix' | 'Dinheiro' | 'PixManual' | 'CartaoNaEntrega';
+export type ModalidadeDoCartao = 'Credito' | 'Debito';
+
+/** UC06: o cliente que o balcão achou pelo telefone. */
+export interface ClienteConhecido {
+  nome: string;
+  telefone: string;
+  endereco?: DadosDoEndereco;
+  /** O último ponto de entrega desse cliente. */
+  ponto?: PontoNoMapa;
+}
 export type StatusDoPedido =
   | 'EmMontagem'
   | 'AguardandoPagamento'
@@ -82,25 +222,161 @@ export interface LinhaDoPedido {
   observacao?: string;
   precoUnitarioCentavos: number;
   subtotalCentavos: number;
+  /** Só quando uma promoção baixou o item. */
+  precoSemPromocaoCentavos?: number;
+  promocoes?: string[];
+  /** Só no combo: um texto por item escolhido. */
+  componentes?: string[];
 }
+
+/** Por onde o pedido chegou: a loja online é 'Site'; os outros o painel marca. */
+export type CanalDoPedido = 'Site' | 'Balcão' | 'Telefone' | 'WhatsApp';
 
 export interface VisaoDoPedido {
   id: string;
   status: StatusDoPedido;
+  canal: CanalDoPedido;
   numero?: number;
+  /** Quando foi confirmado (ISO). */
+  confirmadoEm?: string;
   tipo?: TipoDePedido;
   tempoEstimadoMin?: number;
+  /** Na entrega, o tempo já soma o caminho até o bairro (UC10). */
+  tempoIncluiCaminho?: boolean;
   linhas: LinhaDoPedido[];
+  /** Soma das linhas, antes dos descontos do pedido inteiro. */
   subtotalCentavos: number;
+  /** Descontos do pedido inteiro, como a 2ª pizza. */
+  descontos: { nome: string; valorCentavos: number }[];
+  /** Subtotal menos os descontos: base do pedido mínimo e da entrega grátis. */
+  valorDosItensCentavos: number;
   taxaEntregaCentavos: number;
   totalCentavos: number;
+  economiaCentavos: number;
+  entregaGratis?: { nome: string; aPartirDeCentavos: number };
   faltaParaMinimoCentavos: number;
   cliente?: { nome: string; telefone: string };
   endereco?: DadosDoEndereco;
   forma?: FormaDePagamento;
   trocoParaCentavos?: number;
+  modalidadeDoCartao?: ModalidadeDoCartao;
+  /** O balcão lançou com a loja fechada. */
+  foraDoHorario?: boolean;
+  /** A última entrega voltou sem sucesso: o pedido está de novo na fila (UC17). */
+  entregaNaoFeita?: { motivo: string; em: string };
+  /** Ponto de entrega marcado pelo cliente (RF-80). */
+  ponto?: PontoNoMapa & { aproximado: boolean; linkDoMaps: string };
   cobranca?: { idPagamento: string; status: string; qrCode?: string; copiaECola?: string; simulada?: boolean };
   situacaoDoPagamento?: string;
+}
+
+/** Rodada 6: quem está conectado e se ainda falta trocar a senha temporária. */
+export interface Sessao {
+  quem: { tipo: 'Pessoa' | 'Tablet'; id: string; nome: string; papel: PapelNaLoja };
+  trocarSenha: boolean;
+}
+
+/** Uma pessoa na tela Equipe (PN-08). */
+export interface PessoaDaEquipe {
+  id: string;
+  nome: string;
+  email: string;
+  papel: 'Gestor' | 'Balcao';
+  ativa: boolean;
+  trocarSenha: boolean;
+}
+
+export interface TabletConectado {
+  id: string;
+  nome: string;
+  conectado: boolean;
+}
+
+/** EN-01: o que a página do entregador mostra (o link é a credencial). */
+export interface VisaoDaEntrega {
+  numero: number;
+  clienteNome: string;
+  clienteTelefone: string;
+  endereco: string;
+  itens: string;
+  /** Rota no Maps (até o ponto, se o cliente marcou). Some quando a entrega fecha. */
+  linkRota?: string;
+  /** Rota no Waze: só com o ponto. */
+  linkWaze?: string;
+  /** Ponto com precisão pior que 100 m. */
+  pontoAproximadoM?: number;
+  forma: FormaDePagamento;
+  valorACobrarCentavos: number;
+  trocoParaCentavos?: number;
+  cartao?: ModalidadeDoCartao;
+  /** O que cobrar, numa linha: o mesmo texto da mensagem do WhatsApp. */
+  cobrar: string;
+  saiu: boolean;
+  fechada: boolean;
+  resultado?: 'Sucesso' | 'Insucesso';
+}
+
+/** Entregador guardado pela loja: vira botão no envio. */
+export interface Entregador {
+  id: string;
+  nome: string;
+  telefone: string;
+}
+
+/** Um dos guardados, ou um novo com nome e WhatsApp. */
+export type EscolhaDoEntregador = { id: string } | { nome: string; telefone: string };
+
+export interface EnvioAoEntregador {
+  linkDoWhatsApp: string;
+  mensagem: string;
+  entregador: Entregador;
+  entregas: { idEntrega: string; idPedido: string; numero: number }[];
+}
+
+/** PN-03: quem levou cada pedido e como terminou. */
+export interface EntregaNoPainel {
+  idEntrega: string;
+  idPedido: string;
+  numero: number;
+  entregador: string;
+  enviadaEm: string;
+  saiuEm?: string;
+  resultado?: 'Sucesso' | 'Insucesso';
+  motivo?: string;
+}
+
+/** Fase da cozinha configurada pela loja; cada uma é uma tela de estação. */
+export interface FaseDaCozinha {
+  id: string;
+  nome: string;
+  tempoPrevistoMin: number;
+  enviaAoEntregador: boolean;
+}
+
+/** Um pedido na cozinha (KD-01). */
+export interface ComandaNaFila {
+  idPedido: string;
+  numero: number;
+  tipo: TipoDePedido;
+  canal: string;
+  posicao: number;
+  itens: { qtd: number; nome: string; detalhes: string[] }[];
+  observacao?: string;
+  entrouEm: string;
+  situacao: 'Aguardando' | 'EmAndamento' | 'Pronta';
+  fase?: { id: string; nome: string; ordem: number; total: number };
+  /** Desde quando está na situação atual. */
+  desde: string;
+  slaMinutos?: number;
+  atrasada: boolean;
+  acao?: { tipo: 'comecar' | 'concluir'; rotulo: string };
+  prontaEm?: string;
+}
+
+export interface FilaDaCozinha {
+  fases: FaseDaCozinha[];
+  naFila: ComandaNaFila[];
+  prontos: ComandaNaFila[];
 }
 
 export interface ItemParaAdicionar {
@@ -111,11 +387,20 @@ export interface ItemParaAdicionar {
   observacao?: string;
 }
 
+/** Ponto de entrega (RF-78): coordenadas e a precisão do aparelho, em metros (o link do Maps não informa). */
+export interface PontoNoMapa {
+  latitude: number;
+  longitude: number;
+  precisaoM?: number;
+}
+
 export interface DadosDaEntrega {
   tipo: TipoDePedido;
   nome: string;
   telefone: string;
   endereco?: DadosDoEndereco;
+  /** Só com endereço: onde o entregador deve chegar. */
+  ponto?: PontoNoMapa;
 }
 
 export class ErroDaApi extends Error {
@@ -136,9 +421,16 @@ async function pedir<T>(caminho: string, init?: RequestInit): Promise<T> {
   }
   if (!resposta.ok) {
     const corpo = (await resposta.json().catch(() => ({}))) as { mensagem?: string; codigo?: string };
+    // Rodada 6: no painel, sessão vencida ou senha temporária levam à tela de login.
+    if (typeof window !== 'undefined') {
+      const destino = destinoDoLogin(resposta.status, corpo.codigo, window.location.pathname + window.location.search);
+      if (destino) window.location.assign(destino);
+    }
     throw new ErroDaApi(corpo.mensagem ?? `Erro ${resposta.status}.`, corpo.codigo);
   }
-  return (resposta.status === 204 ? undefined : await resposta.json()) as T;
+  // Corpo vazio (204, ou 200 com o `null` do controlador) vira undefined: o json() quebraria.
+  const texto = await resposta.text();
+  return (texto ? JSON.parse(texto) : undefined) as T;
 }
 
 export const api = {
@@ -155,22 +447,121 @@ export const api = {
   marcarEtiquetas: (idItem: string, idsEtiquetas: string[]) =>
     pedir<void>(`/api/cardapio/itens/${idItem}/etiquetas`, { method: 'PUT', body: JSON.stringify({ idsEtiquetas }) }),
 
+  // Promoções da loja (PN-02, RF-82).
+  promocoes: () => pedir<Promocao[]>('/api/cardapio/promocoes'),
+  criarPromocao: (dados: DadosDaPromocao) =>
+    pedir<Promocao>('/api/cardapio/promocoes', { method: 'POST', body: JSON.stringify(dados) }),
+  alterarPromocao: (id: string, dados: DadosDaPromocao) =>
+    pedir<Promocao>(`/api/cardapio/promocoes/${id}`, { method: 'PUT', body: JSON.stringify(dados) }),
+  removerPromocao: (id: string) => pedir<void>(`/api/cardapio/promocoes/${id}`, { method: 'DELETE' }),
+
+  // Combos da loja (PN-02, RF-81).
+  combos: () => pedir<ComboNoPainel[]>('/api/cardapio/combos'),
+  criarCombo: (dados: DadosDoCombo) => pedir<ComboNoPainel>('/api/cardapio/combos', { method: 'POST', body: JSON.stringify(dados) }),
+  alterarCombo: (id: string, dados: DadosDoCombo) =>
+    pedir<ComboNoPainel>(`/api/cardapio/combos/${id}`, { method: 'PUT', body: JSON.stringify(dados) }),
+  removerCombo: (id: string) => pedir<void>(`/api/cardapio/combos/${id}`, { method: 'DELETE' }),
+
+  // Cozinha (UC16): telas de estação e configuração das fases.
+  filaDaCozinha: () => pedir<FilaDaCozinha>('/api/cozinha/fila'),
+  avancarComanda: (idPedido: string, esperada: { idFase: string; acao: 'comecar' | 'concluir' }) =>
+    pedir<FilaDaCozinha>(`/api/cozinha/comandas/${idPedido}/avanco`, { method: 'POST', body: JSON.stringify(esperada) }),
+  configurarFases: (fases: (Omit<FaseDaCozinha, 'id'> & { id?: string })[]) =>
+    pedir<FilaDaCozinha>('/api/cozinha/fases', { method: 'PUT', body: JSON.stringify({ fases }) }),
+  /** Aba Testes (ambiente local): encerra como Cancelado os pedidos em andamento. */
+  encerrarPedidosDeTeste: () => pedir<{ encerrados: number }>('/api/painel/testes/encerrar', { method: 'POST' }),
+  /** Aba Testes (ambiente local): tira todos os pedidos das telas da cozinha. */
+  esvaziarCozinha: () => pedir<{ removidos: number }>('/api/cozinha/testes/esvaziar', { method: 'POST' }),
+
   // Pedido do cliente (UC01): LJ-01 a LJ-04.
   funcionamento: () => pedir<VisaoDaLoja>('/api/loja/funcionamento'),
   iniciarPedido: () => pedir<{ id: string }>('/api/pedidos', { method: 'POST' }),
   pedido: (id: string) => pedir<VisaoDoPedido>(`/api/pedidos/${id}`),
   adicionarItem: (id: string, item: ItemParaAdicionar) =>
     pedir<VisaoDoPedido>(`/api/pedidos/${id}/itens`, { method: 'POST', body: JSON.stringify(item) }),
+  adicionarCombo: (id: string, entrada: { idCombo: string; escolhas: EscolhaNoCombo[]; quantidade: number; observacao?: string }) =>
+    pedir<VisaoDoPedido>(`/api/pedidos/${id}/combos`, { method: 'POST', body: JSON.stringify(entrada) }),
   removerItem: (id: string, idLinha: string) =>
     pedir<VisaoDoPedido>(`/api/pedidos/${id}/itens/${idLinha}`, { method: 'DELETE' }),
   definirEntrega: (id: string, dados: DadosDaEntrega) =>
     pedir<VisaoDoPedido>(`/api/pedidos/${id}/entrega`, { method: 'PUT', body: JSON.stringify(dados) }),
-  definirPagamento: (id: string, forma: FormaDePagamento, trocoParaCentavos?: number) =>
+  /** PN-03: pedidos em andamento e os do dia. */
+  pedidosDoPainel: () => pedir<VisaoDoPedido[]>('/api/painel/pedidos'),
+  /** PN-03: o cliente retirou no balcão; no dinheiro, com o valor recebido e o troco. */
+  registrarRetirada: (id: string, recebimento?: { valorRecebidoCentavos: number; trocoCentavos: number }) =>
+    pedir<VisaoDoPedido>(`/api/pedidos/${id}/retirada`, { method: 'POST', body: JSON.stringify(recebimento ?? {}) }),
+  /** Só o painel: pedido do balcão, do telefone ou da conversa no WhatsApp. */
+  definirCanal: (id: string, canal: CanalDoPedido) =>
+    pedir<VisaoDoPedido>(`/api/pedidos/${id}/canal`, { method: 'PUT', body: JSON.stringify({ canal }) }),
+  definirPagamento: (id: string, forma: FormaDePagamento, trocoParaCentavos?: number, modalidade?: ModalidadeDoCartao) =>
     pedir<VisaoDoPedido>(`/api/pedidos/${id}/pagamento`, {
       method: 'PUT',
-      body: JSON.stringify(trocoParaCentavos !== undefined ? { forma, trocoParaCentavos } : { forma }),
+      body: JSON.stringify({
+        forma,
+        ...(trocoParaCentavos !== undefined ? { trocoParaCentavos } : {}),
+        ...(modalidade ? { modalidade } : {}),
+      }),
     }),
-  confirmar: (id: string) => pedir<VisaoDoPedido>(`/api/pedidos/${id}/confirmacao`, { method: 'POST' }),
+  /** `autorizarForaDoHorario`: o balcão confirmou o aviso de loja fechada (UC06). */
+  confirmar: (id: string, autorizarForaDoHorario = false) =>
+    pedir<VisaoDoPedido>(`/api/pedidos/${id}/confirmacao`, {
+      method: 'POST',
+      body: JSON.stringify(autorizarForaDoHorario ? { autorizarForaDoHorario } : {}),
+    }),
+  /** UC06: nome e último endereço do cliente pelo telefone; nulo se é cliente novo. */
+  buscarCliente: async (telefone: string) =>
+    (await pedir<ClienteConhecido | undefined>(`/api/painel/clientes/${encodeURIComponent(telefone.replace(/\D/g, ''))}`)) ?? null,
+  // Entrega pelo WhatsApp (UC17): o painel envia; o entregador usa a página do link.
+  enviarAoEntregador: (idsPedidos: string[], entregador: EscolhaDoEntregador) =>
+    pedir<EnvioAoEntregador>('/api/painel/entregas', { method: 'POST', body: JSON.stringify({ idsPedidos, entregador }) }),
+  entregasDoPainel: () => pedir<EntregaNoPainel[]>('/api/painel/entregas'),
+  entregadores: () => pedir<Entregador[]>('/api/painel/entregadores'),
+  atualizarEntregador: (id: string, nome: string, telefone: string) =>
+    pedir<Entregador>(`/api/painel/entregadores/${id}`, { method: 'PUT', body: JSON.stringify({ nome, telefone }) }),
+  tirarEntregadorDaLista: (id: string) => pedir<void>(`/api/painel/entregadores/${id}`, { method: 'DELETE' }),
+  entrega: (token: string) => pedir<VisaoDaEntrega>(`/api/entregas/${encodeURIComponent(token)}`),
+  sairParaEntrega: (token: string) => pedir<VisaoDaEntrega>(`/api/entregas/${encodeURIComponent(token)}/saida`, { method: 'POST' }),
+  darBaixa: (token: string, valorRecebidoCentavos: number, trocoCentavos: number) =>
+    pedir<VisaoDaEntrega>(`/api/entregas/${encodeURIComponent(token)}/baixa`, {
+      method: 'POST',
+      body: JSON.stringify({ valorRecebidoCentavos, trocoCentavos }),
+    }),
+  naoEntregue: (token: string, motivo: string) =>
+    pedir<VisaoDaEntrega>(`/api/entregas/${encodeURIComponent(token)}/insucesso`, { method: 'POST', body: JSON.stringify({ motivo }) }),
+
+  /** RF-78: o link do Google Maps (ou as coordenadas) que a pessoa colou; o link curto o servidor abre. */
+  lerLocalizacao: (texto: string) => pedir<PontoNoMapa>('/api/localizacao/leitura', { method: 'POST', body: JSON.stringify({ texto }) }),
+
+  // Rodada 6: login da equipe, a tela Equipe (PN-08) e a conexão do tablet da cozinha.
+  sessao: () => pedir<Sessao>('/api/sessao'),
+  entrar: (email: string, senha: string) => pedir<Sessao>('/api/sessao', { method: 'POST', body: JSON.stringify({ email, senha }) }),
+  sair: () => pedir<void>('/api/sessao', { method: 'DELETE' }),
+  trocarSenha: (nova: string, atual?: string) =>
+    pedir<Sessao>('/api/sessao/senha', { method: 'PUT', body: JSON.stringify(atual ? { nova, atual } : { nova }) }),
+  equipe: () => pedir<PessoaDaEquipe[]>('/api/painel/equipe'),
+  adicionarPessoa: (nome: string, email: string, papel: 'Gestor' | 'Balcao') =>
+    pedir<{ pessoa: PessoaDaEquipe; senhaTemporaria: string }>('/api/painel/equipe', { method: 'POST', body: JSON.stringify({ nome, email, papel }) }),
+  gerarSenha: (id: string) => pedir<{ senhaTemporaria: string }>(`/api/painel/equipe/${id}/senha`, { method: 'POST' }),
+  desativarPessoa: (id: string) => pedir<void>(`/api/painel/equipe/${id}`, { method: 'DELETE' }),
+  gerarCodigoDeTablet: () => pedir<{ codigo: string; expiraEm: string }>('/api/painel/tablets/codigo', { method: 'POST' }),
+  tablets: () => pedir<TabletConectado[]>('/api/painel/tablets'),
+  desconectarTablet: (id: string) => pedir<void>(`/api/painel/tablets/${id}`, { method: 'DELETE' }),
+  conectarTablet: (codigo: string, nome?: string) =>
+    pedir<Sessao>('/api/cozinha/conexao', { method: 'POST', body: JSON.stringify(nome ? { codigo, nome } : { codigo }) }),
+
+  // UC10: configurações da loja (PN-09). Cada mudança devolve as configurações inteiras.
+  configuracoesDaLoja: () => pedir<ConfiguracoesDaLoja>('/api/painel/loja'),
+  definirHorario: (dias: DiaComTurnos[]) => pedir<ConfiguracoesDaLoja>('/api/painel/loja/horario', { method: 'PUT', body: JSON.stringify({ dias }) }),
+  definirRegrasDaLoja: (pedidoMinimoCentavos: number, tempoPreparoMin: number) =>
+    pedir<ConfiguracoesDaLoja>('/api/painel/loja/regras', { method: 'PUT', body: JSON.stringify({ pedidoMinimoCentavos, tempoPreparoMin }) }),
+  cadastrarBairro: (bairro: DadosDoBairro) => pedir<ConfiguracoesDaLoja>('/api/painel/loja/bairros', { method: 'POST', body: JSON.stringify(bairro) }),
+  alterarBairro: (id: string, bairro: DadosDoBairro) =>
+    pedir<ConfiguracoesDaLoja>(`/api/painel/loja/bairros/${id}`, { method: 'PUT', body: JSON.stringify(bairro) }),
+  definirAtendimento: (id: string, ativo: boolean) =>
+    pedir<ConfiguracoesDaLoja>(`/api/painel/loja/bairros/${id}/atendimento`, { method: 'PUT', body: JSON.stringify({ ativo }) }),
+  pausarPedidos: (pausa: PedidoDePausa) => pedir<ConfiguracoesDaLoja>('/api/painel/loja/pausa', { method: 'POST', body: JSON.stringify(pausa) }),
+  retomarPedidos: () => pedir<ConfiguracoesDaLoja>('/api/painel/loja/pausa', { method: 'DELETE' }),
+
   /** Só no ambiente local (gateway simulado): faz o papel do banco pagando o Pix. */
   simularPix: (idPagamento: string) => pedir<void>(`/api/pagamentos/${idPagamento}/pix-simulado`, { method: 'POST' }),
 };
@@ -180,3 +571,10 @@ export const reais = (centavos: number) => window.Comanda.formatarPreco(centavos
 export function tamanhosDe(item: ItemDoCardapio): OpcaoDoItem[] {
   return item.opcoes.filter((o) => o.tipo === 'Tamanho');
 }
+
+/** Preço que vale agora: o promocional, quando há. */
+export const precoAtual = (o: { precoCentavos: number; precoPromocionalCentavos?: number }) =>
+  o.precoPromocionalCentavos ?? o.precoCentavos;
+
+/** Item em promoção valendo agora (de preço ou de 2ª pizza): entra no filtro "Promoções e combos". */
+export const emPromocao = (item: ItemDoCardapio) => (item.selosDePromocao?.length ?? 0) > 0;

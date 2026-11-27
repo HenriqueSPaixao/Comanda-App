@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { ErroDaApi, type ItemDoCardapio, type ItemParaAdicionar, type VisaoDoCardapio, reais, tamanhosDe } from '../api';
+import { ErroDaApi, type ItemDoCardapio, type ItemParaAdicionar, type VisaoDoCardapio, precoAtual, reais, tamanhosDe } from '../api';
 
 const SEM_BORDA = '';
 const SO_UM_SABOR = '';
 
 /**
  * Prévia do preço de uma unidade, com a mesma regra do Cardápio (DC-08): o tamanho
- * dá o preço; o 2º sabor entra pelo preço dele no mesmo tamanho (maior valor ou
- * média); a borda soma. O valor que vale é o que o servidor devolve ao adicionar.
+ * dá o preço (o promocional, se houver); o 2º sabor entra pelo preço dele no mesmo
+ * tamanho (maior valor ou média); a borda soma. O valor que vale é o que o servidor
+ * devolve ao adicionar; a 2ª pizza com desconto aparece na sacola.
  */
 function precoDaUnidade(
   item: ItemDoCardapio,
@@ -17,9 +18,10 @@ function precoDaUnidade(
   regra: VisaoDoCardapio['regraMeioAMeio'],
 ): number {
   const tamanho = item.opcoes.find((o) => o.id === idTamanho);
-  let preco = tamanho ? tamanho.precoCentavos : item.precoCentavos;
+  let preco = tamanho ? precoAtual(tamanho) : precoAtual(item);
   if (segundo) {
-    const doSegundo = tamanhosDe(segundo).find((t) => t.nome === tamanho?.nome)?.precoCentavos ?? segundo.precoCentavos;
+    const tamanhoDoSegundo = tamanhosDe(segundo).find((t) => t.nome === tamanho?.nome);
+    const doSegundo = tamanhoDoSegundo ? precoAtual(tamanhoDoSegundo) : precoAtual(segundo);
     preco = regra === 'MaiorValor' ? Math.max(preco, doSegundo) : Math.round((preco + doSegundo) / 2);
   }
   const borda = item.opcoes.find((o) => o.id === idBorda);
@@ -103,6 +105,9 @@ export function MontarItem({ item, cardapio, onFechar, onAdicionar }: Props) {
               {item.nome}
             </h2>
             {item.descricao ? <p className="corpo folha__descricao">{item.descricao}</p> : null}
+            {item.promocoes?.length ? (
+              <p className="legenda folha__promocoes">Promoção: {item.promocoes.join(' · ')}</p>
+            ) : null}
           </div>
           <button type="button" className="folha__fechar" aria-label="Fechar" onClick={onFechar}>
             ×
@@ -114,7 +119,12 @@ export function MontarItem({ item, cardapio, onFechar, onAdicionar }: Props) {
             <C.GrupoOpcoes
               titulo="Tamanho"
               obrigatorio
-              opcoes={tamanhos.map((t) => ({ id: t.id, nome: t.nome, preco: t.precoCentavos / 100 }))}
+              opcoes={tamanhos.map((t) => ({
+                id: t.id,
+                nome: t.nome,
+                preco: precoAtual(t) / 100,
+                ...(t.precoPromocionalCentavos !== undefined ? { detalhe: `De ${reais(t.precoCentavos)}` } : {}),
+              }))}
               selecionada={idTamanho ?? null}
               onSelecionar={(id) => {
                 setIdTamanho(id);

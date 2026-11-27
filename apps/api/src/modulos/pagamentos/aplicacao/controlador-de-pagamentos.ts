@@ -1,4 +1,4 @@
-import type { Cobranca, PagamentoAprovado } from '@comanda/contratos';
+import type { Cobranca, EntregaConcluida, PagamentoAprovado, PedidoRetirado } from '@comanda/contratos';
 import { Logger } from '@nestjs/common';
 import { exigir } from '../../../comum/dominio/erro-de-dominio';
 import { novoId } from '../../../comum/dominio/id';
@@ -131,6 +131,41 @@ export class ControladorDePagamentos implements FachadaDePagamentos {
    * Só no ambiente local, com o gateway simulado: faz o papel do cliente pagando no app
    * do banco e do gateway avisando, pelo mesmo caminho do webhook de verdade.
    */
+  /**
+   * Retirada no balcão (decisões de 16 e 17/11/2026): no dinheiro, o balcão informou o valor
+   * recebido e o troco, e o pagamento passa a Recebido. O Pix já estava aprovado. Evento
+   * repetido não muda nada (inbox).
+   */
+  aoReceberPedidoRetirado(evento: PedidoRetirado): Promise<void> {
+    return this.repositorio.emTransacao(async (s) => {
+      if (!(await s.registrarNaInbox(evento.id, 'pagamentos'))) return;
+      // Dinheiro e cartão na entrega são recebidos na hora; o Pix já estava aprovado.
+      if (evento.dados.forma !== 'Dinheiro' && evento.dados.forma !== 'CartaoNaEntrega') return;
+      const pagamento = await s.porId(evento.dados.idPagamento);
+      const recebido = pagamento.registrarRecebimento(
+        Quantia.deCentavos(evento.dados.valorRecebidoCentavos),
+        Quantia.deCentavos(evento.dados.trocoCentavos),
+        this.relogio(),
+      );
+      if (recebido) await s.salvar(pagamento);
+    });
+  }
+
+  /** DC-18: a baixa do entregador. Já pago não muda nada; dinheiro e cartão viram Recebido. */
+  aoReceberEntregaConcluida(evento: EntregaConcluida): Promise<void> {
+    return this.repositorio.emTransacao(async (s) => {
+      if (!(await s.registrarNaInbox(evento.id, 'pagamentos'))) return;
+      if (evento.dados.tipoBaixa === 'JaPagoOnline') return;
+      const pagamento = await s.porId(evento.dados.idPagamento);
+      const recebido = pagamento.registrarRecebimento(
+        Quantia.deCentavos(evento.dados.valorRecebidoCentavos),
+        Quantia.deCentavos(evento.dados.trocoCentavos),
+        this.relogio(),
+      );
+      if (recebido) await s.salvar(pagamento);
+    });
+  }
+
   async simularPagamentoPix(idPagamento: string): Promise<ResultadoDoWebhook> {
     if (!(this.gateway instanceof GatewaySimulado)) {
       throw new NaoEncontrado('SIMULACAO_INDISPONIVEL', 'A simulação de Pix só existe no ambiente local.');

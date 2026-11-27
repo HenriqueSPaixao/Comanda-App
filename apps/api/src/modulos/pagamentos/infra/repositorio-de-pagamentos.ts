@@ -46,10 +46,17 @@ interface TabelaOutbox {
   tentativas: Generated<number>;
 }
 
+interface TabelaInbox {
+  evento_id: string;
+  consumidor: string;
+  processado_em: Generated<Date>;
+}
+
 export interface BancoDePagamentos {
   'pagamentos.pagamento': TabelaPagamento;
   'pagamentos.webhook_recebido': TabelaWebhookRecebido;
   'pagamentos.outbox': TabelaOutbox;
+  'pagamentos.inbox': TabelaInbox;
 }
 
 export interface WebhookParaRegistrar {
@@ -71,6 +78,8 @@ export interface SessaoDePagamentos {
   marcarWebhookProcessado(idWebhook: string, idPagamento: string): Promise<void>;
   /** Outbox na mesma transação da mudança (artefato 19, DF-08). */
   publicar(evento: EventoDoComanda, idAgregado: string): Promise<void>;
+  /** Inbox: devolve falso se o evento já foi processado por este consumidor. */
+  registrarNaInbox(idEvento: string, consumidor: string): Promise<boolean>;
 }
 
 /** RepositorioDePagamentos (CLS-04): um pagamento por pedido no Ciclo 1, com bloqueio otimista. */
@@ -89,6 +98,14 @@ export class RepositorioDePagamentos {
           return pagamento;
         },
         porTransacao: (id) => this.buscar(trx, 'id_transacao_externa', id),
+        registrarNaInbox: async (idEvento, consumidor) => {
+          const r = await trx
+            .insertInto('pagamentos.inbox')
+            .values({ evento_id: idEvento, consumidor })
+            .onConflict((oc) => oc.doNothing())
+            .executeTakeFirst();
+          return (r.numInsertedOrUpdatedRows ?? 0n) > 0n;
+        },
         salvar: (p) => this.salvar(trx, p),
         registrarWebhook: async (w) => {
           const { id } = await trx

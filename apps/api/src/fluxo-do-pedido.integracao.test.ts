@@ -10,6 +10,7 @@ import { DistribuidorDeEventos } from './comum/infra/distribuidor-de-eventos';
 import { ControladorDoCardapio } from './modulos/cardapio/aplicacao/controlador-do-cardapio';
 import { Cardapio } from './modulos/cardapio/dominio/cardapio';
 import { type BancoDoCardapio, RepositorioDeCardapios } from './modulos/cardapio/infra/repositorio-de-cardapios';
+import { AssinanteDeEventosDePagamentos } from './modulos/pagamentos/api/assinante-de-eventos';
 import { ControladorDePagamentos } from './modulos/pagamentos/aplicacao/controlador-de-pagamentos';
 import { GatewaySimulado } from './modulos/pagamentos/infra/gateway-pix';
 import { type BancoDePagamentos, RepositorioDePagamentos } from './modulos/pagamentos/infra/repositorio-de-pagamentos';
@@ -35,6 +36,11 @@ const pagamentos = new ControladorDePagamentos(new RepositorioDePagamentos(banco
 const controlador = new ControladorDePedidos(pedidos, cardapio, pagamentos);
 const distribuidor = new DistribuidorDeEventos(criarBanco(config, 'comanda_distribuidor'));
 new AssinanteDeEventosDoPedidos(distribuidor, controlador).onModuleInit();
+new AssinanteDeEventosDePagamentos(distribuidor, pagamentos).onModuleInit();
+// A API rodando no Docker também distribui: a cozinha dela pode receber os pedidos deste teste.
+const bancoCozinha = criarBanco<Record<string, never>>(config, 'mod_cozinha');
+/** Eventos criados à mão neste teste: a inbox não tem tenant e sai pelos ids. */
+const eventosDoTeste: string[] = [];
 
 const tenant = { idTenant: novoId(), nome: 'Pizzaria de Teste', dominio: 'teste.localhost' };
 const noTenant = <T>(fn: () => Promise<T>) => executarNoTenant(tenant, fn);
@@ -78,11 +84,18 @@ beforeAll(async () => {
 afterAll(async () => {
   // A inbox não tem tenant: sai pelos ids dos eventos que o Pagamentos publicou neste teste.
   const eventos = await bancoPagamentos.selectFrom('pagamentos.outbox').select('id').where('tenant_id', '=', tenant.idTenant).execute();
-  if (eventos.length > 0) await bancoPedidos.deleteFrom('pedidos.inbox').where('evento_id', 'in', eventos.map((e) => e.id)).execute();
+  const idsDePagamentos = [...eventos.map((e) => e.id), ...eventosDoTeste];
+  if (idsDePagamentos.length > 0) await bancoPedidos.deleteFrom('pedidos.inbox').where('evento_id', 'in', idsDePagamentos).execute();
+  const dePedidos = (await bancoPedidos.selectFrom('pedidos.outbox').select('id').where('tenant_id', '=', tenant.idTenant).execute()).map((e) => e.id);
+  if (dePedidos.length > 0) {
+    await bancoPagamentos.deleteFrom('pagamentos.inbox').where('evento_id', 'in', dePedidos).execute();
+    await sql`delete from cozinha.inbox where evento_id in (${sql.join(dePedidos)})`.execute(bancoCozinha);
+  }
+  await apagar(bancoCozinha, ['cozinha.etapa_producao', 'cozinha.comanda_producao', 'cozinha.fila_producao', 'cozinha.outbox']);
   await apagar(bancoPedidos, ['pedidos.outbox', 'pedidos.linha_opcao', 'pedidos.linha_item', 'pedidos.pedido', 'pedidos.endereco_entrega', 'pedidos.cliente', 'pedidos.zona_entrega', 'pedidos.loja']);
   await apagar(bancoPagamentos, ['pagamentos.webhook_recebido', 'pagamentos.outbox', 'pagamentos.pagamento']);
   await apagar(bancoCardapio, ['cardapio.item_opcao', 'cardapio.item_cardapio', 'cardapio.categoria', 'cardapio.opcao_customizacao', 'cardapio.cardapio']);
-  await Promise.all([bancoCardapio.destroy(), bancoPedidos.destroy(), bancoPagamentos.destroy(), distribuidor.onApplicationShutdown()]);
+  await Promise.all([bancoCardapio.destroy(), bancoPedidos.destroy(), bancoPagamentos.destroy(), bancoCozinha.destroy(), distribuidor.onApplicationShutdown()]);
 });
 
 /** O caminho da LJ-01 à LJ-03, até antes de confirmar. */
@@ -164,9 +177,14 @@ describe('Fazer Pedido (UC01) de ponta a ponta', () => {
       expect(await pagamentos.simularPagamentoPix(idPagamento)).toBe('Aprovado');
       expect(await pagamentos.confirmarPagamento(webhook)).toBe('JaAprovado');
 
-      // O evento leva o pedido à produção pelo distribuidor (o do app, se estiver rodando, também pode entregar).
-      await distribuidor.distribuirPendentes({ idTenant: tenant.idTenant });
-      const v = await controlador.consultarPedido(id);
+      // O evento leva o pedido à produção pelo distribuidor. O do app, se estiver rodando, pode
+      // pegar o evento antes e ainda estar entregando: espera a mudança por até 5 s.
+      let v = await controlador.consultarPedido(id);
+      for (let tentativa = 0; tentativa < 20 && v.status !== 'EmProducao'; tentativa++) {
+        await distribuidor.distribuirPendentes({ idTenant: tenant.idTenant });
+        v = await controlador.consultarPedido(id);
+        if (v.status !== 'EmProducao') await new Promise((r) => setTimeout(r, 250));
+      }
       expect(v).toMatchObject({ status: 'EmProducao', situacaoDoPagamento: 'Aprovado' });
       expect(v.cobranca).toBeUndefined();
 
@@ -199,5 +217,84 @@ describe('Fazer Pedido (UC01) de ponta a ponta', () => {
       expect(va.numero).toBeDefined();
       expect(vb.numero).toBeDefined();
       expect(va.numero).not.toBe(vb.numero);
+    }));
+
+  it('retirada no balcão (rodada 4): pronto, retirado com troco, e Pagamentos registra o dinheiro', () =>
+    noTenant(async () => {
+      const { id } = await controlador.iniciarPedido();
+      await controlador.adicionarItem(id, { idItem: ids.coca, idsOpcoes: [], quantidade: 2 });
+      await controlador.definirEntrega(id, 'Retirada', contato);
+      await controlador.definirPagamento(id, 'Dinheiro');
+      expect((await controlador.confirmarPedido(id)).status).toBe('EmProducao');
+      await expect(controlador.registrarRetirada(id, { valorRecebidoCentavos: 5000, trocoCentavos: 2600 })).rejects.toThrow(/não pode passar a Entregue/);
+
+      const pronto = { id: novoId(), tipo: 'PedidoPronto' as const, idTenant: tenant.idTenant, ocorridoEm: new Date().toISOString(), dados: { idPedido: id } };
+      eventosDoTeste.push(pronto.id);
+      await controlador.aoReceberPedidoPronto(pronto);
+      const lista = await controlador.listarPedidosDoPainel();
+      expect(lista.find((p) => p.id === id)).toMatchObject({ status: 'Pronto', tipo: 'Retirada', totalCentavos: 2400, canal: 'Site' });
+
+      await expect(controlador.registrarRetirada(id, { valorRecebidoCentavos: 5000, trocoCentavos: 2000 })).rejects.toThrow(/troco não confere/);
+      const v = await controlador.registrarRetirada(id, { valorRecebidoCentavos: 5000, trocoCentavos: 2600 });
+      expect(v.status).toBe('Entregue');
+      await controlador.registrarRetirada(id, { valorRecebidoCentavos: 5000, trocoCentavos: 2600 }); // toque repetido
+      const eventos = await bancoPedidos.selectFrom('pedidos.outbox').select('tipo').where('agregado_id', '=', id).orderBy('criado_em').execute();
+      expect(eventos.map((e) => e.tipo)).toEqual(['PedidoAptoParaProducao', 'PedidoRetirado']);
+
+      // O distribuidor leva PedidoRetirado ao Pagamentos (o da API no Docker também pode levar).
+      let situacao = (await controlador.consultarPedido(id)).situacaoDoPagamento;
+      for (let tentativa = 0; tentativa < 20 && situacao !== 'Recebido'; tentativa++) {
+        await distribuidor.distribuirPendentes({ idTenant: tenant.idTenant });
+        situacao = (await controlador.consultarPedido(id)).situacaoDoPagamento;
+        if (situacao !== 'Recebido') await new Promise((r) => setTimeout(r, 250));
+      }
+      expect(situacao).toBe('Recebido');
+    }));
+
+  it('lançamento manual (UC06): por telefone, o Pix já pago na chave da loja vai direto à cozinha', () =>
+    noTenant(async () => {
+      const { id } = await controlador.iniciarPedido();
+      await controlador.adicionarItem(id, { idItem: ids.calabresa, idsOpcoes: [ids.media], quantidade: 1 });
+      await controlador.definirCanal(id, 'Telefone');
+      await controlador.definirEntrega(id, 'Retirada', contato);
+      await controlador.definirPagamento(id, 'PixManual');
+      const v = await controlador.confirmarPedido(id);
+      expect(v).toMatchObject({ status: 'EmProducao', canal: 'Telefone', forma: 'PixManual', situacaoDoPagamento: 'Aprovado' });
+      expect(v.cobranca).toBeUndefined();
+      const eventos = await bancoPedidos.selectFrom('pedidos.outbox').select('tipo').where('agregado_id', '=', id).execute();
+      expect(eventos.map((e) => e.tipo)).toEqual(['PedidoAptoParaProducao']);
+    }));
+
+  it('cartão na entrega (RF-84): a retirada no balcão registra o recebimento no cartão', () =>
+    noTenant(async () => {
+      const { id } = await controlador.iniciarPedido();
+      await controlador.adicionarItem(id, { idItem: ids.coca, idsOpcoes: [], quantidade: 1 });
+      await controlador.definirCanal(id, 'Balcão');
+      await controlador.definirEntrega(id, 'Retirada', contato);
+      await controlador.definirPagamento(id, 'CartaoNaEntrega', undefined, 'Debito');
+      expect(await controlador.confirmarPedido(id)).toMatchObject({ status: 'EmProducao', situacaoDoPagamento: 'PendenteRecebimento' });
+
+      const pronto = { id: novoId(), tipo: 'PedidoPronto' as const, idTenant: tenant.idTenant, ocorridoEm: new Date().toISOString(), dados: { idPedido: id } };
+      eventosDoTeste.push(pronto.id);
+      await controlador.aoReceberPedidoPronto(pronto);
+      expect((await controlador.registrarRetirada(id)).status).toBe('Entregue');
+
+      let situacao = (await controlador.consultarPedido(id)).situacaoDoPagamento;
+      for (let tentativa = 0; tentativa < 20 && situacao !== 'Recebido'; tentativa++) {
+        await distribuidor.distribuirPendentes({ idTenant: tenant.idTenant });
+        situacao = (await controlador.consultarPedido(id)).situacaoDoPagamento;
+        if (situacao !== 'Recebido') await new Promise((r) => setTimeout(r, 250));
+      }
+      expect(situacao).toBe('Recebido');
+    }));
+
+  it('busca o cliente pelo telefone, com o último endereço de entrega (UC06)', () =>
+    noTenant(async () => {
+      const id = await montarPedido('Dinheiro');
+      await controlador.confirmarPedido(id);
+      const cliente = await controlador.buscarCliente('31 99999-0000');
+      expect(cliente).toMatchObject({ nome: 'Carla M.', endereco: { logradouro: 'Rua das Flores', numero: '120' } });
+      expect(await controlador.buscarCliente('(31) 90000-1111')).toBeNull();
+      await expect(controlador.buscarCliente('123')).rejects.toThrow(/telefone/i);
     }));
 });

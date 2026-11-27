@@ -10,6 +10,7 @@ COPY design-system/forneria-guadalupe/project/tokens.json design-system/forneria
 COPY design-system/forneria-guadalupe/project/components design-system/forneria-guadalupe/project/components
 COPY design-system/comanda/project/tokens.json design-system/comanda/project/
 COPY design-system/comanda/project/components design-system/comanda/project/components
+COPY design-system/comanda/logo-final/svg design-system/comanda/logo-final/svg
 COPY apps/web apps/web
 RUN pnpm --filter @comanda/web run build
 

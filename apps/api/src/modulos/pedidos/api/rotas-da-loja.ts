@@ -1,0 +1,91 @@
+import { Body, Controller, Delete, Get, Inject, Param, Post, Put } from '@nestjs/common';
+import { booleano, idDoCaminho, inteiro, objeto, texto } from '../../../comum/api/entrada';
+import { Exige } from '../../../comum/api/guarda-de-acesso';
+import { ErroDeEntrada } from '../../../comum/infra/erros';
+import { ControladorDaLoja, type PedidoDePausa } from '../aplicacao/controlador-da-loja';
+import { DIAS_DA_SEMANA, type DiaComTurnos, type DiaDaSemana } from '../dominio/horario-de-funcionamento';
+
+/** { dias: [{ dia: 'ter', turnos: [{ abre: '18:00', fecha: '23:30' }] }] }: só a forma; a regra é do domínio. */
+function lerDias(corpo: Record<string, unknown>): DiaComTurnos[] {
+  if (!Array.isArray(corpo.dias)) throw new ErroDeEntrada('dias', 'O campo dias deve ser uma lista.');
+  return corpo.dias.map((valor) => {
+    const d = objeto(valor);
+    const dia = texto(d, 'dia');
+    if (!DIAS_DA_SEMANA.includes(dia as DiaDaSemana)) throw new ErroDeEntrada('dia', `Dia inválido: ${dia}.`);
+    if (!Array.isArray(d.turnos)) throw new ErroDeEntrada('turnos', 'O campo turnos deve ser uma lista.');
+    return {
+      dia: dia as DiaDaSemana,
+      turnos: d.turnos.map((t) => {
+        const turno = objeto(t);
+        return { abre: texto(turno, 'abre'), fecha: texto(turno, 'fecha') };
+      }),
+    };
+  });
+}
+
+function lerBairro(corpo: unknown): { nome: string; taxaCentavos: number; tempoMin: number } {
+  const b = objeto(corpo);
+  return { nome: texto(b, 'nome'), taxaCentavos: inteiro(b, 'taxaCentavos'), tempoMin: inteiro(b, 'tempoMin') };
+}
+
+function lerPausa(corpo: unknown): PedidoDePausa {
+  const p = objeto(corpo);
+  if (p.ateOProximoTurno === true) return { ateOProximoTurno: true };
+  return { minutos: inteiro(p, 'minutos') };
+}
+
+/** PN-09, Configurar a Loja (UC10): só o gestor configura; o balcão também pausa e reabre. */
+@Controller('api/painel/loja')
+export class RotasDaLoja {
+  constructor(@Inject(ControladorDaLoja) private readonly controlador: ControladorDaLoja) {}
+
+  @Get()
+  @Exige('loja.pausar')
+  configuracoes() {
+    return this.controlador.configuracoes();
+  }
+
+  @Put('horario')
+  @Exige('loja')
+  definirHorario(@Body() corpo: unknown) {
+    return this.controlador.definirHorario(lerDias(objeto(corpo)));
+  }
+
+  @Put('regras')
+  @Exige('loja')
+  definirRegras(@Body() corpo: unknown) {
+    const r = objeto(corpo);
+    return this.controlador.definirRegras(inteiro(r, 'pedidoMinimoCentavos'), inteiro(r, 'tempoPreparoMin'));
+  }
+
+  @Post('bairros')
+  @Exige('loja')
+  cadastrarBairro(@Body() corpo: unknown) {
+    const b = lerBairro(corpo);
+    return this.controlador.cadastrarBairro(b.nome, b.taxaCentavos, b.tempoMin);
+  }
+
+  @Put('bairros/:id')
+  @Exige('loja')
+  alterarBairro(@Param('id') id: string, @Body() corpo: unknown) {
+    return this.controlador.alterarBairro(idDoCaminho(id, 'Bairro'), lerBairro(corpo));
+  }
+
+  @Put('bairros/:id/atendimento')
+  @Exige('loja')
+  definirAtendimento(@Param('id') id: string, @Body() corpo: unknown) {
+    return this.controlador.definirAtendimento(idDoCaminho(id, 'Bairro'), booleano(objeto(corpo), 'ativo'));
+  }
+
+  @Post('pausa')
+  @Exige('loja.pausar')
+  pausar(@Body() corpo: unknown) {
+    return this.controlador.pausar(lerPausa(corpo));
+  }
+
+  @Delete('pausa')
+  @Exige('loja.pausar')
+  retomar() {
+    return this.controlador.retomar();
+  }
+}

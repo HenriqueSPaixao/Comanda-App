@@ -26,7 +26,7 @@ const VALIDADE_DO_CACHE_MS = 60_000;
  * Middleware que descobre o restaurante pelo endereço (RF-39) e põe no contexto
  * da requisição. O Caddy repassa o endereço original em Host / X-Forwarded-Host.
  */
-export function criarResolvedorDeTenant(busca: BuscaDeTenantPorDominio) {
+export function criarResolvedorDeTenant(busca: BuscaDeTenantPorDominio, hostDoConsole?: string) {
   const cache = new Map<string, { tenant: TenantResolvido | undefined; ate: number }>();
 
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -37,6 +37,12 @@ export function criarResolvedorDeTenant(busca: BuscaDeTenantPorDominio) {
     const idDoWebhook = CAMINHO_DO_WEBHOOK.exec(req.path)?.[1]?.toLowerCase();
     const cabecalho = String(req.headers['x-forwarded-host'] ?? req.headers.host ?? '');
     const dominio = (cabecalho.split(',')[0] ?? '').trim().split(':')[0]?.toLowerCase() ?? '';
+    // Console do provedor (rodada 6, parte 2): não é de nenhuma loja, e só no endereço dele.
+    if (req.path.startsWith('/api/console/')) {
+      if (hostDoConsole && dominio === hostDoConsole) next();
+      else res.status(404).json({ codigo: 'NAO_ENCONTRADO', mensagem: 'Não encontrado.' });
+      return;
+    }
     const chave = idDoWebhook ? `id:${idDoWebhook}` : dominio;
 
     let tenant: TenantResolvido | undefined;

@@ -23,9 +23,22 @@ export interface ResumoDoItem {
   foto?: string;
   disponivel: boolean;
   admiteMeioAMeio: boolean;
-  opcoes: { id: string; nome: string; tipo: TipoDeOpcao; precoCentavos: number }[];
+  opcoes: {
+    id: string;
+    nome: string;
+    tipo: TipoDeOpcao;
+    precoCentavos: number;
+    /** Só no tamanho que uma promoção valendo agora baixou (RF-82). */
+    precoPromocionalCentavos?: number;
+  }[];
   /** Ids das etiquetas da loja marcadas no item (RF-83). */
   etiquetas: string[];
+  /** Preço "a partir de" com promoção, quando uma promoção valendo agora o baixa (RF-82). */
+  precoPromocionalCentavos?: number;
+  /** Selos das promoções valendo agora: "Promoção", "2ª pizza −50%". */
+  selosDePromocao?: string[];
+  /** Nomes das promoções valendo agora para o item ("Terça da pizza"). */
+  promocoes?: string[];
 }
 
 export interface EstadoDoItem {

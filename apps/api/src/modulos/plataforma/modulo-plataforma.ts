@@ -1,19 +1,56 @@
-import { Module } from '@nestjs/common';
+import { Global, Module } from '@nestjs/common';
+import { VERIFICADOR_DE_SESSAO } from '../../comum/api/acesso';
 import { criarBanco } from '../../comum/infra/banco';
 import { CONFIGURACAO, type Configuracao } from '../../comum/infra/configuracao';
 import { RotasDaPlataforma } from './api/rotas-da-plataforma';
+import { RotasDeAcesso } from './api/rotas-de-acesso';
+import { CONSOLE, GuardaDoConsole, RotasDoConsole } from './api/rotas-do-console';
+import { ControladorDeAcesso } from './aplicacao/controlador-de-acesso';
+import { ControladorDoConsole } from './aplicacao/controlador-do-console';
+import { Cifra } from './infra/cifra';
+import { type BancoDoConsole, RepositorioDoConsole } from './infra/repositorio-do-console';
+import { type BancoDeAcesso, RepositorioDeAcesso } from './infra/repositorio-de-acesso';
 import { type BancoDaPlataforma, RepositorioDeTenants } from './infra/repositorio-de-tenants';
 
+/**
+ * Global: o VerificadorDeSessao fica disponível às rotas de todos os módulos pelo token,
+ * sem import entre módulos (R1), como as Fachadas.
+ */
+@Global()
 @Module({
-  controllers: [RotasDaPlataforma],
+  controllers: [RotasDaPlataforma, RotasDeAcesso, RotasDoConsole],
   providers: [
     {
       provide: RepositorioDeTenants,
-      useFactory: (config: Configuracao) =>
-        new RepositorioDeTenants(criarBanco<BancoDaPlataforma>(config, 'mod_plataforma')),
+      useFactory: (config: Configuracao) => new RepositorioDeTenants(criarBanco<BancoDaPlataforma>(config, 'mod_plataforma')),
       inject: [CONFIGURACAO],
     },
+    {
+      provide: RepositorioDeAcesso,
+      useFactory: (config: Configuracao) => new RepositorioDeAcesso(criarBanco<BancoDeAcesso>(config, 'mod_plataforma')),
+      inject: [CONFIGURACAO],
+    },
+    {
+      provide: ControladorDeAcesso,
+      useFactory: (repositorio: RepositorioDeAcesso) => new ControladorDeAcesso(repositorio),
+      inject: [RepositorioDeAcesso],
+    },
+    { provide: VERIFICADOR_DE_SESSAO, useExisting: ControladorDeAcesso },
+    {
+      // Console do provedor: sem a CHAVE_DO_CONSOLE no ambiente, fica desligado (as rotas respondem 503).
+      provide: CONSOLE,
+      useFactory: (config: Configuracao, acesso: RepositorioDeAcesso) =>
+        config.chaveDoConsole
+          ? new ControladorDoConsole(
+              new RepositorioDoConsole(criarBanco<BancoDoConsole>(config, 'mod_plataforma'), new Cifra(config.chaveDoConsole)),
+              acesso,
+              { dominioDaPlataforma: config.dominioDaPlataforma },
+            )
+          : null,
+      inject: [CONFIGURACAO, RepositorioDeAcesso],
+    },
+    GuardaDoConsole,
   ],
-  exports: [RepositorioDeTenants],
+  exports: [RepositorioDeTenants, VERIFICADOR_DE_SESSAO],
 })
 export class ModuloPlataforma {}

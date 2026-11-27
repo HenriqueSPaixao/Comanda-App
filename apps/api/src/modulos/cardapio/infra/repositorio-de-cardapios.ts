@@ -1,12 +1,14 @@
-import type { Kysely, Transaction } from 'kysely';
+import type { ColumnType, Kysely, Transaction } from 'kysely';
 import { emTransacaoDoTenant, tenantAtual } from '../../../comum/infra/contexto-do-tenant';
 import { ConflitoDeVersao, NaoEncontrado } from '../../../comum/infra/erros';
 import { quantiaDoBanco, quantiaParaBanco } from '../../../comum/infra/numeric';
 import { Cardapio, type RegraMeioAMeio } from '../dominio/cardapio';
 import { CategoriaDeCardapio } from '../dominio/categoria-de-cardapio';
+import { Combo, type GrupoDoCombo } from '../dominio/combo';
 import { Etiqueta } from '../dominio/etiqueta';
 import { ItemDeCardapio } from '../dominio/item-de-cardapio';
 import { OpcaoDeCustomizacao, type TipoDeOpcao } from '../dominio/opcao-de-customizacao';
+import { type FormaDoDesconto, Promocao, type TipoDePromocao, type Vigencia } from '../dominio/promocao';
 
 interface TabelaCardapio {
   id: string;
@@ -57,6 +59,33 @@ interface TabelaItemEtiqueta {
   etiqueta_id: string;
   tenant_id: string;
 }
+interface TabelaCombo {
+  id: string;
+  tenant_id: string;
+  cardapio_id: string;
+  nome: string;
+  descricao: string | null;
+  foto_url: string | null;
+  preco: string;
+  grupos: ColumnType<GrupoDoCombo[], string, string>;
+  vigencia: ColumnType<Vigencia, string, string>;
+  ativo: boolean;
+}
+interface TabelaPromocao {
+  id: string;
+  tenant_id: string;
+  cardapio_id: string;
+  nome: string;
+  tipo: TipoDePromocao;
+  forma: FormaDoDesconto | null;
+  valor: number | null;
+  a_partir_de_centavos: number | null;
+  tamanho: string | null;
+  alvo: ColumnType<{ idsCategorias: string[]; idsItens: string[]; idsCombos?: string[] }, string, string>;
+  vigencia: ColumnType<Vigencia, string, string>;
+  acumula: boolean;
+  ativa: boolean;
+}
 
 export interface BancoDoCardapio {
   'cardapio.cardapio': TabelaCardapio;
@@ -66,11 +95,16 @@ export interface BancoDoCardapio {
   'cardapio.item_opcao': TabelaItemOpcao;
   'cardapio.etiqueta': TabelaEtiqueta;
   'cardapio.item_etiqueta': TabelaItemEtiqueta;
+  'cardapio.promocao': TabelaPromocao;
+  'cardapio.combo': TabelaCombo;
+  'cardapio.inbox': { evento_id: string; consumidor: string };
 }
 
 /** Operações do repositório dentro de uma transação já ligada ao restaurante. */
 export interface SessaoDoCardapio {
   existe(): Promise<boolean>;
+  /** Inbox (artefato 19, regra 5): falso se o evento já foi processado por este consumidor. */
+  registrarNaInbox(idEvento: string, consumidor: string): Promise<boolean>;
   obter(): Promise<Cardapio>;
   salvar(cardapio: Cardapio): Promise<void>;
 }
@@ -90,6 +124,10 @@ export class RepositorioDeCardapios {
     return emTransacaoDoTenant(this.db, (trx) =>
       fn({
         existe: () => this.existe(trx),
+        registrarNaInbox: async (idEvento, consumidor) => {
+          const r = await trx.insertInto('cardapio.inbox').values({ evento_id: idEvento, consumidor }).onConflict((oc) => oc.doNothing()).executeTakeFirst();
+          return (r.numInsertedOrUpdatedRows ?? 0n) > 0n;
+        },
         obter: () => this.obter(trx),
         salvar: (c) => this.salvar(trx, c),
       }),
@@ -105,7 +143,7 @@ export class RepositorioDeCardapios {
     const c = await trx.selectFrom('cardapio.cardapio').selectAll().executeTakeFirst();
     if (!c) throw new NaoEncontrado('CARDAPIO_INEXISTENTE', 'Esta loja ainda não tem cardápio.');
 
-    const [categorias, itens, opcoes, admissoes, etiquetas, marcas] = await Promise.all([
+    const [categorias, itens, opcoes, admissoes, etiquetas, marcas, promocoes, combos] = await Promise.all([
       trx.selectFrom('cardapio.categoria').selectAll().where('cardapio_id', '=', c.id).execute(),
       trx
         .selectFrom('cardapio.item_cardapio as i')
@@ -118,6 +156,8 @@ export class RepositorioDeCardapios {
       trx.selectFrom('cardapio.item_opcao').selectAll().execute(),
       trx.selectFrom('cardapio.etiqueta').selectAll().where('cardapio_id', '=', c.id).orderBy('id').execute(),
       trx.selectFrom('cardapio.item_etiqueta').selectAll().orderBy('etiqueta_id').execute(),
+      trx.selectFrom('cardapio.promocao').selectAll().where('cardapio_id', '=', c.id).orderBy('id').execute(),
+      trx.selectFrom('cardapio.combo').selectAll().where('cardapio_id', '=', c.id).orderBy('id').execute(),
     ]);
     const etiquetasDoItem = new Map<string, string[]>();
     for (const m of marcas) etiquetasDoItem.set(m.item_id, [...(etiquetasDoItem.get(m.item_id) ?? []), m.etiqueta_id]);
@@ -146,6 +186,33 @@ export class RepositorioDeCardapios {
       regraMeioAMeio: c.regra_meio_a_meio,
       opcoes: [...opcoesPorId.values()],
       etiquetas: etiquetas.map((e) => Etiqueta.reconstituir(e.id, e.nome)),
+      combos: combos.map((k) =>
+        Combo.reconstituir(k.id, {
+          nome: k.nome,
+          precoCentavos: quantiaDoBanco(k.preco).centavos,
+          grupos: k.grupos,
+          vigencia: k.vigencia,
+          ativo: k.ativo,
+          ...(k.descricao ? { descricao: k.descricao } : {}),
+          ...(k.foto_url ? { foto: k.foto_url } : {}),
+        }),
+      ),
+      promocoes: promocoes.map((p) =>
+        Promocao.reconstituir(p.id, {
+          nome: p.nome,
+          tipo: p.tipo,
+          idsCategorias: p.alvo.idsCategorias,
+          idsItens: p.alvo.idsItens,
+          idsCombos: p.alvo.idsCombos ?? [],
+          vigencia: p.vigencia,
+          acumula: p.acumula,
+          ativa: p.ativa,
+          ...(p.forma ? { forma: p.forma } : {}),
+          ...(p.valor !== null ? { valor: p.valor } : {}),
+          ...(p.a_partir_de_centavos !== null ? { aPartirDeCentavos: p.a_partir_de_centavos } : {}),
+          ...(p.tamanho ? { tamanho: p.tamanho } : {}),
+        }),
+      ),
       categorias: categorias.map((cat) =>
         CategoriaDeCardapio.reconstituir({
           id: cat.id,
@@ -231,6 +298,50 @@ export class RepositorioDeCardapios {
         .execute();
     }
 
+    // Promoções: as apagadas saem do banco; as outras entram ou são atualizadas.
+    const promocoes = cardapio.todasAsPromocoes;
+    const apagadas = trx.deleteFrom('cardapio.promocao').where('cardapio_id', '=', cardapio.id);
+    await (promocoes.length > 0 ? apagadas.where('id', 'not in', promocoes.map((p) => p.id)) : apagadas).execute();
+    if (promocoes.length > 0) {
+      await trx
+        .insertInto('cardapio.promocao')
+        .values(
+          promocoes.map((p) => {
+            const e = p.estado();
+            return {
+              id: p.id,
+              tenant_id: idTenant,
+              cardapio_id: cardapio.id,
+              nome: e.nome,
+              tipo: e.tipo,
+              forma: e.forma ?? null,
+              valor: e.valor ?? null,
+              a_partir_de_centavos: e.aPartirDeCentavos ?? null,
+              tamanho: e.tamanho ?? null,
+              alvo: JSON.stringify({ idsCategorias: e.idsCategorias, idsItens: e.idsItens, idsCombos: e.idsCombos ?? [] }),
+              vigencia: JSON.stringify(e.vigencia),
+              acumula: e.acumula,
+              ativa: e.ativa,
+            };
+          }),
+        )
+        .onConflict((oc) =>
+          oc.column('id').doUpdateSet((eb) => ({
+            nome: eb.ref('excluded.nome'),
+            tipo: eb.ref('excluded.tipo'),
+            forma: eb.ref('excluded.forma'),
+            valor: eb.ref('excluded.valor'),
+            a_partir_de_centavos: eb.ref('excluded.a_partir_de_centavos'),
+            tamanho: eb.ref('excluded.tamanho'),
+            alvo: eb.ref('excluded.alvo'),
+            vigencia: eb.ref('excluded.vigencia'),
+            acumula: eb.ref('excluded.acumula'),
+            ativa: eb.ref('excluded.ativa'),
+          })),
+        )
+        .execute();
+    }
+
     const categorias = cardapio.todasAsCategorias;
     if (categorias.length > 0) {
       await trx
@@ -298,6 +409,44 @@ export class RepositorioDeCardapios {
         item.etiquetas.map((idEtiqueta) => ({ item_id: item.id, etiqueta_id: idEtiqueta, tenant_id: idTenant })),
       );
       if (marcas.length > 0) await trx.insertInto('cardapio.item_etiqueta').values(marcas).execute();
+    }
+
+    // Combos: os apagados saem do banco; os outros entram ou são atualizados.
+    const combos = cardapio.todosOsCombos;
+    const removidos = trx.deleteFrom('cardapio.combo').where('cardapio_id', '=', cardapio.id);
+    await (combos.length > 0 ? removidos.where('id', 'not in', combos.map((k) => k.id)) : removidos).execute();
+    if (combos.length > 0) {
+      await trx
+        .insertInto('cardapio.combo')
+        .values(
+          combos.map((k) => {
+            const e = k.copiaDoEstado();
+            return {
+              id: k.id,
+              tenant_id: idTenant,
+              cardapio_id: cardapio.id,
+              nome: e.nome,
+              descricao: e.descricao ?? null,
+              foto_url: e.foto ?? null,
+              preco: quantiaParaBanco(k.preco),
+              grupos: JSON.stringify(e.grupos),
+              vigencia: JSON.stringify(e.vigencia),
+              ativo: e.ativo,
+            };
+          }),
+        )
+        .onConflict((oc) =>
+          oc.column('id').doUpdateSet((eb) => ({
+            nome: eb.ref('excluded.nome'),
+            descricao: eb.ref('excluded.descricao'),
+            foto_url: eb.ref('excluded.foto_url'),
+            preco: eb.ref('excluded.preco'),
+            grupos: eb.ref('excluded.grupos'),
+            vigencia: eb.ref('excluded.vigencia'),
+            ativo: eb.ref('excluded.ativo'),
+          })),
+        )
+        .execute();
     }
   }
 

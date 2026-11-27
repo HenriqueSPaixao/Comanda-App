@@ -46,3 +46,20 @@ describe('Pagamento — dinheiro (UC17, CO-06)', () => {
     expect(() => pg.registrarRecebimento(reais(50), Quantia.ZERO, agora)).toThrow(/menor/);
   });
 });
+
+describe('Pagamento — lançamento manual (UC06, RF-42, RF-84)', () => {
+  it('Pix já pago na chave da loja nasce aprovado: o balcão conferiu o comprovante', () => {
+    const pg = Pagamento.criar('pedido-3', reais(49), 'PixManual', undefined, agora);
+    expect(pg.status).toBe('Aprovado');
+    expect(pg.comoCobranca().status).toBe('Aprovado');
+    expect(() => pg.aprovar(agora)).toThrow(/Pix/);
+  });
+
+  it('cartão na entrega é recebido pelo valor exato, sem troco', () => {
+    const pg = Pagamento.criar('pedido-4', reais(49), 'CartaoNaEntrega');
+    expect(pg.status).toBe('PendenteRecebimento');
+    expect(() => pg.registrarRecebimento(reais(50), reais(1), agora)).toThrow(/cartão/);
+    expect(pg.registrarRecebimento(reais(49), Quantia.ZERO, agora)).toBe(true);
+    expect(pg.status).toBe('Recebido');
+  });
+});

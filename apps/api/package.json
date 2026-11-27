@@ -8,7 +8,7 @@
     "test:observar": "vitest",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test:integracao": "vitest run --mode integracao",
-    "construir": "esbuild src/main.ts src/ferramentas/migrar.ts --bundle --platform=node --format=esm --target=node24 --packages=external --tsconfig=tsconfig.json --outdir=dist",
+    "construir": "esbuild src/main.ts src/ferramentas/migrar.ts src/ferramentas/provedor.ts --bundle --platform=node --format=esm --target=node24 --packages=external --tsconfig=tsconfig.json --outdir=dist",
     "dev": "tsx watch --env-file=../../.env src/main.ts"
   },
   "dependencies": {
@@ -16,10 +16,13 @@
     "@nestjs/common": "^12.5.1",
     "@nestjs/core": "^12.5.1",
     "@nestjs/platform-express": "^12.5.1",
+    "@nestjs/platform-socket.io": "12.5.1",
+    "@nestjs/websockets": "12.5.1",
     "kysely": "^0.29.9",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.2"
+    "rxjs": "^7.8.2",
+    "socket.io": "4.8.4"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",

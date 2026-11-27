@@ -3,14 +3,18 @@
 // Dinheiro sempre em centavos (inteiro), para não perder precisão.
 
 export type TipoDePedido = 'Entrega' | 'Retirada';
-export type FormaDePagamento = 'Pix' | 'Dinheiro';
+/**
+ * Glossário (artefato 02): Pix pelo gateway; PixManual = já pago na chave da loja e
+ * conferido pelo balcão (RF-42); CartaoNaEntrega = crédito ou débito na maquininha (RF-84).
+ */
+export type FormaDePagamento = 'Pix' | 'Dinheiro' | 'PixManual' | 'CartaoNaEntrega';
 export type StatusDoPagamento =
   | 'Pendente'
   | 'Aprovado'
   | 'PendenteRecebimento'
   | 'Recebido'
   | 'Expirado';
-export type TipoDeBaixa = 'JaPagoOnline' | 'RecebidoDinheiro';
+export type TipoDeBaixa = 'JaPagoOnline' | 'RecebidoDinheiro' | 'RecebidoCartao';
 
 // ---- Cardápio → Pedidos (cotar, DC-08) -------------------------------------
 
@@ -20,15 +24,64 @@ export interface OpcaoAplicada {
   precoCobradoCentavos: number;
 }
 
+/** Promoção da loja que baixou o preço de um item (RF-82). */
+export interface PromocaoAplicada {
+  id: string;
+  nome: string;
+  /** Marcada pela loja para somar com as outras (opções avançadas). */
+  acumula: boolean;
+}
+
 export interface ItemCotado {
   idItem: string;
   nome: string;
   /** Meio a meio: o 2º sabor é outro item do cardápio. */
   idSegundoSabor?: string;
   nomeSegundoSabor?: string;
-  /** Preço de uma unidade, já com tamanho, meio a meio e acréscimos. */
+  /** Preço de uma unidade, já com tamanho, meio a meio, promoções e acréscimos. */
   precoUnitarioCentavos: number;
+  /** Preço da unidade antes da borda e dos extras: é sobre ele que vale a 2ª pizza. */
+  precoBaseCentavos: number;
+  /** Só quando uma promoção baixou o preço: o preço da unidade sem a promoção. */
+  precoSemPromocaoCentavos?: number;
+  /** Só quando uma promoção baixou o preço. */
+  promocoes?: PromocaoAplicada[];
   opcoesAplicadas: OpcaoAplicada[];
+  /** Só no combo (RF-81): o que o cliente escolheu em cada grupo. `idItem` é o id do combo. */
+  componentes?: ComponenteDoCombo[];
+}
+
+/** Item escolhido dentro do combo, como a sacola e a cozinha mostram. */
+export interface ComponenteDoCombo {
+  /** "Calabresa / Guadalupe (Grande)". */
+  nome: string;
+  /** Borda e extras: "Catupiry". */
+  detalhes: string[];
+}
+
+/** Uma escolha do cliente num grupo do combo (LJ-02). */
+export interface EscolhaNoCombo {
+  idGrupo: string;
+  idItem: string;
+  idSegundoSabor?: string;
+  /** Borda e extras do item; o tamanho vem do grupo. */
+  idsOpcoes: string[];
+}
+
+/** 2ª pizza com desconto valendo agora: o desconto vai na mais barata de cada par. */
+export interface SegundaPizzaDoPedido extends PromocaoAplicada {
+  /** Itens que contam como pizza para formar os pares. */
+  idsItens: string[];
+  forma: 'Percentual' | 'ValorFixo';
+  /** Percentual inteiro (50 = 50%) ou centavos. */
+  valor: number;
+}
+
+/** Promoções que valem sobre o pedido inteiro, e não sobre um item (RF-82). */
+export interface PromocoesDoPedido {
+  segundaPizza: SegundaPizzaDoPedido[];
+  /** A de menor valor mínimo, quando há mais de uma valendo. */
+  entregaGratis?: { id: string; nome: string; aPartirDeCentavos: number };
 }
 
 // ---- Pagamentos → Pedidos (solicitarCobranca, DC-16) ------------------------
@@ -62,6 +115,13 @@ export interface DadosDaComanda {
 
 // ---- Pedidos → Entregas (obterResumoParaEntrega, DC-22) ---------------------
 
+/** Ponto de entrega (RF-78): coordenadas do lugar e a precisão do aparelho, em metros. */
+export interface PontoNoMapa {
+  latitude: number;
+  longitude: number;
+  precisaoM?: number;
+}
+
 export interface ResumoParaEntrega {
   idPedido: string;
   idPagamento: string;
@@ -73,6 +133,10 @@ export interface ResumoParaEntrega {
   forma: FormaDePagamento;
   valorACobrarCentavos: number;
   trocoParaCentavos?: number;
+  /** Cartão na entrega: o entregador leva a maquininha nesta modalidade. */
+  cartao?: 'Credito' | 'Debito';
+  /** Onde entregar, quando o cliente marcou (RF-80): a rota vai até o ponto. */
+  ponto?: PontoNoMapa;
 }
 
 // ---- Eventos (artefato 16 §3.4) ---------------------------------------------
@@ -92,18 +156,21 @@ export type TenantProvisionado = Evento<
 export type PedidoAptoParaProducao = Evento<'PedidoAptoParaProducao', DadosDaComanda>;
 export type PagamentoAprovado = Evento<'PagamentoAprovado', { idPedido: string }>;
 export type PedidoPronto = Evento<'PedidoPronto', { idPedido: string }>;
-export type EntregaIniciada = Evento<'EntregaIniciada', { idPedido: string }>;
+/** O entregador tocou em "Saí para entrega" (UC17). O id da entrega separa um reenvio do anterior. */
+export type EntregaIniciada = Evento<'EntregaIniciada', { idPedido: string; idEntrega: string }>;
 export type EntregaConcluida = Evento<
   'EntregaConcluida',
   {
     idPedido: string;
+    idEntrega: string;
     idPagamento: string;
     tipoBaixa: TipoDeBaixa;
     valorRecebidoCentavos: number;
     trocoCentavos: number;
   }
 >;
-export type EntregaMalSucedida = Evento<'EntregaMalSucedida', { idPedido: string; motivo: string }>;
+/** "Não consegui entregar": o pedido volta à fila com o motivo (decisão de 25/11/2026). */
+export type EntregaMalSucedida = Evento<'EntregaMalSucedida', { idPedido: string; idEntrega: string; motivo: string }>;
 /**
  * Cliente retirou no balcão o pedido de retirada (decisões de 16 e 17/11/2026).
  * No dinheiro, leva o valor recebido e o troco, que Pagamentos registra.

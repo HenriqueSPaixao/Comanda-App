@@ -1,15 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ErroDaApi, type StatusDoPedido, type VisaoDoPedido, api, reais } from '../api';
+import { ErroDaApi, type VisaoDoPedido, api, reais } from '../api';
+import { textoDoTempo } from '../regras/loja';
+import { mostraEstimativa, situacaoParaOCliente } from '../regras/situacao-do-pedido';
+import { acompanhar } from '../tempo-real';
 
-const SITUACAO: Record<StatusDoPedido, { texto: string; tom: 'neutro' | 'marca' | 'destaque' | 'sucesso' | 'forte' }> = {
-  EmMontagem: { texto: 'Em montagem', tom: 'neutro' },
-  AguardandoPagamento: { texto: 'Aguardando pagamento', tom: 'destaque' },
-  EmProducao: { texto: 'Pedido confirmado', tom: 'sucesso' },
-  Pronto: { texto: 'Pronto', tom: 'sucesso' },
-  SaiuParaEntrega: { texto: 'Saiu para entrega', tom: 'marca' },
-  Entregue: { texto: 'Entregue', tom: 'sucesso' },
-  Cancelado: { texto: 'Cancelado', tom: 'forte' },
-};
 
 interface Props {
   idPedido: string;
@@ -39,10 +33,12 @@ export function PedidoConfirmado({ idPedido, inicial, onNovoPedido }: Props) {
     if (!inicial) void carregar();
   }, [carregar, inicial]);
 
+  // Tempo real (rodada 4): Pix aprovado, em preparo e pronto chegam na hora. A releitura
+  // periódica fica de reserva, mais curta enquanto o Pix não é confirmado.
+  useEffect(() => acompanhar({ pedido: idPedido }, () => void carregar()), [idPedido, carregar]);
+
   useEffect(() => {
-    // Sem tempo real até a rodada 4: enquanto o Pix não é confirmado, relê a cada 4 s;
-    // depois, a cada 15 s.
-    const intervalo = window.setInterval(() => void carregar(), aguardandoPix ? 4_000 : 15_000);
+    const intervalo = window.setInterval(() => void carregar(), aguardandoPix ? 10_000 : 60_000);
     return () => window.clearInterval(intervalo);
   }, [carregar, aguardandoPix]);
 
@@ -59,7 +55,7 @@ export function PedidoConfirmado({ idPedido, inicial, onNovoPedido }: Props) {
     );
   }
 
-  const situacao = SITUACAO[pedido.status];
+  const situacao = situacaoParaOCliente(pedido);
   const pix = pedido.status === 'AguardandoPagamento' ? pedido.cobranca : undefined;
 
   async function simularPagamento() {
@@ -94,12 +90,8 @@ export function PedidoConfirmado({ idPedido, inicial, onNovoPedido }: Props) {
             {situacao.texto}
           </C.Selo>
           <h1 className="titulo-1 confirmado__numero">Pedido nº {pedido.numero}</h1>
-          {pedido.tempoEstimadoMin ? (
-            <p className="corpo">
-              {pedido.tipo === 'Retirada'
-                ? `Fica pronto para retirar em cerca de ${pedido.tempoEstimadoMin} min.`
-                : `Fica pronto em cerca de ${pedido.tempoEstimadoMin} min, mais o caminho até você.`}
-            </p>
+          {pedido.tempoEstimadoMin && mostraEstimativa(pedido) ? (
+            <p className="corpo">{textoDoTempo(pedido.tipo ?? 'Entrega', pedido.tempoEstimadoMin, pedido.tempoIncluiCaminho === true)}</p>
           ) : null}
         </section>
 
@@ -149,12 +141,23 @@ export function PedidoConfirmado({ idPedido, inicial, onNovoPedido }: Props) {
                     {l.quantidade}× {l.nome}
                   </span>
                   {l.opcoes.length ? <span className="legenda texto-suave">{l.opcoes.join(' · ')}</span> : null}
+                  {l.componentes?.map((c, i) => (
+                    <span key={i} className="legenda texto-suave">
+                      {c}
+                    </span>
+                  ))}
                 </div>
                 <span className="preco">{reais(l.subtotalCentavos)}</span>
               </li>
             ))}
           </ul>
           <dl>
+            {pedido.descontos.map((d) => (
+              <div key={d.nome} className="sacola__desconto">
+                <dt className="corpo">{d.nome}</dt>
+                <dd className="preco">−{reais(d.valorCentavos)}</dd>
+              </div>
+            ))}
             {pedido.taxaEntregaCentavos > 0 ? (
               <div>
                 <dt className="corpo">Entrega</dt>

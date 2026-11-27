@@ -56,6 +56,18 @@ export function booleano(corpo: Record<string, unknown>, campo: string): boolean
   return valor;
 }
 
+export function listaDeInteiros(corpo: Record<string, unknown>, campo: string): number[] {
+  const valor = corpo[campo] ?? [];
+  if (!Array.isArray(valor) || valor.some((v) => typeof v !== 'number' || !Number.isInteger(v))) {
+    throw new ErroDeEntrada(campo, `O campo ${campo} deve ser uma lista de números inteiros.`);
+  }
+  return valor as number[];
+}
+
+export function booleanoOpcional(corpo: Record<string, unknown>, campo: string): boolean | undefined {
+  return corpo[campo] === undefined || corpo[campo] === null ? undefined : booleano(corpo, campo);
+}
+
 export function listaDeTextos(corpo: Record<string, unknown>, campo: string): string[] {
   const valor = corpo[campo] ?? [];
   if (!Array.isArray(valor) || valor.some((v) => typeof v !== 'string')) {

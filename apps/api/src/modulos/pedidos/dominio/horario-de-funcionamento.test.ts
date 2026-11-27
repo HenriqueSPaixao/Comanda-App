@@ -46,7 +46,7 @@ describe('HorarioDeFuncionamento (RF-29)', () => {
 });
 
 describe('Loja — horário na confirmação (R9.1)', () => {
-  const coca: ItemCotado = { idItem: 'item-coca', nome: 'Coca-Cola 2 L', precoUnitarioCentavos: 1200, opcoesAplicadas: [] };
+  const coca: ItemCotado = { idItem: 'item-coca', nome: 'Coca-Cola 2 L', precoUnitarioCentavos: 1200, precoBaseCentavos: 1200, opcoesAplicadas: [] };
 
   function pedidoDeRetirada(loja: Loja, agora: Date) {
     const pedido = loja.novoPedido(agora);

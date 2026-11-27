@@ -1,10 +1,20 @@
 import { Module } from '@nestjs/common';
+import { BUSCA_DE_TENANT, GatewayTempoReal } from './comum/api/gateway-tempo-real';
 import { ModuloComum } from './comum/modulo-comum';
 import { ModuloCardapio } from './modulos/cardapio/modulo-cardapio';
+import { ModuloCozinha } from './modulos/cozinha/modulo-cozinha';
+import { ModuloEntregas } from './modulos/entregas/modulo-entregas';
 import { ModuloPagamentos } from './modulos/pagamentos/modulo-pagamentos';
 import { ModuloPedidos } from './modulos/pedidos/modulo-pedidos';
+import { RepositorioDeTenants } from './modulos/plataforma/infra/repositorio-de-tenants';
 import { ModuloPlataforma } from './modulos/plataforma/modulo-plataforma';
 
-/** Monólito modular (DA-02): os módulos do Ciclo 1 entram aqui conforme as rodadas avançam. */
-@Module({ imports: [ModuloComum, ModuloPlataforma, ModuloCardapio, ModuloPagamentos, ModuloPedidos] })
+/**
+ * Monólito modular (DA-02): os módulos do Ciclo 1 entram aqui conforme as rodadas avançam.
+ * O gateway de tempo real acha o restaurante pela Plataforma, como o resolvedor do HTTP.
+ */
+@Module({
+  imports: [ModuloComum, ModuloPlataforma, ModuloCardapio, ModuloPagamentos, ModuloPedidos, ModuloCozinha, ModuloEntregas],
+  providers: [{ provide: BUSCA_DE_TENANT, useExisting: RepositorioDeTenants }, GatewayTempoReal],
+})
 export class ModuloRaiz {}

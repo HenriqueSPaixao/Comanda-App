@@ -44,3 +44,10 @@ $RECYCLE.BIN/
 
 # === Gerados no build ===
 apps/web/src/estilos/tokens.gerado.css
+
+# === Saídas do Playwright (rastros e capturas dos testes que falham) ===
+apps/web/test-results/
+apps/web/playwright-report/
+apps/web/blob-report/
+# Sessão do gestor local que os testes de navegador usam (cookie de login)
+apps/web/e2e/.sessao/

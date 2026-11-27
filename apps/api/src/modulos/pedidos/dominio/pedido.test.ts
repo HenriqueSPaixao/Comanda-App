@@ -11,12 +11,14 @@ const calabresaMedia: ItemCotado = {
   idItem: 'item-calabresa',
   nome: 'Calabresa',
   precoUnitarioCentavos: 4600,
+  precoBaseCentavos: 4600,
   opcoesAplicadas: [{ idOpcao: 'op-media', nome: 'Média', precoCobradoCentavos: 4600 }],
 };
 const coca: ItemCotado = {
   idItem: 'item-coca',
   nome: 'Coca-Cola 2 L',
   precoUnitarioCentavos: 1200,
+  precoBaseCentavos: 1200,
   opcoesAplicadas: [],
 };
 
@@ -295,5 +297,17 @@ describe('Loja — identidade do cabeçalho (LJ-01)', () => {
     for (const capa of ['http://exemplo.com/a.jpg', '//exemplo.com/a.jpg', 'javascript:alert(1)', 'fotos/a.jpg']) {
       expect(() => loja.definirIdentidade({ capa })).toThrow(/caminho do site/);
     }
+  });
+});
+
+describe('Pedido — aba Testes (ambiente local)', () => {
+  it('encerra como Cancelado o pedido de teste no meio do caminho; carrinho e pedido entregue não mudam', () => {
+    const { loja, pedido } = pedidoPronto('Dinheiro');
+    expect(pedido.encerrarParaTeste()).toBe(false); // ainda é carrinho
+    loja.confirmar(pedido, sexta20h);
+    pedido.registrarCobranca({ idPagamento: 'pag-1', status: 'PendenteRecebimento' });
+    expect(pedido.encerrarParaTeste()).toBe(true);
+    expect(pedido.status).toBe('Cancelado');
+    expect(pedido.encerrarParaTeste()).toBe(false);
   });
 });

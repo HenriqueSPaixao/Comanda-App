@@ -22,6 +22,8 @@ const tenantB = { idTenant: novoId(), nome: 'Teste B', dominio: 'b.teste' };
 async function apagar(idTenant: string): Promise<void> {
   await db.transaction().execute(async (trx) => {
     await sql`select set_config('app.tenant_id', ${idTenant}, true)`.execute(trx);
+    await trx.deleteFrom('cardapio.combo').execute();
+    await trx.deleteFrom('cardapio.promocao').execute();
     await trx.deleteFrom('cardapio.item_etiqueta').execute();
     await trx.deleteFrom('cardapio.etiqueta').execute();
     await trx.deleteFrom('cardapio.item_opcao').execute();
@@ -115,5 +117,139 @@ describe('RepositorioDeCardapios no PostgreSQL', () => {
     v = await noA(async (s) => (await s.obter()).visao());
     expect(v.etiquetas).toEqual([{ id: ids.novidade, nome: 'Nova' }]);
     expect(calabresaDe(v)?.etiquetas).toEqual([ids.novidade]);
+  });
+
+  it('promoções: grava vigência e alvo, edita, apaga e cota com o preço promocional', async () => {
+    const noA = <T>(fn: Parameters<typeof repositorio.emTransacao<T>>[0]) =>
+      executarNoTenant(tenantA, () => repositorio.emTransacao(fn));
+    const terca20h = new Date('2026-11-24T20:00:00-03:00');
+
+    const ids = await noA(async (s) => {
+      const c = await s.obter();
+      const pizzas = c.todasAsCategorias.find((cat) => cat.nome === 'Pizzas');
+      const terca = c.cadastrarPromocao({
+        nome: 'Terça da pizza',
+        tipo: 'Preco',
+        forma: 'PrecoFixo',
+        valor: 3900,
+        tamanho: 'Média',
+        idsCategorias: [pizzas?.id ?? ''],
+        idsItens: [],
+        vigencia: { dias: [2], das: '18:00', ate: '23:00', inicio: '2026-11-01' },
+        acumula: false,
+        ativa: true,
+      });
+      const frete = c.cadastrarPromocao({
+        nome: 'Frete grátis',
+        tipo: 'EntregaGratis',
+        aPartirDeCentavos: 8000,
+        idsCategorias: [],
+        idsItens: [],
+        vigencia: { dias: [0, 1, 2, 3, 4, 5, 6] },
+        acumula: false,
+        ativa: true,
+      });
+      await s.salvar(c);
+      return { terca: terca.id, frete: frete.id };
+    });
+
+    const lidas = await noA(async (s) => (await s.obter()).visaoDasPromocoes(terca20h));
+    expect(lidas.map((p) => [p.nome, p.valendoAgora])).toEqual([
+      ['Frete grátis', true],
+      ['Terça da pizza', true],
+    ]);
+    expect(lidas[1]).toMatchObject({ forma: 'PrecoFixo', valor: 3900, tamanho: 'Média', vigencia: { dias: [2], das: '18:00', ate: '23:00', inicio: '2026-11-01' } });
+
+    const cotado = await noA(async (s) => {
+      const c = await s.obter();
+      const calabresa = c.visao().categorias.flatMap((cat) => cat.itens).find((i) => i.nome === 'Calabresa');
+      const media = calabresa?.opcoes.find((o) => o.nome === 'Média');
+      return c.cotar(calabresa?.id ?? '', [media?.id ?? ''], undefined, terca20h);
+    });
+    expect(cotado.precoUnitarioCentavos).toBe(3900);
+    expect(cotado.precoSemPromocaoCentavos).toBe(4600);
+
+    await noA(async (s) => {
+      const c = await s.obter();
+      const [terca] = c.visaoDasPromocoes().filter((p) => p.id === ids.terca);
+      if (terca) c.alterarPromocao(ids.terca, { ...terca, ativa: false });
+      c.removerPromocao(ids.frete);
+      await s.salvar(c);
+    });
+    const depois = await noA(async (s) => (await s.obter()).visaoDasPromocoes(terca20h));
+    expect(depois.map((p) => [p.nome, p.ativa, p.valendoAgora])).toEqual([['Terça da pizza', false, false]]);
+  });
+
+  it('combos: grava os grupos, cota as escolhas com o banco, pausa e apaga', async () => {
+    const noA = <T>(fn: Parameters<typeof repositorio.emTransacao<T>>[0]) =>
+      executarNoTenant(tenantA, () => repositorio.emTransacao(fn));
+    const sexta20h = new Date('2026-11-20T20:00:00-03:00');
+
+    const ids = await noA(async (s) => {
+      const c = await s.obter();
+      const pizzas = c.todasAsCategorias.find((cat) => cat.nome === 'Pizzas');
+      const portuguesa = c.visao().categorias.flatMap((cat) => cat.itens).find((i) => i.nome === 'Portuguesa');
+      const combo = c.cadastrarCombo({
+        nome: 'Dupla média',
+        descricao: 'Duas pizzas médias.',
+        precoCentavos: 8000,
+        grupos: [
+          {
+            nome: 'Pizzas médias',
+            quantidade: 2,
+            idsCategorias: [pizzas?.id ?? ''],
+            idsItens: [],
+            tamanho: 'Média',
+            acrescimos: [{ idItem: portuguesa?.id ?? '', centavos: 500 }],
+          },
+        ],
+        vigencia: { dias: [0, 1, 2, 3, 4, 5, 6], das: '18:00', ate: '00:30' },
+        ativo: true,
+      });
+      await s.salvar(c);
+      return { combo: combo.id, grupo: combo.grupos[0]?.id ?? '', portuguesa: portuguesa?.id ?? '' };
+    });
+
+    const lido = await noA(async (s) => (await s.obter()).visaoDosCombos(sexta20h));
+    expect(lido).toMatchObject([
+      {
+        id: ids.combo,
+        nome: 'Dupla média',
+        precoCentavos: 8000,
+        valendoAgora: true,
+        vigencia: { das: '18:00', ate: '00:30' },
+        grupos: [{ id: ids.grupo, quantidade: 2, tamanho: 'Média', acrescimos: [{ idItem: ids.portuguesa, centavos: 500 }] }],
+      },
+    ]);
+
+    const cotado = await noA(async (s) => {
+      const c = await s.obter();
+      const calabresa = c.visao().categorias.flatMap((cat) => cat.itens).find((i) => i.nome === 'Calabresa');
+      return c.cotarCombo(
+        ids.combo,
+        [
+          { idGrupo: ids.grupo, idItem: calabresa?.id ?? '', idsOpcoes: [] },
+          { idGrupo: ids.grupo, idItem: ids.portuguesa, idsOpcoes: [] },
+        ],
+        sexta20h,
+      );
+    });
+    expect(cotado.precoUnitarioCentavos).toBe(8500);
+    expect(cotado.componentes?.map((k) => k.nome)).toEqual(['Calabresa (Média)', 'Portuguesa (Média)']);
+
+    await noA(async (s) => {
+      const c = await s.obter();
+      const [combo] = c.visaoDosCombos();
+      if (combo) c.alterarCombo(ids.combo, { ...combo, ativo: false });
+      await s.salvar(c);
+    });
+    expect((await noA(async (s) => (await s.obter()).visao(sexta20h))).combos).toEqual([]);
+
+    await noA(async (s) => {
+      const c = await s.obter();
+      c.removerCombo(ids.combo);
+      await s.salvar(c);
+    });
+    expect(await noA(async (s) => (await s.obter()).visaoDosCombos())).toEqual([]);
   });
 });

@@ -8,7 +8,12 @@ import { PAPEIS_DO_BANCO, lerConfiguracao, variavelDaSenha } from '../comum/infr
 import { type BancoDoCardapio, RepositorioDeCardapios } from '../modulos/cardapio/infra/repositorio-de-cardapios';
 import { type BancoDePedidos, RepositorioDePedidos } from '../modulos/pedidos/infra/repositorio-de-pedidos';
 import { type BancoDaPlataforma, RepositorioDeTenants } from '../modulos/plataforma/infra/repositorio-de-tenants';
+import { type BancoDeAcesso } from '../modulos/plataforma/infra/repositorio-de-acesso';
 import { carregarForneria } from './carga-inicial-forneria';
+import { garantirGestorInicial } from './gestor-inicial';
+import { garantirProvedorInicial } from './provedor-inicial';
+import { Cifra } from '../modulos/plataforma/infra/cifra';
+import { type BancoDoConsole } from '../modulos/plataforma/infra/repositorio-do-console';
 
 /**
  * Prepara o banco antes da API subir:
@@ -83,6 +88,20 @@ async function migrar(): Promise<void> {
       if (fotosNovas > 0) console.log(`${fotosNovas} fotos de demonstração aplicadas`);
       if (lojaCriada) console.log('loja da Forneria criada com regras de entrega provisórias');
       else if (identidadeAplicada) console.log('capa e logo aplicados no cabeçalho da loja');
+
+      // Rodada 6: o gestor local, para entrar no painel. A senha nunca vai para o log.
+      const emailDoGestor = process.env.GESTOR_INICIAL_EMAIL?.trim();
+      const senhaDoGestor = process.env.GESTOR_INICIAL_SENHA;
+      const forneria = await tenants.porDominio(dominio);
+      if (emailDoGestor && senhaDoGestor && forneria) {
+        const acesso = criarBanco<BancoDeAcesso>(config, 'mod_plataforma');
+        try {
+          const criado = await garantirGestorInicial(acesso, { idTenant: forneria.id, nome: forneria.nome, dominio }, emailDoGestor, senhaDoGestor);
+          console.log(criado ? `gestor inicial criado: ${emailDoGestor}` : `gestor inicial já existe: ${emailDoGestor}`);
+        } finally {
+          await acesso.destroy();
+        }
+      }
     } finally {
       await tenants.onApplicationShutdown();
       await cardapios.onApplicationShutdown();
@@ -91,7 +110,24 @@ async function migrar(): Promise<void> {
   }
 }
 
-migrar().catch((erro: unknown) => {
-  console.error('falha ao preparar o banco:', erro);
-  process.exit(1);
-});
+/** Ambiente local: o provedor do .env, com o app autenticador já ligado (a senha nunca vai para o log). */
+async function provedorLocal(config: ReturnType<typeof lerConfiguracao>): Promise<void> {
+  const email = process.env.PROVEDOR_INICIAL_EMAIL?.trim();
+  const senha = process.env.PROVEDOR_INICIAL_SENHA;
+  const segredo = process.env.PROVEDOR_INICIAL_SEGREDO?.trim();
+  if (!config.ambienteLocal || !config.chaveDoConsole || !email || !senha || !segredo) return;
+  const db = criarBanco<BancoDoConsole>(config, 'mod_plataforma');
+  try {
+    const criado = await garantirProvedorInicial(db, new Cifra(config.chaveDoConsole), { email, senha, segredo });
+    console.log(criado ? `provedor local criado: ${email}` : `provedor local já existe: ${email}`);
+  } finally {
+    await db.destroy();
+  }
+}
+
+migrar()
+  .then(() => provedorLocal(lerConfiguracao()))
+  .catch((erro: unknown) => {
+    console.error('falha ao preparar o banco:', erro);
+    process.exit(1);
+  });

@@ -1,23 +1,16 @@
 import { type Kysely, sql } from 'kysely';
 import type { BuscaDeTenantPorDominio, TenantResolvido } from '../../../comum/api/resolvedor-de-tenant';
 import type { Tenant } from '../dominio/tenant';
+import { type TabelaContaDeAcesso, gravarContas } from './contas';
 
 interface TabelaTenant {
   id: string;
   nome: string;
+  contratante: string;
   documento: string;
   dominio: string;
   status: 'Ativo' | 'Suspenso';
   data_cadastro: Date;
-}
-
-interface TabelaContaDeAcesso {
-  id: string;
-  tenant_id: string;
-  email: string;
-  papel: string;
-  hash_senha: string;
-  trocar_no_proximo_acesso: boolean;
 }
 
 export interface BancoDaPlataforma {
@@ -60,6 +53,7 @@ export class RepositorioDeTenants implements BuscaDeTenantPorDominio {
         .values({
           id: tenant.id,
           nome: tenant.nome,
+          contratante: tenant.contratante,
           documento: tenant.documento.valor,
           dominio: tenant.dominio,
           status: tenant.status,
@@ -69,25 +63,7 @@ export class RepositorioDeTenants implements BuscaDeTenantPorDominio {
           oc.column('id').doUpdateSet((eb) => ({ nome: eb.ref('excluded.nome'), status: eb.ref('excluded.status') })),
         )
         .execute();
-      for (const conta of tenant.contasDeAcesso) {
-        await trx
-          .insertInto('plataforma.conta_acesso')
-          .values({
-            id: conta.id,
-            tenant_id: tenant.id,
-            email: conta.email,
-            papel: conta.papel,
-            hash_senha: conta.hashGuardado,
-            trocar_no_proximo_acesso: conta.trocarNoProximoAcesso,
-          })
-          .onConflict((oc) =>
-            oc.column('id').doUpdateSet((eb) => ({
-              hash_senha: eb.ref('excluded.hash_senha'),
-              trocar_no_proximo_acesso: eb.ref('excluded.trocar_no_proximo_acesso'),
-            })),
-          )
-          .execute();
-      }
+      await gravarContas(trx, tenant);
     });
   }
 

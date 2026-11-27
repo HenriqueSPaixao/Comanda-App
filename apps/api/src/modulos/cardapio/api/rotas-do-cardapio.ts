@@ -1,15 +1,92 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Put, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Put } from '@nestjs/common';
 import {
   booleano,
+  booleanoOpcional,
   inteiro,
   inteiroOpcional,
+  listaDeInteiros,
   listaDeTextos,
   objeto,
   texto,
   textoOpcional,
+  umDe,
 } from '../../../comum/api/entrada';
-import { GuardaDoPainel } from '../../../comum/api/guarda-do-painel';
+import { Exige } from '../../../comum/api/guarda-de-acesso';
+import { ErroDeEntrada } from '../../../comum/infra/erros';
 import { ControladorDoCardapio, type EntradaDoItem } from '../aplicacao/controlador-do-cardapio';
+import type { DadosDoCombo } from '../dominio/combo';
+import type { DadosDaPromocao, Vigencia } from '../dominio/promocao';
+
+const TIPOS_DE_PROMOCAO = ['Preco', 'SegundaPizza', 'EntregaGratis'] as const;
+const FORMAS_DO_DESCONTO = ['PrecoFixo', 'Percentual', 'ValorFixo'] as const;
+
+/** Vigência da promoção ou do combo (dias 0 = domingo). */
+function lerVigencia(corpo: Record<string, unknown>): Vigencia {
+  const v = objeto(corpo.vigencia ?? {});
+  const vigencia: Vigencia = { dias: listaDeInteiros(v, 'dias') };
+  for (const campo of ['inicio', 'fim', 'das', 'ate'] as const) {
+    const valor = textoOpcional(v, campo);
+    if (valor) vigencia[campo] = valor;
+  }
+  return vigencia;
+}
+
+/** Lista de objetos do corpo: cada um passa por `ler`. */
+function listaDe<T>(corpo: Record<string, unknown>, campo: string, ler: (o: Record<string, unknown>) => T): T[] {
+  const valor = corpo[campo] ?? [];
+  if (!Array.isArray(valor)) throw new ErroDeEntrada(campo, `O campo ${campo} deve ser uma lista.`);
+  return valor.map((v) => ler(objeto(v)));
+}
+
+/** Combo como chega da tela PN-02 (dinheiro em centavos). */
+function lerCombo(corpo: Record<string, unknown>): DadosDoCombo {
+  const descricao = textoOpcional(corpo, 'descricao');
+  const foto = textoOpcional(corpo, 'foto');
+  return {
+    nome: texto(corpo, 'nome'),
+    precoCentavos: inteiro(corpo, 'precoCentavos'),
+    vigencia: lerVigencia(corpo),
+    ativo: booleanoOpcional(corpo, 'ativo') ?? true,
+    ...(descricao !== undefined ? { descricao } : {}),
+    ...(foto !== undefined ? { foto } : {}),
+    grupos: listaDe(corpo, 'grupos', (g) => {
+      const id = textoOpcional(g, 'id');
+      const tamanho = textoOpcional(g, 'tamanho');
+      return {
+        nome: texto(g, 'nome'),
+        quantidade: inteiro(g, 'quantidade'),
+        idsCategorias: listaDeTextos(g, 'idsCategorias'),
+        idsItens: listaDeTextos(g, 'idsItens'),
+        acrescimos: listaDe(g, 'acrescimos', (a) => ({ idItem: texto(a, 'idItem'), centavos: inteiro(a, 'centavos') })),
+        ...(id ? { id } : {}),
+        ...(tamanho ? { tamanho } : {}),
+      };
+    }),
+  };
+}
+
+/** Promoção como chega da tela PN-02 (dinheiro em centavos, dias 0 = domingo). */
+function lerPromocao(corpo: Record<string, unknown>): DadosDaPromocao {
+  const vigencia = lerVigencia(corpo);
+  const dados: DadosDaPromocao = {
+    nome: texto(corpo, 'nome'),
+    tipo: umDe(corpo, 'tipo', TIPOS_DE_PROMOCAO),
+    idsCategorias: listaDeTextos(corpo, 'idsCategorias'),
+    idsItens: listaDeTextos(corpo, 'idsItens'),
+    idsCombos: listaDeTextos(corpo, 'idsCombos'),
+    vigencia,
+    acumula: booleanoOpcional(corpo, 'acumula') ?? false,
+    ativa: booleanoOpcional(corpo, 'ativa') ?? true,
+  };
+  if (corpo.forma !== undefined && corpo.forma !== null) dados.forma = umDe(corpo, 'forma', FORMAS_DO_DESCONTO);
+  const valor = inteiroOpcional(corpo, 'valor');
+  if (valor !== undefined) dados.valor = valor;
+  const aPartirDe = inteiroOpcional(corpo, 'aPartirDeCentavos');
+  if (aPartirDe !== undefined) dados.aPartirDeCentavos = aPartirDe;
+  const tamanho = textoOpcional(corpo, 'tamanho');
+  if (tamanho) dados.tamanho = tamanho;
+  return dados;
+}
 
 function lerItem(corpo: Record<string, unknown>): EntradaDoItem {
   const descricao = textoOpcional(corpo, 'descricao');
@@ -37,21 +114,21 @@ export class RotasDoCardapio {
   }
 
   @Get('opcoes')
-  @UseGuards(GuardaDoPainel)
+  @Exige('cardapio')
   opcoes() {
     return this.controlador.consultarOpcoes();
   }
 
   /** PN-01, botão F. */
   @Post('categorias')
-  @UseGuards(GuardaDoPainel)
+  @Exige('cardapio')
   criarCategoria(@Body() corpo: unknown) {
     const c = objeto(corpo);
     return this.controlador.salvarCategoria(undefined, texto(c, 'nome'), inteiro(c, 'ordemExibicao'));
   }
 
   @Put('categorias/:id')
-  @UseGuards(GuardaDoPainel)
+  @Exige('cardapio')
   editarCategoria(@Param('id') id: string, @Body() corpo: unknown) {
     const c = objeto(corpo);
     return this.controlador.salvarCategoria(id, texto(c, 'nome'), inteiro(c, 'ordemExibicao'));
@@ -59,33 +136,33 @@ export class RotasDoCardapio {
 
   /** PN-02, botão H (item novo). */
   @Post('categorias/:idCategoria/itens')
-  @UseGuards(GuardaDoPainel)
+  @Exige('cardapio')
   criarItem(@Param('idCategoria') idCategoria: string, @Body() corpo: unknown) {
     return this.controlador.salvarItem(idCategoria, undefined, lerItem(objeto(corpo)));
   }
 
   @Put('categorias/:idCategoria/itens/:id')
-  @UseGuards(GuardaDoPainel)
+  @Exige('cardapio')
   editarItem(@Param('idCategoria') idCategoria: string, @Param('id') id: string, @Body() corpo: unknown) {
     return this.controlador.salvarItem(idCategoria, id, lerItem(objeto(corpo)));
   }
 
   /** PN-01, etiquetas da loja (RF-83). */
   @Post('etiquetas')
-  @UseGuards(GuardaDoPainel)
+  @Exige('cardapio')
   criarEtiqueta(@Body() corpo: unknown) {
     return this.controlador.cadastrarEtiqueta(texto(objeto(corpo), 'nome'));
   }
 
   @Put('etiquetas/:id')
-  @UseGuards(GuardaDoPainel)
+  @Exige('cardapio')
   renomearEtiqueta(@Param('id') id: string, @Body() corpo: unknown) {
     return this.controlador.renomearEtiqueta(id, texto(objeto(corpo), 'nome'));
   }
 
   @Delete('etiquetas/:id')
   @HttpCode(204)
-  @UseGuards(GuardaDoPainel)
+  @Exige('cardapio')
   async removerEtiqueta(@Param('id') id: string): Promise<void> {
     await this.controlador.removerEtiqueta(id);
   }
@@ -93,15 +170,67 @@ export class RotasDoCardapio {
   /** PN-01: marca no item exatamente as etiquetas enviadas (lista vazia tira todas). */
   @Put('itens/:id/etiquetas')
   @HttpCode(204)
-  @UseGuards(GuardaDoPainel)
+  @Exige('cardapio')
   async marcarEtiquetas(@Param('id') id: string, @Body() corpo: unknown): Promise<void> {
     await this.controlador.marcarEtiquetas(id, listaDeTextos(objeto(corpo), 'idsEtiquetas'));
+  }
+
+  /** PN-02, promoções da loja (RF-82). */
+  @Get('promocoes')
+  @Exige('cardapio')
+  promocoes() {
+    return this.controlador.listarPromocoes();
+  }
+
+  @Post('promocoes')
+  @Exige('cardapio')
+  criarPromocao(@Body() corpo: unknown) {
+    return this.controlador.cadastrarPromocao(lerPromocao(objeto(corpo)));
+  }
+
+  @Put('promocoes/:id')
+  @Exige('cardapio')
+  editarPromocao(@Param('id') id: string, @Body() corpo: unknown) {
+    return this.controlador.alterarPromocao(id, lerPromocao(objeto(corpo)));
+  }
+
+  @Delete('promocoes/:id')
+  @HttpCode(204)
+  @Exige('cardapio')
+  async removerPromocao(@Param('id') id: string): Promise<void> {
+    await this.controlador.removerPromocao(id);
+  }
+
+  /** PN-02, combos da loja (RF-81). */
+  @Get('combos')
+  @Exige('cardapio')
+  combos() {
+    return this.controlador.listarCombos();
+  }
+
+  @Post('combos')
+  @Exige('cardapio')
+  criarCombo(@Body() corpo: unknown) {
+    return this.controlador.cadastrarCombo(lerCombo(objeto(corpo)));
+  }
+
+  @Put('combos/:id')
+  @Exige('cardapio')
+  editarCombo(@Param('id') id: string, @Body() corpo: unknown) {
+    return this.controlador.alterarCombo(id, lerCombo(objeto(corpo)));
+  }
+
+  @Delete('combos/:id')
+  @HttpCode(204)
+  @Exige('cardapio')
+  async removerCombo(@Param('id') id: string): Promise<void> {
+    await this.controlador.removerCombo(id);
   }
 
   /** PN-01, chave C ligada (CO-04). */
   @Put('itens/:id/esgotado')
   @HttpCode(204)
-  @UseGuards(GuardaDoPainel)
+  @Exige('cardapio')
   async marcarEsgotado(@Param('id') id: string): Promise<void> {
     await this.controlador.marcarEsgotado(id);
   }
@@ -109,7 +238,7 @@ export class RotasDoCardapio {
   /** PN-01, chave C desligada. */
   @Delete('itens/:id/esgotado')
   @HttpCode(204)
-  @UseGuards(GuardaDoPainel)
+  @Exige('cardapio')
   async marcarDisponivel(@Param('id') id: string): Promise<void> {
     await this.controlador.marcarDisponivel(id);
   }

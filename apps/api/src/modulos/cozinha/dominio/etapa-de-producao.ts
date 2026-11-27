@@ -1,34 +1,37 @@
 import { exigir } from '../../../comum/dominio/erro-de-dominio';
-
-/** Etapas com tempo medido. "Pronto" não é etapa: é o estado final da comanda (CO-05). */
-export type Etapa = 'Preparando' | 'NoForno';
+import type { FaseDeProducao } from './fase-de-producao';
 
 export interface EstadoDaEtapa {
-  etapa: Etapa;
+  idFase: string;
+  /** Cópia do nome da fase: renomear a fase depois não muda o histórico. */
+  nomeFase: string;
   iniciadaEm: Date;
   concluidaEm?: Date;
   tempoPrevistoMin: number;
 }
 
-/** Um trecho da produção, com o tempo real (RF-21, RF-23). */
+/** O trabalho de uma fase num pedido, com o tempo real (RF-21, RF-23). */
 export class EtapaDeProducao {
   private constructor(private readonly estado: EstadoDaEtapa) {}
 
-  static criar(etapa: Etapa, agora: Date, tempoPrevistoMin: number): EtapaDeProducao {
-    exigir(
-      Number.isInteger(tempoPrevistoMin) && tempoPrevistoMin > 0,
-      'TEMPO_INVALIDO',
-      'O tempo previsto deve ser um número inteiro de minutos.',
-    );
-    return new EtapaDeProducao({ etapa, iniciadaEm: agora, tempoPrevistoMin });
+  static criar(fase: FaseDeProducao, agora: Date): EtapaDeProducao {
+    return new EtapaDeProducao({
+      idFase: fase.id,
+      nomeFase: fase.nome,
+      iniciadaEm: agora,
+      tempoPrevistoMin: fase.tempoPrevistoMin,
+    });
   }
 
   static reconstituir(estado: EstadoDaEtapa): EtapaDeProducao {
     return new EtapaDeProducao({ ...estado });
   }
 
-  get etapa(): Etapa {
-    return this.estado.etapa;
+  get idFase(): string {
+    return this.estado.idFase;
+  }
+  get nomeFase(): string {
+    return this.estado.nomeFase;
   }
   get iniciadaEm(): Date {
     return this.estado.iniciadaEm;
@@ -45,7 +48,7 @@ export class EtapaDeProducao {
   }
 
   concluir(agora: Date): void {
-    exigir(this.aberta(), 'ETAPA_CONCLUIDA', 'Esta etapa já foi concluída.');
+    exigir(this.aberta(), 'ETAPA_CONCLUIDA', 'Esta fase já foi concluída.');
     this.estado.concluidaEm = agora;
   }
 

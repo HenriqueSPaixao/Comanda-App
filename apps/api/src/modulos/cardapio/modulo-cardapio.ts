@@ -2,6 +2,7 @@ import { Global, Module } from '@nestjs/common';
 import { FACHADA_DO_CARDAPIO } from '../../comum/fachadas';
 import { criarBanco } from '../../comum/infra/banco';
 import { CONFIGURACAO, type Configuracao } from '../../comum/infra/configuracao';
+import { AssinanteDeEventosDoCardapio } from './api/assinante-de-eventos';
 import { RotasDoCardapio } from './api/rotas-do-cardapio';
 import { ControladorDoCardapio } from './aplicacao/controlador-do-cardapio';
 import { type BancoDoCardapio, RepositorioDeCardapios } from './infra/repositorio-de-cardapios';
@@ -23,6 +24,7 @@ import { type BancoDoCardapio, RepositorioDeCardapios } from './infra/repositori
       inject: [RepositorioDeCardapios],
     },
     { provide: FACHADA_DO_CARDAPIO, useExisting: ControladorDoCardapio },
+    AssinanteDeEventosDoCardapio,
   ],
   exports: [ControladorDoCardapio, FACHADA_DO_CARDAPIO],
 })

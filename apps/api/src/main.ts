@@ -10,11 +10,11 @@ import { RepositorioDeTenants } from './modulos/plataforma/infra/repositorio-de-
 const config = lerConfiguracao();
 const app = await NestFactory.create(ModuloRaiz);
 app.enableShutdownHooks();
-app.use(criarResolvedorDeTenant(app.get(RepositorioDeTenants)));
+app.use(criarResolvedorDeTenant(app.get(RepositorioDeTenants), `console.${config.dominioDaPlataforma}`));
 app.useGlobalFilters(new FiltroDeErros());
 await app.listen(config.porta, '0.0.0.0');
 app.get(DistribuidorDeEventos).iniciar();
-console.log(`API do Comanda ouvindo na porta ${config.porta}${config.painelSemLogin ? ' (painel sem login: só ambiente local)' : ''}`);
+console.log(`API do Comanda ouvindo na porta ${config.porta}${config.ambienteLocal ? ' (ambiente local: Pix simulado e aba Testes liberados)' : ''}`);
 if (config.pix.gateway === 'simulado') {
   console.log('Pix simulado: nenhuma cobrança é real e o botão "Simular pagamento" aprova o Pix. Só para o ambiente local.');
 }

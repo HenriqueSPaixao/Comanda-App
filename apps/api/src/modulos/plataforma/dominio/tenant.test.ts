@@ -55,3 +55,54 @@ describe('Tenant (UC20)', () => {
     expect(() => t.criarAcessoDoGestor('GESTOR@forneria.com.br')).toThrow(/já tem acesso/);
   });
 });
+
+describe('Equipe da loja (rodada 6, decisão de 25/11/2026)', () => {
+  const comGestor = () => {
+    const t = Tenant.criar({ nome: 'Forneria', documento: '11.222.333/0001-81' }, 'forneria.comanda.app', agora);
+    t.criarAcessoDoGestor('gestor@forneria.com.br');
+    return t;
+  };
+
+  it('o gestor cadastra uma pessoa do balcão, que recebe uma senha temporária', () => {
+    const t = comGestor();
+    const senha = t.criarAcesso('Bruno', 'bruno@forneria.com.br', 'Balcao');
+    const bruno = t.contasDeAcesso.find((c) => c.email === 'bruno@forneria.com.br');
+    expect(bruno).toMatchObject({ nome: 'Bruno', papel: 'Balcao', trocarNoProximoAcesso: true });
+    expect(bruno?.entrar(senha, agora)).toBe('Ok');
+    expect(() => t.criarAcesso('Outro Bruno', 'BRUNO@forneria.com.br', 'Balcao')).toThrow(/já tem acesso/);
+  });
+
+  it('a loja nunca fica sem gestor ativo', () => {
+    const t = comGestor();
+    const gestor = t.contasDeAcesso[0];
+    expect(() => t.desativarAcesso(gestor?.id ?? '')).toThrow(/única pessoa gestora/);
+    t.criarAcesso('Carla', 'carla@forneria.com.br', 'Gestor');
+    t.desativarAcesso(gestor?.id ?? '');
+    expect(gestor?.ativa).toBe(false);
+  });
+
+  it('senha nova e desativar só para quem é da equipe', () => {
+    const t = comGestor();
+    expect(() => t.gerarSenhaPara('nao-existe')).toThrow(/não encontrad/);
+    expect(() => t.desativarAcesso('nao-existe')).toThrow(/não encontrad/);
+  });
+});
+
+describe('Loja no console do provedor (rodada 6, parte 2)', () => {
+  it('guarda o contratante (razão social) separado do nome da loja', () => {
+    const t = Tenant.criar({ nome: 'Pizzaria Bella', contratante: 'Bella Alimentos Ltda.', documento: '11.222.333/0001-81' }, 'bella.comanda.app', agora);
+    expect(t.nome).toBe('Pizzaria Bella');
+    expect(t.contratante).toBe('Bella Alimentos Ltda.');
+  });
+
+  it('suspende e reativa (UC22); repetir não muda nada', () => {
+    const t = Tenant.criar({ nome: 'Pizzaria Bella', documento: '11.222.333/0001-81' }, 'bella.comanda.app', agora);
+    expect(t.suspender()).toBe(true);
+    expect(t.status).toBe('Suspenso');
+    expect(t.suspender()).toBe(false);
+    expect(t.reativar()).toBe(true);
+    expect(t.status).toBe('Ativo');
+    expect(t.reativar()).toBe(false);
+  });
+});
+

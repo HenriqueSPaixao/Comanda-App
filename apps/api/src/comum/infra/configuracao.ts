@@ -23,9 +23,20 @@ export interface Configuracao {
   /** Senha de cada papel, da variável SENHA_<PAPEL>. Nunca no código. */
   senhas: Partial<Record<PapelDoBanco, string>>;
   porta: number;
-  /** Só no ambiente local: libera as rotas do painel sem login (o login vem numa rodada seguinte). */
-  painelSemLogin: boolean;
+  /**
+   * Ambiente local (máquina do desenvolvedor): liberam-se o Pix simulado e a aba Testes. O
+   * painel pede login sempre (rodada 6). AMBIENTE_LOCAL=true; PAINEL_SEM_LOGIN=true, o nome
+   * antigo, ainda vale.
+   */
+  ambienteLocal: boolean;
   pix: ConfiguracaoDoPix;
+  /**
+   * Domínio da plataforma (DOMINIO_DA_PLATAFORMA): as lojas novas ficam em <loja>.<domínio> e o
+   * console do provedor em console.<domínio>. No ambiente local, localhost.
+   */
+  dominioDaPlataforma: string;
+  /** Chave (32 bytes em base64) que cifra o segredo do app autenticador; sem ela, o console fica desligado. */
+  chaveDoConsole?: string;
 }
 
 /**
@@ -46,12 +57,12 @@ export type ConfiguracaoDoPix =
 export const CONFIGURACAO = Symbol('Configuracao');
 
 /**
- * Sem PIX_GATEWAY, o simulado só vale no ambiente local (PAINEL_SEM_LOGIN=true). Fora
+ * Sem PIX_GATEWAY, o simulado só vale no ambiente local (AMBIENTE_LOCAL=true). Fora
  * dele a API não sobe: um servidor de verdade com o Pix simulado deixaria qualquer um
  * "pagar" pelo botão de teste.
  */
 function lerPix(env: NodeJS.ProcessEnv): ConfiguracaoDoPix {
-  const gateway = env.PIX_GATEWAY ?? (env.PAINEL_SEM_LOGIN === 'true' ? 'simulado' : undefined);
+  const gateway = env.PIX_GATEWAY ?? (ehAmbienteLocal(env) ? 'simulado' : undefined);
   if (!gateway) throw new Error('Defina PIX_GATEWAY=mercado-pago (o Pix simulado só vale no ambiente local).');
   if (gateway === 'simulado') return { gateway };
   if (gateway !== 'mercado-pago') throw new Error(`PIX_GATEWAY inválido: use "simulado" ou "mercado-pago".`);
@@ -68,6 +79,8 @@ function lerPix(env: NodeJS.ProcessEnv): ConfiguracaoDoPix {
     ...(env.MERCADO_PAGO_NOME_DO_PAGADOR?.trim() ? { nomeDoPagador: env.MERCADO_PAGO_NOME_DO_PAGADOR.trim() } : {}),
   };
 }
+
+const ehAmbienteLocal = (env: NodeJS.ProcessEnv) => env.AMBIENTE_LOCAL === 'true' || env.PAINEL_SEM_LOGIN === 'true';
 
 export function variavelDaSenha(papel: PapelDoBanco): string {
   return `SENHA_${papel.toUpperCase()}`;
@@ -87,7 +100,9 @@ export function lerConfiguracao(env: NodeJS.ProcessEnv = process.env): Configura
     },
     senhas,
     porta: Number(env.PORTA ?? 3000),
-    painelSemLogin: env.PAINEL_SEM_LOGIN === 'true',
+    ambienteLocal: ehAmbienteLocal(env),
     pix: lerPix(env),
+    dominioDaPlataforma: (env.DOMINIO_DA_PLATAFORMA ?? 'localhost').trim().toLowerCase(),
+    ...(env.CHAVE_DO_CONSOLE?.trim() ? { chaveDoConsole: env.CHAVE_DO_CONSOLE.trim() } : {}),
   };
 }

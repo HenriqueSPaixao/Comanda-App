@@ -25,16 +25,21 @@ export interface EstadoDoPagamento {
 export class Pagamento {
   private constructor(private readonly estado: EstadoDoPagamento) {}
 
-  /** CO-02 / DC-16, 2. */
-  static criar(idPedido: string, valor: Quantia, forma: FormaDePagamento, trocoPara?: Quantia): Pagamento {
+  /**
+   * CO-02 / DC-16, 2. Pix pelo gateway nasce pendente; Pix já pago na chave da loja nasce
+   * aprovado, porque o balcão conferiu o comprovante (RF-42); dinheiro e cartão na entrega
+   * esperam o recebimento.
+   */
+  static criar(idPedido: string, valor: Quantia, forma: FormaDePagamento, trocoPara?: Quantia, agora: Date = new Date()): Pagamento {
     exigir(!valor.ehZero(), 'VALOR_INVALIDO', 'O valor do pagamento deve ser maior que zero.');
     const estado: EstadoDoPagamento = {
       id: novoId(),
       idPedido,
       forma,
       valor,
-      status: forma === 'Pix' ? 'Pendente' : 'PendenteRecebimento',
+      status: forma === 'Pix' ? 'Pendente' : forma === 'PixManual' ? 'Aprovado' : 'PendenteRecebimento',
     };
+    if (forma === 'PixManual') estado.aprovadoEm = agora;
     if (forma === 'Dinheiro' && trocoPara) {
       exigir(!trocoPara.menorQue(valor), 'TROCO_INSUFICIENTE', 'O troco deve ser para pelo menos o valor do pedido.');
       estado.trocoPara = trocoPara;
@@ -93,7 +98,15 @@ export class Pagamento {
    * troco = valor recebido − valor do pedido. Evento repetido devolve falso.
    */
   registrarRecebimento(valorRecebido: Quantia, troco: Quantia, agora: Date): boolean {
-    exigir(this.estado.forma === 'Dinheiro', 'NAO_E_DINHEIRO', 'Só pagamento em dinheiro é recebido na entrega.');
+    const cartao = this.estado.forma === 'CartaoNaEntrega';
+    exigir(this.estado.forma === 'Dinheiro' || cartao, 'NAO_E_DINHEIRO', 'Só dinheiro e cartão na entrega são recebidos na hora.');
+    if (cartao) {
+      exigir(
+        valorRecebido.igual(this.estado.valor) && troco.ehZero(),
+        'CARTAO_SEM_TROCO',
+        'No cartão, o valor recebido é o do pedido, sem troco.',
+      );
+    }
     if (this.estado.status === 'Recebido') return false;
     exigir(
       this.estado.status === 'PendenteRecebimento',

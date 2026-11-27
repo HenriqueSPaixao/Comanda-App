@@ -1,5 +1,6 @@
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { ErroDaApi, type Etiqueta, type ItemDoCardapio, type VisaoDoCardapio, api, tamanhosDe } from '../api';
+import { BarraDoPainel } from './BarraDoPainel';
 
 const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -135,18 +136,7 @@ export function PainelCardapio() {
 
   return (
     <div className="painel">
-      <header className="painel__barra">
-        <span className="painel__marca">Comanda</span>
-        <span className="painel__loja">{nomeDaLoja ?? '…'}</span>
-        <nav className="painel__nav" aria-label="Seções do painel">
-          <span className="painel__nav-item" aria-disabled="true" title="A fila entra numa rodada seguinte">
-            Fila
-          </span>
-          <span className="painel__nav-item painel__nav-item--ativo" aria-current="page">
-            Cardápio
-          </span>
-        </nav>
-      </header>
+      <BarraDoPainel ativa="cardapio" nomeDaLoja={nomeDaLoja} />
 
       <main className="painel__conteudo">
         <div className="painel__titulo">

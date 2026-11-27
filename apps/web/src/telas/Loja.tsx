@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  type ComboNaLoja,
   ErroDaApi,
+  type EscolhaNoCombo,
   type ItemDoCardapio,
   type ItemParaAdicionar,
   type VisaoDaLoja,
@@ -9,6 +11,7 @@ import {
   api,
 } from '../api';
 import { LojaCardapio } from './LojaCardapio';
+import { MontarCombo } from './MontarCombo';
 import { MontarItem } from './MontarItem';
 import { PedidoConfirmado } from './PedidoConfirmado';
 import { Sacola } from './Sacola';
@@ -50,6 +53,7 @@ export function Loja() {
   const [pedido, setPedido] = useState<VisaoDoPedido>();
   const [confirmado, setConfirmado] = useState<VisaoDoPedido>();
   const [itemAberto, setItemAberto] = useState<ItemDoCardapio>();
+  const [comboAberto, setComboAberto] = useState<ComboNaLoja>();
   const [erro, setErro] = useState<string>();
   const [aviso, setAviso] = useState<string>();
 
@@ -114,8 +118,9 @@ export function Loja() {
     return () => window.clearTimeout(t);
   }, [aviso]);
 
-  const adicionar = useCallback(
-    async (entrada: ItemParaAdicionar) => {
+  /** Põe na sacola: item avulso ou combo. Começa um carrinho se ainda não há um em montagem. */
+  const porNaSacola = useCallback(
+    async (enviar: (idPedido: string) => Promise<VisaoDoPedido>) => {
       const novoPedido = async () => {
         const { id } = await api.iniciarPedido();
         guardarId(id);
@@ -124,18 +129,30 @@ export function Loja() {
       let id = pedido?.status === 'EmMontagem' ? pedido.id : await novoPedido();
       let visao: VisaoDoPedido;
       try {
-        visao = await api.adicionarItem(id, entrada);
+        visao = await enviar(id);
       } catch (e) {
         // O carrinho guardado já foi confirmado em outra aba ou sumiu: começa outro.
-        if (!(e instanceof ErroDaApi) || !['PEDIDO_FECHADO', 'PEDIDO_INEXISTENTE'].includes(e.codigo ?? '')) throw e;
+        if (!(e instanceof ErroDaApi) || !['PEDIDO_FECHADO', 'PEDIDO_INEXISTENTE', 'PEDIDO_JA_CONFIRMADO'].includes(e.codigo ?? '')) throw e;
         id = await novoPedido();
-        visao = await api.adicionarItem(id, entrada);
+        visao = await enviar(id);
       }
       setPedido(visao);
       setItemAberto(undefined);
+      setComboAberto(undefined);
       setAviso(`${visao.linhas.at(-1)?.nome ?? 'Item'} na sacola.`);
     },
     [pedido],
+  );
+
+  const adicionar = useCallback(
+    (entrada: ItemParaAdicionar) => porNaSacola((id) => api.adicionarItem(id, entrada)),
+    [porNaSacola],
+  );
+
+  const adicionarCombo = useCallback(
+    (entrada: { idCombo: string; escolhas: EscolhaNoCombo[]; quantidade: number; observacao?: string }) =>
+      porNaSacola((id) => api.adicionarCombo(id, entrada)),
+    [porNaSacola],
   );
 
   const remover = useCallback(
@@ -209,8 +226,9 @@ export function Loja() {
         cardapio={cardapio}
         {...(funcionamento ? { funcionamento } : {})}
         quantidadeNoCarrinho={quantidade}
-        totalDoCarrinhoCentavos={pedido?.subtotalCentavos ?? 0}
+        totalDoCarrinhoCentavos={pedido?.valorDosItensCentavos ?? 0}
         onAbrirItem={setItemAberto}
+        onAbrirCombo={setComboAberto}
         onAdicionarDireto={(item) =>
           void adicionar({ idItem: item.id, idsOpcoes: [], quantidade: 1 }).catch((e: unknown) =>
             setAviso(e instanceof ErroDaApi ? e.message : 'Não foi possível adicionar.'),
@@ -220,6 +238,14 @@ export function Loja() {
       />
       {itemAberto ? (
         <MontarItem item={itemAberto} cardapio={cardapio} onFechar={() => setItemAberto(undefined)} onAdicionar={adicionar} />
+      ) : null}
+      {comboAberto ? (
+        <MontarCombo
+          combo={comboAberto}
+          regraMeioAMeio={cardapio.regraMeioAMeio}
+          onFechar={() => setComboAberto(undefined)}
+          onAdicionar={adicionarCombo}
+        />
       ) : null}
       {erro || aviso ? (
         <p className="loja__aviso" role="status">

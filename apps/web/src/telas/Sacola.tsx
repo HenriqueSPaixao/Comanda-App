@@ -3,12 +3,17 @@ import {
   type DadosDaEntrega,
   ErroDaApi,
   type FormaDePagamento,
+  type PontoNoMapa,
   type TipoDePedido,
   type VisaoDaLoja,
   type VisaoDoPedido,
   api,
   reais,
 } from '../api';
+import { totaisDaSacola } from '../regras/lancamento';
+import { textoDoTempo } from '../regras/loja';
+import { type EnderecoDoPonto, pontoAindaVale } from '../regras/ponto';
+import { CampoDoPonto } from './CampoDoPonto';
 
 const FORA_DA_LISTA = '__fora__';
 const CHAVE_CONTATO = 'comanda:contato';
@@ -21,9 +26,16 @@ interface Contato {
   complemento: string;
   referencia: string;
   bairro: string;
+  /** Ponto de entrega (RF-78) e o endereço para o qual foi marcado. */
+  ponto?: PontoNoMapa;
+  pontoPara?: EnderecoDoPonto;
 }
+type CampoDeTexto = Exclude<keyof Contato, 'ponto' | 'pontoPara'>;
 
-/** O cliente não redigita o contato no próximo pedido (fica só neste aparelho). */
+/**
+ * O cliente não redigita o contato no próximo pedido. Fica só neste aparelho: antes do login,
+ * o servidor nunca devolve endereço ou ponto a quem só digitou um telefone (RF-79, regra 7).
+ */
 function contatoGuardado(): Contato {
   const vazio = { nome: '', telefone: '', logradouro: '', numero: '', complemento: '', referencia: '', bairro: '' };
   try {
@@ -54,6 +66,8 @@ export function Sacola({ pedido, funcionamento, onRemover, onVoltar, onConfirmad
   const C = window.Comanda;
   const [tipo, setTipo] = useState<TipoDePedido>(pedido.tipo ?? 'Entrega');
   const [contato, setContato] = useState<Contato>(contatoGuardado);
+  // RF-79, regra 6: "Entregar no mesmo lugar?" quando há endereço guardado neste aparelho.
+  const [perguntarMesmoLugar, setPerguntarMesmoLugar] = useState(() => contatoGuardado().logradouro.trim() !== '');
   const [forma, setForma] = useState<FormaDePagamento | undefined>(pedido.forma);
   const [troco, setTroco] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -63,16 +77,32 @@ export function Sacola({ pedido, funcionamento, onRemover, onVoltar, onConfirmad
     document.title = 'Sua sacola';
   }, []);
 
-  const mudar = (campo: keyof Contato) => (e: { target: { value: string } }) => {
+  const mudar = (campo: CampoDeTexto) => (e: { target: { value: string } }) => {
     setContato((c) => ({ ...c, [campo]: e.target.value }));
     setErro(undefined);
   };
 
+  // O ponto vale para o endereço em que foi marcado; mudou a rua, o número ou o bairro, marca de novo.
+  const pontoValido = contato.ponto && contato.pontoPara && pontoAindaVale(contato.pontoPara, contato) ? contato.ponto : undefined;
+  const pontoPerdido = contato.ponto !== undefined && !pontoValido;
+  const marcarPonto = (ponto: PontoNoMapa | undefined) =>
+    setContato((c) => {
+      const { ponto: _antigo, pontoPara: _para, ...resto } = c;
+      return ponto ? { ...resto, ponto, pontoPara: { logradouro: c.logradouro, numero: c.numero, bairro: c.bairro } } : resto;
+    });
+
   const zona = funcionamento.zonas.find((z) => z.nome === contato.bairro);
   const foraDaArea = tipo === 'Entrega' && contato.bairro === FORA_DA_LISTA;
-  const taxa = tipo === 'Entrega' ? (zona?.taxaCentavos ?? 0) : 0;
-  const total = pedido.subtotalCentavos + taxa;
-  const faltaMinimo = tipo === 'Entrega' ? Math.max(0, funcionamento.pedidoMinimoCentavos - pedido.subtotalCentavos) : 0;
+  const taxaDaZona = tipo === 'Entrega' ? (zona?.taxaCentavos ?? 0) : 0;
+  // Entrega grátis (RF-82) sobre os itens já com os descontos, como no servidor (regras/lancamento.ts).
+  const {
+    ganhouFrete,
+    faltaParaFreteCentavos: faltaParaFrete,
+    taxaCentavos: taxa,
+    totalCentavos: total,
+    economiaCentavos: economia,
+  } = totaisDaSacola(pedido, tipo, zona?.taxaCentavos ?? 0);
+  const faltaMinimo = tipo === 'Entrega' ? Math.max(0, funcionamento.pedidoMinimoCentavos - pedido.valorDosItensCentavos) : 0;
   const trocoLido = forma === 'Dinheiro' ? lerReais(troco) : undefined;
   const trocoInvalido = trocoLido === 'invalido' || (typeof trocoLido === 'number' && trocoLido < total);
   const vazia = pedido.linhas.length === 0;
@@ -109,12 +139,14 @@ export function Sacola({ pedido, funcionamento, onRemover, onVoltar, onConfirmad
           ...(contato.complemento.trim() ? { complemento: contato.complemento } : {}),
           ...(contato.referencia.trim() ? { referencia: contato.referencia } : {}),
         };
+        if (pontoValido) dados.ponto = pontoValido;
       }
       await api.definirEntrega(pedido.id, dados);
       await api.definirPagamento(pedido.id, forma, typeof trocoLido === 'number' ? trocoLido : undefined);
       const confirmado = await api.confirmar(pedido.id);
       try {
-        localStorage.setItem(CHAVE_CONTATO, JSON.stringify(contato));
+        const { ponto: _ponto, pontoPara: _para, ...semPonto } = contato;
+        localStorage.setItem(CHAVE_CONTATO, JSON.stringify(pontoValido ? contato : semPonto));
       } catch {
         // sem armazenamento local: o cliente só digita de novo no próximo pedido
       }
@@ -150,9 +182,18 @@ export function Sacola({ pedido, funcionamento, onRemover, onVoltar, onConfirmad
                       {l.quantidade}× {l.nome}
                     </span>
                     {l.opcoes.length ? <span className="legenda texto-suave">{l.opcoes.join(' · ')}</span> : null}
+                    {l.componentes?.map((c, i) => (
+                      <span key={i} className="legenda texto-suave">
+                        {c}
+                      </span>
+                    ))}
                     {l.observacao ? <span className="legenda texto-suave">Obs.: {l.observacao}</span> : null}
+                    {l.promocoes?.length ? <span className="legenda sacola__promocao">{l.promocoes.join(' · ')}</span> : null}
                   </div>
                   <div className="sacola__item-acoes">
+                    {l.precoSemPromocaoCentavos ? (
+                      <s className="legenda texto-suave">{reais(l.precoSemPromocaoCentavos * l.quantidade)}</s>
+                    ) : null}
                     <span className="preco">{reais(l.subtotalCentavos)}</span>
                     <C.Botao variante="fantasma" aria-label={`Remover ${l.nome}`} onClick={() => void onRemover(l.id)}>
                       Remover
@@ -198,6 +239,30 @@ export function Sacola({ pedido, funcionamento, onRemover, onVoltar, onConfirmad
         {tipo === 'Entrega' ? (
           <fieldset className="sacola__grupo">
             <legend className="titulo-3">Endereço de entrega</legend>
+            {perguntarMesmoLugar ? (
+              <div className="ponto__mesmo-lugar" role="group" aria-label="Entregar no mesmo lugar?">
+                <p className="corpo">
+                  Entregar no mesmo lugar? {contato.logradouro}, {contato.numero}
+                  {contato.bairro && contato.bairro !== FORA_DA_LISTA ? ` · ${contato.bairro}` : ''}
+                  {pontoValido ? ' · com a localização marcada' : ''}
+                </p>
+                <span className="ponto__acoes">
+                  <C.Botao variante="secundario" onClick={() => setPerguntarMesmoLugar(false)}>
+                    Sim, mesmo lugar
+                  </C.Botao>
+                  <C.Botao
+                    variante="fantasma"
+                    onClick={() => {
+                      const { ponto: _ponto, pontoPara: _para, ...resto } = contato;
+                      setContato({ ...resto, logradouro: '', numero: '', complemento: '', referencia: '', bairro: '' });
+                      setPerguntarMesmoLugar(false);
+                    }}
+                  >
+                    Outro endereço
+                  </C.Botao>
+                </span>
+              </div>
+            ) : null}
             <label className="campo">
               <span className="rotulo">Bairro</span>
               <select className="campo__entrada corpo" value={contato.bairro} onChange={mudar('bairro')}>
@@ -228,6 +293,12 @@ export function Sacola({ pedido, funcionamento, onRemover, onVoltar, onConfirmad
               <span className="rotulo">Ponto de referência (opcional)</span>
               <input className="campo__entrada corpo" placeholder="Ex.: portão azul" value={contato.referencia} onChange={mudar('referencia')} />
             </label>
+            <div className="campo">
+              <span className="rotulo">Localização para o entregador (opcional)</span>
+              <span className="legenda texto-suave">Ajuda o entregador a chegar certo. O endereço continua valendo.</span>
+              {pontoPerdido ? <span className="legenda ponto__aviso">O endereço mudou: marque a localização de novo.</span> : null}
+              <CampoDoPonto ponto={pontoValido} aoMudar={marcarPonto} />
+            </div>
           </fieldset>
         ) : null}
 
@@ -264,17 +335,40 @@ export function Sacola({ pedido, funcionamento, onRemover, onVoltar, onConfirmad
               <dt className="corpo">Subtotal</dt>
               <dd className="preco">{reais(pedido.subtotalCentavos)}</dd>
             </div>
+            {pedido.descontos.map((d) => (
+              <div key={d.nome} className="sacola__desconto">
+                <dt className="corpo">{d.nome}</dt>
+                <dd className="preco">−{reais(d.valorCentavos)}</dd>
+              </div>
+            ))}
             <div>
               <dt className="corpo">Entrega</dt>
-              <dd className="preco">{tipo === 'Retirada' ? 'Grátis' : zona ? reais(taxa) : '—'}</dd>
+              <dd className="preco">
+                {tipo === 'Retirada' ? (
+                  'Grátis'
+                ) : !zona ? (
+                  '—'
+                ) : ganhouFrete ? (
+                  <>
+                    <s className="legenda texto-suave">{reais(taxaDaZona)}</s> Grátis
+                  </>
+                ) : (
+                  reais(taxa)
+                )}
+              </dd>
             </div>
             <div className="sacola__total">
               <dt className="nome-item">Total</dt>
               <dd className="preco">{reais(total)}</dd>
             </div>
           </dl>
+          {economia > 0 ? <p className="legenda sacola__economia">Você economizou {reais(economia)} com as promoções.</p> : null}
+          {faltaParaFrete > 0 ? (
+            <p className="legenda texto-suave">Faltam {reais(faltaParaFrete)} para a entrega grátis.</p>
+          ) : null}
           <p className="legenda texto-suave">
-            Fica pronto em cerca de {funcionamento.tempoEstimadoMin} min{tipo === 'Entrega' ? ', mais o caminho até você' : ''}.
+            {/* RF-22: com o bairro escolhido, o preparo mais o tempo até lá (UC10). */}
+            {textoDoTempo(tipo, funcionamento.tempoEstimadoMin + (tipo === 'Entrega' ? (zona?.tempoMin ?? 0) : 0), tipo === 'Entrega' && (zona?.tempoMin ?? 0) > 0)}
           </p>
         </section>
 

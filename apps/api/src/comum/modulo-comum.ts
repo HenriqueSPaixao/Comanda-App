@@ -1,6 +1,6 @@
 import { Controller, Get, Global, Module } from '@nestjs/common';
-import { GuardaDoPainel } from './api/guarda-do-painel';
 import { criarBanco } from './infra/banco';
+import { CanalTempoReal } from './infra/canal-tempo-real';
 import { CONFIGURACAO, type Configuracao, lerConfiguracao } from './infra/configuracao';
 import { DistribuidorDeEventos } from './infra/distribuidor-de-eventos';
 
@@ -17,7 +17,8 @@ class RotasDeSaude {
   controllers: [RotasDeSaude],
   providers: [
     { provide: CONFIGURACAO, useFactory: () => lerConfiguracao() },
-    GuardaDoPainel,
+    // Avisos para as telas (RF-73); o gateway WebSocket assina.
+    { provide: CanalTempoReal, useValue: new CanalTempoReal() },
     {
       // Os módulos assinantes se registram nele ao subir; o main.ts liga o laço.
       provide: DistribuidorDeEventos,
@@ -25,6 +26,7 @@ class RotasDeSaude {
       inject: [CONFIGURACAO],
     },
   ],
-  exports: [CONFIGURACAO, GuardaDoPainel, DistribuidorDeEventos],
+  // A GuardaDeAcesso não entra aqui: o NestJS cria a guarda no módulo de cada rota (@Exige).
+  exports: [CONFIGURACAO, DistribuidorDeEventos, CanalTempoReal],
 })
 export class ModuloComum {}

@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { FormaDePagamento, ResumoParaEntrega } from '@comanda/contratos';
 import { exigir } from '../../../comum/dominio/erro-de-dominio';
 import { novoId } from '../../../comum/dominio/id';
+import { PontoDeEntrega } from '../../../comum/dominio/ponto-de-entrega';
 import { Quantia } from '../../../comum/dominio/quantia';
 import { BaixaDePagamento } from './baixa-de-pagamento';
 import type { Entregador } from './entregador';
@@ -29,14 +30,38 @@ export interface VisaoDaEntrega {
   clienteTelefone: string;
   endereco: string;
   itens: string;
-  linkRota: string;
+  /** Rota no Maps: até o ponto, se o cliente marcou; senão, busca do endereço. Some quando fecha. */
+  linkRota?: string;
+  /** Rota no Waze, só com o ponto (precisa das coordenadas). Some quando fecha. */
+  linkWaze?: string;
+  /** Precisão do ponto, quando pior que 100 m: o entregador confirma com o cliente. */
+  pontoAproximadoM?: number;
   forma: FormaDePagamento;
   valorACobrarCentavos: number;
   trocoParaCentavos?: number;
+  /** Cartão na entrega: a maquininha vai nesta modalidade. */
+  cartao?: 'Credito' | 'Debito';
+  /** O que cobrar, em uma linha: o mesmo texto na mensagem e na página (EN-01 · E). */
+  cobrar: string;
   saiu: boolean;
   /** Fechada: só leitura, sem botões (UC17 linha 2 alternativa). */
   fechada: boolean;
   resultado?: ResultadoDaEntrega;
+}
+
+const jaPago = (forma: FormaDePagamento) => forma === 'Pix' || forma === 'PixManual';
+
+/** O que o entregador cobra, numa linha (RF-75 e EN-01 · E). */
+export function oQueCobrar(resumo: ResumoParaEntrega): string {
+  if (jaPago(resumo.forma)) return 'Já pago · não cobrar nada';
+  const total = Quantia.deCentavos(resumo.valorACobrarCentavos);
+  if (resumo.forma === 'CartaoNaEntrega') {
+    const modalidade = resumo.cartao === 'Debito' ? 'débito' : resumo.cartao === 'Credito' ? 'crédito' : 'cartão';
+    return `Levar a maquininha · cobrar ${total.formatar()} no ${modalidade}`;
+  }
+  const trocoPara = resumo.trocoParaCentavos !== undefined ? Quantia.deCentavos(resumo.trocoParaCentavos) : undefined;
+  if (!trocoPara || !total.menorQue(trocoPara)) return `Receber ${total.formatar()} em dinheiro · sem troco`;
+  return `Receber ${total.formatar()} em dinheiro · troco para ${trocoPara.formatar()} (levar ${trocoPara.subtrair(total).formatar()})`;
 }
 
 /** Entrega pelo link do WhatsApp (UC17 versão 1). O link único é a credencial. */
@@ -58,7 +83,7 @@ export class Entrega {
       resumo: structuredClone(resumo),
       entregador,
       tokenHash: Entrega.hashDoToken(token),
-      linkRota: Entrega.montarLinkDeRota(resumo.endereco),
+      linkRota: resumo.ponto ? PontoDeEntrega.de(resumo.ponto).linkDoMaps : Entrega.montarLinkDeRota(resumo.endereco),
       enviadaEm: agora,
     });
     return { entrega, token };
@@ -99,28 +124,59 @@ export class Entrega {
   get entregador(): Entregador {
     return this.estado.entregador;
   }
+  get idEntregador(): string {
+    return this.estado.entregador.id;
+  }
+  get aberta(): boolean {
+    return !this.fechada();
+  }
+  get motivoDoInsucesso(): string | undefined {
+    return this.estado.motivoInsucesso;
+  }
+  get saiuEm(): Date | undefined {
+    return this.estado.saiuEm;
+  }
+  get enviadaEm(): Date {
+    return this.estado.enviadaEm;
+  }
+  get numeroDoPedido(): number {
+    return this.estado.resumo.numero;
+  }
+  /** Para o repositório gravar (desmaterialização, cap. 38). */
+  copiaDoEstado(): EstadoDaEntrega {
+    return { ...this.estado };
+  }
 
   /** O token deixa de valer quando a entrega fecha (RF-76). */
   fechada(): boolean {
     return this.estado.resultado !== undefined;
   }
 
-  /** DC-23, 2. */
+  /**
+   * DC-23, 2. Fechada, a página fica só com o resumo: o ponto e a rota somem, porque o
+   * entregador só vê a localização do cliente até a entrega fechar (RF-78, regra 7).
+   */
   visao(): VisaoDaEntrega {
     const { resumo } = this.estado;
+    const aberta = !this.fechada();
+    const ponto = resumo.ponto ? PontoDeEntrega.de(resumo.ponto) : undefined;
     const visao: VisaoDaEntrega = {
       numero: resumo.numero,
       clienteNome: resumo.clienteNome,
       clienteTelefone: resumo.clienteTelefone,
       endereco: resumo.endereco,
       itens: resumo.itens,
-      linkRota: this.estado.linkRota,
+      ...(aberta ? { linkRota: this.estado.linkRota } : {}),
+      ...(aberta && ponto ? { linkWaze: ponto.linkDoWaze } : {}),
+      ...(aberta && ponto?.aproximado ? { pontoAproximadoM: resumo.ponto?.precisaoM } : {}),
       forma: resumo.forma,
       valorACobrarCentavos: resumo.valorACobrarCentavos,
+      cobrar: oQueCobrar(resumo),
       saiu: this.estado.saiuEm !== undefined,
       fechada: this.fechada(),
     };
     if (resumo.trocoParaCentavos !== undefined) visao.trocoParaCentavos = resumo.trocoParaCentavos;
+    if (resumo.cartao) visao.cartao = resumo.cartao;
     if (this.estado.resultado) visao.resultado = this.estado.resultado;
     return visao;
   }
@@ -138,12 +194,17 @@ export class Entrega {
     this.exigirAberta();
     exigir(this.estado.saiuEm, 'ENTREGA_NAO_INICIADA', 'Toque em "Saí para entrega" antes de concluir.');
     const { forma, valorACobrarCentavos } = this.estado.resumo;
+    const aCobrar = Quantia.deCentavos(valorACobrarCentavos);
     let baixa: BaixaDePagamento;
-    if (forma === 'Pix') {
-      exigir(valorRecebido.ehZero() && troco.ehZero(), 'JA_PAGO_ONLINE', 'Pedido já pago pelo app: não há valor a receber.');
+    if (jaPago(forma)) {
+      // Pix pelo app ou Pix já pago na chave da loja (regressão de 25/11/2026: o Pix na
+      // chave caía no ramo do dinheiro e virava "RecebidoDinheiro" de R$ 0,00).
+      exigir(valorRecebido.ehZero() && troco.ehZero(), 'JA_PAGO_ONLINE', 'Pedido já pago: não há valor a receber.');
       baixa = BaixaDePagamento.criar('JaPagoOnline', Quantia.ZERO, Quantia.ZERO, agora);
+    } else if (forma === 'CartaoNaEntrega') {
+      exigir(valorRecebido.igual(aCobrar) && troco.ehZero(), 'CARTAO_SEM_TROCO', 'No cartão, o valor recebido é o do pedido, sem troco.');
+      baixa = BaixaDePagamento.criar('RecebidoCartao', valorRecebido, Quantia.ZERO, agora);
     } else {
-      const aCobrar = Quantia.deCentavos(valorACobrarCentavos);
       exigir(!valorRecebido.menorQue(aCobrar), 'VALOR_INSUFICIENTE', `Valor recebido menor que ${aCobrar.formatar()}.`);
       exigir(valorRecebido.subtrair(aCobrar).igual(troco), 'TROCO_NAO_CONFERE', 'O troco não confere com o valor recebido.');
       baixa = BaixaDePagamento.criar('RecebidoDinheiro', valorRecebido, troco, agora);

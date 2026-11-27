@@ -13,4 +13,5 @@ prototipo
 design-system/**/assets-src
 design-system/**/apresentacao
 design-system/**/logo-final
+!design-system/comanda/logo-final/svg
 design-system/**/fila-src

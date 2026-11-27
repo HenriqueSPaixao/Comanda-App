@@ -1,5 +1,14 @@
-import type { EventoDoComanda, FormaDePagamento, TipoDePedido } from '@comanda/contratos';
-import type { Generated, Kysely, Transaction } from 'kysely';
+import type {
+  ComponenteDoCombo,
+  EventoDoComanda,
+  FormaDePagamento,
+  PromocaoAplicada,
+  PromocoesDoPedido,
+  TipoDePedido,
+} from '@comanda/contratos';
+import type { PontoNoMapa } from '@comanda/contratos';
+import type { ColumnType, Generated, Kysely, Transaction } from 'kysely';
+import { PontoDeEntrega } from '../../../comum/dominio/ponto-de-entrega';
 import { Quantia } from '../../../comum/dominio/quantia';
 import { emTransacaoDoTenant, tenantAtual } from '../../../comum/infra/contexto-do-tenant';
 import { ConflitoDeVersao, NaoEncontrado } from '../../../comum/infra/erros';
@@ -9,7 +18,8 @@ import { EnderecoDeEntrega } from '../dominio/endereco-de-entrega';
 import { HorarioDeFuncionamento } from '../dominio/horario-de-funcionamento';
 import { LinhaDeItem } from '../dominio/linha-de-item';
 import { Loja } from '../dominio/loja';
-import { Pedido, type StatusDoPedido } from '../dominio/pedido';
+import { type CanalDoPedido, type ModalidadeDoCartao, Pedido, type StatusDoPedido } from '../dominio/pedido';
+import type { DadosDoEndereco } from '../dominio/endereco-de-entrega';
 import { ZonaDeEntrega } from '../dominio/zona-de-entrega';
 
 interface TabelaLoja {
@@ -24,6 +34,8 @@ interface TabelaLoja {
   logo: string | null;
   ultimo_numero_dia: number;
   data_ultimo_numero: string;
+  /** UC10: até quando os pedidos ficam pausados. */
+  pausada_ate: Date | null;
   versao: number;
 }
 interface TabelaZona {
@@ -32,6 +44,8 @@ interface TabelaZona {
   loja_id: string;
   nome: string;
   taxa: string;
+  tempo_deslocamento_min: number;
+  ativa: boolean;
 }
 interface TabelaCliente {
   id: string;
@@ -49,7 +63,23 @@ interface TabelaEndereco {
   complemento: string | null;
   bairro: string;
   referencia: string | null;
+  latitude: string | null;
+  longitude: string | null;
+  precisao_m: number | null;
 }
+/** `numeric(9,6)` chega do banco como texto. */
+function pontoDoBanco(latitude: string, longitude: string, precisaoM: number | null): PontoDeEntrega {
+  return PontoDeEntrega.de({ latitude: Number(latitude), longitude: Number(longitude), ...(precisaoM !== null ? { precisaoM } : {}) });
+}
+
+/** UC06: o cliente que o balcão achou pelo telefone, com o último endereço e o último ponto. */
+export interface ClienteConhecido {
+  nome: string;
+  telefone: string;
+  endereco?: DadosDoEndereco;
+  ponto?: PontoNoMapa;
+}
+
 interface TabelaPedido {
   id: string;
   tenant_id: string;
@@ -68,6 +98,13 @@ interface TabelaPedido {
   forma_pagamento: FormaDePagamento | null;
   troco_para: string | null;
   pagamento_id: string | null;
+  promocoes: ColumnType<PromocoesDoPedido | null, string | null, string | null>;
+  canal: CanalDoPedido;
+  modalidade_cartao: ModalidadeDoCartao | null;
+  fora_do_horario: Generated<boolean>;
+  entrega_nao_feita_id: string | null;
+  entrega_nao_feita_motivo: string | null;
+  entrega_nao_feita_em: Date | null;
   versao: number;
 }
 interface TabelaLinha {
@@ -80,6 +117,10 @@ interface TabelaLinha {
   nome_segundo_sabor: string | null;
   quantidade: number;
   preco_unitario: string;
+  preco_base: string | null;
+  preco_sem_promocao: string | null;
+  promocoes: ColumnType<PromocaoAplicada[], string, string>;
+  componentes: ColumnType<ComponenteDoCombo[] | null, string | null, string | null>;
   observacao: string | null;
 }
 interface TabelaLinhaOpcao {
@@ -125,6 +166,10 @@ export interface SessaoDePedidos {
   salvarLoja(loja: Loja): Promise<void>;
   pedido(idPedido: string): Promise<Pedido>;
   salvarPedido(pedido: Pedido, idLoja: string): Promise<void>;
+  /** UC06: o cliente do telefone e o endereço do último pedido de entrega dele. */
+  clientePorTelefone(digitos: string): Promise<ClienteConhecido | undefined>;
+  /** PN-03: pedidos em andamento e os do dia, do mais novo para o mais antigo. */
+  pedidosDoPainel(dia: string): Promise<Pedido[]>;
   /** Outbox na mesma transação da mudança (artefato 19, DF-08). */
   publicar(evento: EventoDoComanda, idAgregado: string): Promise<void>;
   /**
@@ -153,6 +198,52 @@ export class RepositorioDePedidos {
         salvarLoja: (loja) => this.salvarLoja(trx, loja),
         pedido: (id) => this.obterPedido(trx, id),
         salvarPedido: (pedido, idLoja) => this.salvarPedido(trx, pedido, idLoja),
+        clientePorTelefone: async (digitos) => {
+          const cliente = await trx.selectFrom('pedidos.cliente').selectAll().where('telefone', '=', digitos).executeTakeFirst();
+          if (!cliente) return undefined;
+          const ultimo = await trx
+            .selectFrom('pedidos.pedido as p')
+            .innerJoin('pedidos.endereco_entrega as e', 'e.id', 'p.endereco_id')
+            .select(['e.logradouro', 'e.numero', 'e.complemento', 'e.bairro', 'e.referencia', 'e.latitude', 'e.longitude', 'e.precisao_m'])
+            .where('p.cliente_id', '=', cliente.id)
+            .where('p.status', '!=', 'EmMontagem')
+            .orderBy('p.confirmado_em', 'desc')
+            .limit(1)
+            .executeTakeFirst();
+          return {
+            nome: cliente.nome,
+            telefone: cliente.telefone,
+            ...(ultimo
+              ? {
+                  endereco: {
+                    logradouro: ultimo.logradouro,
+                    numero: ultimo.numero,
+                    bairro: ultimo.bairro,
+                    ...(ultimo.complemento ? { complemento: ultimo.complemento } : {}),
+                    ...(ultimo.referencia ? { referencia: ultimo.referencia } : {}),
+                  },
+                  ...(ultimo.latitude !== null && ultimo.longitude !== null
+                    ? { ponto: pontoDoBanco(ultimo.latitude, ultimo.longitude, ultimo.precisao_m).dados() }
+                    : {}),
+                }
+              : {}),
+          };
+        },
+        pedidosDoPainel: async (dia) => {
+          const linhas = await trx
+            .selectFrom('pedidos.pedido')
+            .select('id')
+            .where('status', '!=', 'EmMontagem')
+            .where((eb) =>
+              eb.or([eb('status', 'in', ['AguardandoPagamento', 'EmProducao', 'Pronto', 'SaiuParaEntrega']), eb('data_numero', '=', dia)]),
+            )
+            .orderBy('confirmado_em', 'desc')
+            .limit(100)
+            .execute();
+          const lista: Pedido[] = [];
+          for (const { id } of linhas) lista.push(await this.obterPedido(trx, id));
+          return lista;
+        },
         publicar: (evento, idAgregado) => this.publicar(trx, evento, idAgregado),
         registrarNaInbox: async (idEvento, consumidor) => {
           const r = await trx
@@ -178,10 +269,13 @@ export class RepositorioDePedidos {
       tempoPreparoPadraoMin: l.tempo_preparo_padrao_min,
       ultimoNumeroDoDia: l.ultimo_numero_dia,
       dataUltimoNumero: l.data_ultimo_numero,
-      zonas: zonas.map((z) => ZonaDeEntrega.reconstituir({ id: z.id, nome: z.nome, taxa: quantiaDoBanco(z.taxa) })),
+      zonas: zonas.map((z) =>
+        ZonaDeEntrega.reconstituir({ id: z.id, nome: z.nome, taxa: quantiaDoBanco(z.taxa), tempoMin: z.tempo_deslocamento_min, ativa: z.ativa }),
+      ),
       ...(l.horario_funcionamento ? { horario: HorarioDeFuncionamento.deTexto(l.horario_funcionamento) } : {}),
       ...(l.capa ? { capa: l.capa } : {}),
       ...(l.logo ? { logo: l.logo } : {}),
+      ...(l.pausada_ate ? { pausadaAte: l.pausada_ate } : {}),
     });
     this.versoesDeLoja.set(loja, l.versao);
     return loja;
@@ -199,6 +293,7 @@ export class RepositorioDePedidos {
       logo: e.logo ?? null,
       ultimo_numero_dia: e.ultimoNumeroDoDia,
       data_ultimo_numero: e.dataUltimoNumero,
+      pausada_ate: e.pausadaAte ?? null,
     };
     const versao = this.versoesDeLoja.get(loja);
     if (versao === undefined) {
@@ -220,8 +315,25 @@ export class RepositorioDePedidos {
     if (e.zonas.length > 0) {
       await trx
         .insertInto('pedidos.zona_entrega')
-        .values(e.zonas.map((z) => ({ id: z.id, tenant_id: idTenant, loja_id: e.id, nome: z.nome, taxa: quantiaParaBanco(z.taxa) })))
-        .onConflict((oc) => oc.column('id').doUpdateSet((eb) => ({ nome: eb.ref('excluded.nome'), taxa: eb.ref('excluded.taxa') })))
+        .values(
+          e.zonas.map((z) => ({
+            id: z.id,
+            tenant_id: idTenant,
+            loja_id: e.id,
+            nome: z.nome,
+            taxa: quantiaParaBanco(z.taxa),
+            tempo_deslocamento_min: z.tempoMin,
+            ativa: z.ativa,
+          })),
+        )
+        .onConflict((oc) =>
+          oc.column('id').doUpdateSet((eb) => ({
+            nome: eb.ref('excluded.nome'),
+            taxa: eb.ref('excluded.taxa'),
+            tempo_deslocamento_min: eb.ref('excluded.tempo_deslocamento_min'),
+            ativa: eb.ref('excluded.ativa'),
+          })),
+        )
         .execute();
     }
   }
@@ -237,7 +349,22 @@ export class RepositorioDePedidos {
       ? await trx
           .selectFrom('pedidos.endereco_entrega as e')
           .innerJoin('pedidos.zona_entrega as z', 'z.id', 'e.zona_id')
-          .select(['e.id', 'e.logradouro', 'e.numero', 'e.complemento', 'e.bairro', 'e.referencia', 'z.id as zona_id', 'z.nome as zona_nome', 'z.taxa as zona_taxa'])
+          .select([
+            'e.id',
+            'e.logradouro',
+            'e.numero',
+            'e.complemento',
+            'e.bairro',
+            'e.referencia',
+            'e.latitude',
+            'e.longitude',
+            'e.precisao_m',
+            'z.id as zona_id',
+            'z.nome as zona_nome',
+            'z.taxa as zona_taxa',
+            'z.tempo_deslocamento_min as zona_tempo_min',
+            'z.ativa as zona_ativa',
+          ])
           .where('e.id', '=', p.endereco_id)
           .executeTakeFirst()
       : undefined;
@@ -264,6 +391,13 @@ export class RepositorioDePedidos {
       ...(p.forma_pagamento ? { forma: p.forma_pagamento } : {}),
       ...(p.troco_para !== null ? { trocoPara: quantiaDoBanco(p.troco_para) } : {}),
       ...(p.pagamento_id ? { idPagamento: p.pagamento_id } : {}),
+      ...(p.promocoes ? { promocoes: p.promocoes } : {}),
+      ...(p.canal !== 'Site' ? { canal: p.canal } : {}),
+      ...(p.modalidade_cartao ? { modalidadeDoCartao: p.modalidade_cartao } : {}),
+      ...(p.fora_do_horario ? { foraDoHorario: true } : {}),
+      ...(p.entrega_nao_feita_id && p.entrega_nao_feita_motivo && p.entrega_nao_feita_em
+        ? { entregaNaoFeita: { idEntrega: p.entrega_nao_feita_id, motivo: p.entrega_nao_feita_motivo, em: p.entrega_nao_feita_em } }
+        : {}),
       linhas: linhas.map((l) =>
         LinhaDeItem.reconstituir({
           id: l.id,
@@ -274,6 +408,11 @@ export class RepositorioDePedidos {
             : {}),
           quantidade: l.quantidade,
           precoUnitario: quantiaDoBanco(l.preco_unitario),
+          // Linhas de antes das promoções: a base é o próprio preço.
+          precoBase: quantiaDoBanco(l.preco_base ?? l.preco_unitario),
+          ...(l.preco_sem_promocao !== null ? { precoSemPromocao: quantiaDoBanco(l.preco_sem_promocao) } : {}),
+          promocoes: l.promocoes,
+          ...(l.componentes ? { componentes: l.componentes } : {}),
           ...(l.observacao ? { observacao: l.observacao } : {}),
           opcoes: opcoes
             .filter((o) => o.linha_id === l.id)
@@ -292,7 +431,16 @@ export class RepositorioDePedidos {
                 ...(endereco.complemento ? { complemento: endereco.complemento } : {}),
                 ...(endereco.referencia ? { referencia: endereco.referencia } : {}),
               },
-              ZonaDeEntrega.reconstituir({ id: endereco.zona_id, nome: endereco.zona_nome, taxa: quantiaDoBanco(endereco.zona_taxa) }),
+              ZonaDeEntrega.reconstituir({
+                id: endereco.zona_id,
+                nome: endereco.zona_nome,
+                taxa: quantiaDoBanco(endereco.zona_taxa),
+                tempoMin: endereco.zona_tempo_min,
+                ativa: endereco.zona_ativa,
+              }),
+              endereco.latitude !== null && endereco.longitude !== null
+                ? pontoDoBanco(endereco.latitude, endereco.longitude, endereco.precisao_m)
+                : undefined,
             ),
           }
         : {}),
@@ -332,6 +480,9 @@ export class RepositorioDePedidos {
           complemento: d.complemento ?? null,
           bairro: d.bairro,
           referencia: d.referencia ?? null,
+          latitude: e.endereco.ponto ? String(e.endereco.ponto.dados().latitude) : null,
+          longitude: e.endereco.ponto ? String(e.endereco.ponto.dados().longitude) : null,
+          precisao_m: e.endereco.ponto?.dados().precisaoM ?? null,
         })
         .onConflict((oc) => oc.column('id').doNothing())
         .execute();
@@ -352,6 +503,13 @@ export class RepositorioDePedidos {
       forma_pagamento: e.forma ?? null,
       troco_para: e.trocoPara ? quantiaParaBanco(e.trocoPara) : null,
       pagamento_id: e.idPagamento ?? null,
+      promocoes: e.promocoes ? JSON.stringify(e.promocoes) : null,
+      canal: e.canal ?? 'Site',
+      modalidade_cartao: e.modalidadeDoCartao ?? null,
+      fora_do_horario: e.foraDoHorario ?? false,
+      entrega_nao_feita_id: e.entregaNaoFeita?.idEntrega ?? null,
+      entrega_nao_feita_motivo: e.entregaNaoFeita?.motivo ?? null,
+      entrega_nao_feita_em: e.entregaNaoFeita?.em ?? null,
     };
 
     const versao = this.versoesDePedido.get(pedido);
@@ -402,6 +560,10 @@ export class RepositorioDePedidos {
             nome_segundo_sabor: l.nomeSegundoSabor ?? null,
             quantidade: l.quantidade,
             preco_unitario: quantiaParaBanco(l.precoUnitario),
+            preco_base: quantiaParaBanco(l.precoBase),
+            preco_sem_promocao: l.precoSemPromocao ? quantiaParaBanco(l.precoSemPromocao) : null,
+            promocoes: JSON.stringify(l.promocoes),
+            componentes: l.componentes ? JSON.stringify(l.componentes) : null,
             observacao: l.observacao ?? null,
           })),
         )

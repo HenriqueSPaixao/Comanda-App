@@ -2,9 +2,9 @@ import { exigir } from '../../../comum/dominio/erro-de-dominio';
 import { diaNaLoja, mesmoTexto } from '../../../comum/dominio/data';
 import { novoId } from '../../../comum/dominio/id';
 import { Quantia } from '../../../comum/dominio/quantia';
-import type { HorarioDeFuncionamento, SituacaoDaLoja } from './horario-de-funcionamento';
+import { quandoNaLoja, type HorarioDeFuncionamento, type SituacaoDaLoja } from './horario-de-funcionamento';
 import { Pedido } from './pedido';
-import { ZonaDeEntrega } from './zona-de-entrega';
+import { type DadosDaZona, ZonaDeEntrega } from './zona-de-entrega';
 
 export interface EstadoDaLoja {
   id: string;
@@ -21,7 +21,12 @@ export interface EstadoDaLoja {
   capa?: string;
   /** Logo para fundo escuro, sobre a capa. */
   logo?: string;
+  /** Pausa dos pedidos (UC10): até quando a loja fica sem receber. Passado o momento, reabre sozinha. */
+  pausadaAte?: Date;
 }
+
+/** Pausa mais longa por minutos: 12 horas. Para mais que isso, "até o próximo turno". */
+const PAUSA_MAXIMA_MIN = 12 * 60;
 
 /** Caminho no próprio site ("/fotos/capa.jpg") ou endereço https. */
 const ENDERECO_DE_IMAGEM = /^(\/[^/\s]|https:\/\/)\S{1,295}$/;
@@ -76,6 +81,9 @@ export class Loja {
   get zonas(): readonly ZonaDeEntrega[] {
     return this.estado.zonas;
   }
+  get pausadaAte(): Date | undefined {
+    return this.estado.pausadaAte;
+  }
   get ultimoNumeroDoDia(): number {
     return this.estado.ultimoNumeroDoDia;
   }
@@ -83,18 +91,18 @@ export class Loja {
     return this.estado.dataUltimoNumero;
   }
 
-  /** Carga inicial do Ciclo 1 (configurar a loja, UC10, é do Ciclo 2). */
+  /** UC10: pedido mínimo (um só para a loja) e tempo de preparo, de 5 a 180 minutos. */
   definirRegrasDeEntrega(pedidoMinimo: Quantia, tempoPreparoPadraoMin: number): void {
     exigir(
-      Number.isInteger(tempoPreparoPadraoMin) && tempoPreparoPadraoMin > 0,
+      Number.isInteger(tempoPreparoPadraoMin) && tempoPreparoPadraoMin >= 5 && tempoPreparoPadraoMin <= 180,
       'TEMPO_INVALIDO',
-      'O tempo de preparo deve ser um número inteiro de minutos.',
+      'O tempo de preparo vai de 5 a 180 minutos.',
     );
     this.estado.pedidoMinimo = pedidoMinimo;
     this.estado.tempoPreparoPadraoMin = tempoPreparoPadraoMin;
   }
 
-  /** RF-29: horário por dia da semana (carga inicial no Ciclo 1; UC10 no Ciclo 2). */
+  /** RF-29: horário por dia da semana (UC10). */
   definirHorario(horario: HorarioDeFuncionamento): void {
     this.estado.horario = horario;
   }
@@ -114,16 +122,72 @@ export class Loja {
     if (identidade.logo) this.estado.logo = identidade.logo;
   }
 
-  /** R9.1: aberta ou fechada agora, com o texto do cabeçalho da loja. */
+  /**
+   * R9.1: aberta, fechada ou pausada agora, com o texto do cabeçalho da loja. Fora do horário,
+   * a pausa só aparece se passar da próxima abertura. A hora da volta é o fim da pausa ou, se
+   * a loja estiver fechada nesse momento, a abertura seguinte.
+   */
   situacao(agora: Date): SituacaoDaLoja {
-    return this.estado.horario ? this.estado.horario.situacao(agora) : { aberta: true, texto: '' };
+    const horario = this.estado.horario;
+    const peloHorario = horario ? horario.situacao(agora) : { aberta: true, texto: '' };
+    const pausa = this.estado.pausadaAte;
+    if (!pausa || agora >= pausa) return peloHorario;
+    if (!peloHorario.aberta) {
+      const abre = horario?.proximaAbertura(agora);
+      if (!abre || abre >= pausa) return peloHorario;
+    }
+    const volta = !horario || horario.situacao(pausa).aberta ? pausa : horario.proximaAbertura(pausa);
+    return { aberta: false, texto: volta ? `Pausada · volta ${quandoNaLoja(agora, volta)}` : 'Pausada' };
   }
 
-  cadastrarZona(nome: string, taxa: Quantia): ZonaDeEntrega {
-    exigir(!this.zonaQueAtende(nome), 'ZONA_REPETIDA', `O bairro ${nome.trim()} já está cadastrado.`);
-    const zona = ZonaDeEntrega.criar(nome, taxa);
+  /** UC10 (decisão de 26/11/2026): pausa por alguns minutos; no fim, a loja reabre sozinha. */
+  pausar(minutos: number, agora: Date): void {
+    exigir(
+      Number.isInteger(minutos) && minutos > 0 && minutos <= PAUSA_MAXIMA_MIN,
+      'PAUSA_INVALIDA',
+      'A pausa vai de 1 a 720 minutos (12 horas).',
+    );
+    this.estado.pausadaAte = new Date(agora.getTime() + minutos * 60_000);
+  }
+
+  /** UC10: pausa até o próximo início de turno do horário. */
+  pausarAteOProximoTurno(agora: Date): void {
+    const volta = this.estado.horario?.proximaAbertura(agora);
+    exigir(volta, 'SEM_PROXIMO_TURNO', 'A loja não tem próximo turno no horário. Cadastre o horário ou pause por minutos.');
+    this.estado.pausadaAte = volta;
+  }
+
+  /** UC10: reabre antes do fim da pausa. */
+  retomar(): void {
+    delete this.estado.pausadaAte;
+  }
+
+  /** UC10: bairro novo, com a taxa e o tempo até lá. O nome não repete, nem com um bairro parado. */
+  cadastrarZona(nome: string, taxa: Quantia, tempoMin = 0): ZonaDeEntrega {
+    this.exigirNomeLivre(nome);
+    const zona = ZonaDeEntrega.criar(nome, taxa, tempoMin);
     this.estado.zonas.push(zona);
     return zona;
+  }
+
+  /** UC10: muda nome, taxa ou tempo. Os pedidos já confirmados guardam a taxa que pagaram. */
+  alterarZona(id: string, dados: DadosDaZona): ZonaDeEntrega {
+    const i = this.indiceDaZona(id);
+    this.exigirNomeLivre(dados.nome, id);
+    const zona = (this.estado.zonas[i] as ZonaDeEntrega).alterada(dados);
+    this.estado.zonas[i] = zona;
+    return zona;
+  }
+
+  /** UC10: o bairro sai da sacola; os pedidos antigos continuam apontando para ele. */
+  pararDeAtender(id: string): void {
+    const i = this.indiceDaZona(id);
+    this.estado.zonas[i] = (this.estado.zonas[i] as ZonaDeEntrega).comAtendimento(false);
+  }
+
+  voltarAAtender(id: string): void {
+    const i = this.indiceDaZona(id);
+    this.estado.zonas[i] = (this.estado.zonas[i] as ZonaDeEntrega).comAtendimento(true);
   }
 
   /** DC-10. */
@@ -131,30 +195,43 @@ export class Loja {
     return Pedido.criar(agora);
   }
 
-  /** DC-12, 3: a zona do bairro; ausente = fora da área de cobertura. */
+  /** DC-12, 3: a zona do bairro; ausente (ou parada) = fora da área de cobertura. */
   zonaQueAtende(bairro: string): ZonaDeEntrega | undefined {
-    return this.estado.zonas.find((z) => mesmoTexto(z.nome, bairro));
+    return this.estado.zonas.find((z) => z.ativa && mesmoTexto(z.nome, bairro));
   }
 
   /** DC-12, 6: quanto falta para o pedido mínimo (só na entrega, RF-12). */
   faltaParaMinimo(pedido: Pedido): Quantia {
     if (pedido.tipo !== 'Entrega') return Quantia.ZERO;
-    return pedido.subtotal().faltaPara(this.estado.pedidoMinimo);
+    return pedido.valorDosItens().faltaPara(this.estado.pedidoMinimo);
   }
 
-  /** Estimativa simples do Ciclo 1 (RF-22 parcial): o tempo de preparo padrão. */
-  tempoEstimado(_pedido: Pedido): number {
-    return this.estado.tempoPreparoPadraoMin;
+  /** RF-22 (decisão de 26/11/2026): o preparo mais o tempo até o bairro; na retirada, só o preparo. */
+  tempoEstimado(pedido: Pedido): number {
+    if (pedido.tipo !== 'Entrega') return this.estado.tempoPreparoPadraoMin;
+    const zona = this.estado.zonas.find((z) => z.id === pedido.endereco?.zona?.id);
+    return this.estado.tempoPreparoPadraoMin + (zona?.tempoMin ?? 0);
   }
 
-  /** CO-02 / DC-14, 3: valida, numera e confirma. */
-  confirmar(pedido: Pedido, agora: Date): void {
+  /**
+   * CO-02 / DC-14, 3: valida, numera e confirma. Com a loja fechada, o site é recusado; o
+   * balcão pode lançar depois de confirmar o aviso (UC06, decisão de 25/11/2026), e o
+   * pedido guarda que entrou fora do horário.
+   */
+  confirmar(pedido: Pedido, agora: Date, autorizacao: { foraDoHorario?: boolean } = {}): void {
     const situacao = this.situacao(agora);
-    exigir(situacao.aberta, 'LOJA_FECHADA', `A loja não está recebendo pedidos agora (${situacao.texto.toLowerCase()}).`);
+    if (!situacao.aberta) {
+      const quando = situacao.texto.toLowerCase();
+      exigir(pedido.canal !== 'Site', 'LOJA_FECHADA', `A loja não está recebendo pedidos agora (${quando}).`);
+      // "Fechada · abre hoje às 18:00" vira "(abre hoje às 18:00)", "Pausada · volta às 20:30"
+      // vira "(volta às 20:30)"; sem próxima abertura, nada.
+      const abre = situacao.texto.replace(/^(Fechada|Pausada)( · )?/, '');
+      exigir(autorizacao.foraDoHorario, 'FORA_DO_HORARIO', `A loja está fechada agora${abre ? ` (${abre})` : ''}. Lançar mesmo assim?`);
+    }
     this.validar(pedido);
     const dia = diaNaLoja(agora);
     const numero = this.proximoNumero(dia);
-    pedido.confirmar(numero, dia, this.tempoEstimado(pedido), agora);
+    pedido.confirmar(numero, dia, this.tempoEstimado(pedido), agora, !situacao.aberta);
   }
 
   /** Para o repositório gravar (desmaterialização, cap. 38). */
@@ -167,13 +244,28 @@ export class Loja {
     if (pedido.tipo === 'Entrega') {
       const zona = pedido.endereco?.zona;
       exigir(
-        zona && this.estado.zonas.some((z) => z.id === zona.id),
+        zona && this.estado.zonas.some((z) => z.id === zona.id && z.ativa),
         'FORA_DA_COBERTURA',
         'A loja não entrega neste bairro.',
       );
     }
     const falta = this.faltaParaMinimo(pedido);
     exigir(falta.ehZero(), 'ABAIXO_DO_MINIMO', `Faltam ${falta.formatar()} para o pedido mínimo.`);
+  }
+
+  private indiceDaZona(id: string): number {
+    const i = this.estado.zonas.findIndex((z) => z.id === id);
+    exigir(i >= 0, 'ZONA_INEXISTENTE', 'Bairro não encontrado.');
+    return i;
+  }
+
+  private exigirNomeLivre(nome: string, exceto?: string): void {
+    const outra = this.estado.zonas.find((z) => z.id !== exceto && mesmoTexto(z.nome, nome));
+    exigir(
+      !outra,
+      'ZONA_REPETIDA',
+      `O bairro ${nome.trim()} já está cadastrado${outra && !outra.ativa ? ' (parado: use "Voltar a atender")' : ''}.`,
+    );
   }
 
   /** Número sequencial do dia, recomeçando em 1 a cada dia no fuso da loja. */
