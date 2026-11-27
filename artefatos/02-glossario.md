@@ -14,9 +14,11 @@
 | **Borda recheada** | Customização que adiciona recheio à borda da pizza, com custo adicional. |
 | **Bairro / Zona** | Unidade geográfica usada na tabela de taxa de entrega. |
 | **Ponto de entrega** | Latitude e longitude do local de entrega, com a precisão em metros. Vem da localização do aparelho do cliente ou de um link do Google Maps. Completa o endereço, não o substitui. |
+| **Localização aproximada** | Ponto que veio do aparelho com precisão pior que 100 m. A tela sugere colar o link do Maps, e a mensagem pede ao entregador que confirme com o cliente. |
+| **Link curto do Maps** | Link `maps.app.goo.gl/…` que o app do Google Maps gera ao compartilhar. Não traz as coordenadas: o servidor abre o link, seguindo só endereços do Google, até o link longo. |
 | **Link de rota** | Endereço do Google Maps ou do Waze que abre a navegação até o ponto de entrega (ou até o endereço, quando não há ponto). Vai na mensagem do entregador. |
 | **Taxa de entrega (frete)** | Valor cobrado pela entrega, definido por bairro/zona. |
-| **Pedido mínimo** | Valor mínimo de subtotal para que um pedido de entrega seja aceito (global ou por região). |
+| **Pedido mínimo** | Valor mínimo de subtotal para que um pedido de entrega seja aceito. Um só para a loja (decisão de 26/11/2026). |
 | **Retirada no local** | Tipo de pedido em que o cliente busca na loja; não aplica taxa de entrega. |
 | **KDS (Kitchen Display System)** | Painel de produção da cozinha, em tempo real, com a fila de pedidos. |
 | **SLA de cozinha** | Tempo de preparo previsto; ultrapassá-lo gera alerta no KDS. |
@@ -33,7 +35,7 @@
 | **Cartão na entrega** | Pagamento com cartão de crédito ou débito na maquininha que o entregador leva ou no balcão. Não usa gateway; o pagamento é dado como recebido na baixa. |
 | **Webhook** | Chamada automática do gateway que confirma o pagamento; fonte da verdade para o Pix automático. |
 | **Pix automático** | Pix cobrado pelo gateway; o pedido é confirmado sozinho quando chega o webhook. |
-| **Pix manual** | Pix feito direto na chave da loja; o cliente anexa o comprovante ao pedido e a loja confere antes de liberar a produção. |
+| **Pix manual (Pix já pago na chave da loja)** | Pix feito direto na chave da loja, sem gateway. No lançamento manual (Ciclo 1), o cliente manda o comprovante pelo WhatsApp e o atendente confere no extrato **antes** de lançar: o pagamento já nasce aprovado e o pedido vai direto à cozinha. No site (depois), o cliente anexa o comprovante e a loja confere antes de liberar a produção. |
 | **Cashback** | Parte do valor da compra devolvida como saldo para usar em pedidos futuros na mesma loja. |
 | **Tokenização** | Substituição dos dados de cartão por um token, evitando armazenar o cartão. |
 | **Idempotência** | Garantia de que reprocessar a mesma mensagem não duplica pedido nem cobrança. |
@@ -44,9 +46,29 @@
 | **Troco** | Valor em dinheiro a ser devolvido no pagamento em espécie. |
 | **Marketplace** | Plataforma externa de pedidos (iFood, 99) integrada de forma secundária. |
 | **Fila de pedidos** | Sequência única dos pedidos aptos de uma loja, de todos os canais, na ordem em que serão preparados. Começa pela ordem de chegada; quem tem permissão pode mudar a ordem. Aparece no KDS e no painel da loja. |
-| **Canal de origem** | Por onde o pedido entrou: site/app, atendimento do WhatsApp, marketplace ou lançamento manual. |
+| **Canal de origem** | Por onde o pedido entrou: site/app, atendimento do WhatsApp, marketplace ou lançamento manual. Aparece no ticket da cozinha e na fila do balcão. |
+| **Lançamento manual** | Pedido registrado pelo atendente no painel (PN-07, UC06), para quem pediu pelo telefone, no balcão ou numa conversa do WhatsApp. Segue as mesmas regras do site (cotação, promoções, pedido mínimo, taxa do bairro) e entra na mesma fila. |
+| **Lançamento fora do horário** | Lançamento manual feito com a loja fechada. O sistema avisa e só confirma depois que o atendente aceita o aviso; o pedido fica marcado. Pelo site, loja fechada não recebe pedido. |
+| **Modalidade do cartão** | Crédito ou débito, informado no lançamento quando a forma é cartão na entrega, para o entregador levar a maquininha certa e para a reconciliação. |
+| **Fase de produção** | Etapa da cozinha configurada pela loja, com nome, ordem e tempo previsto (na Forneria: Preparo, 15 min, e Forno, 12 min). Cada fase tem uma fila única e a sua tela. |
+| **Estação** | A tela (tablet) de uma fase, onde quem trabalha nela vê os tickets e toca em "Começar" e depois em "Enviar para…" ou "Pronto". A loja escolhe qual estação **envia ao entregador** (na Forneria, o forno); o balcão também pode enviar. |
 | **Permissão** | Ação que o gestor libera para um usuário da loja (ex.: mudar a ordem da fila, alterar o tempo estimado). |
 | **Trilha de auditoria** | Registro de quem fez cada alteração, quando, e o valor de antes e de depois. |
+| **Saída (envio agrupado)** | Os pedidos prontos que o mesmo entregador leva de uma vez. Vão numa mensagem só, com um link por pedido; cada pedido tem a sua entrega e a sua baixa. |
+| **Entregador guardado** | Nome e WhatsApp de quem já recebeu uma entrega da loja. Vira botão no envio; pode trocar de número ou sair da lista sem apagar o histórico. |
+| **Entrega não feita** | Resultado de "Não consegui entregar", com o motivo. A entrega fecha sem baixa e o pedido volta à fila como Pronto, para ser reenviado. |
+| **Papel (na loja)** | O que uma pessoa pode fazer no painel: *Gestor* (tudo) ou *Balcão* (a operação: fila, novo pedido, retirada, envio). O tablet da cozinha tem o papel *Cozinha*. |
+| **Senha temporária** | Senha sorteada (ex.: `K7Q2-M9XA`) que o gestor passa à pessoa nova ou a quem esqueceu a própria. Vale só até o primeiro acesso, quando é trocada. |
+| **Sessão** | O acesso aberto depois do login, guardado no servidor e lembrado por um cookie. Sair, desconectar ou tirar a pessoa da equipe encerram a sessão na hora. |
+| **Tablet conectado** | Tablet da cozinha que digitou o código de conexão. Entra só nas telas da cozinha, sem senha, até o gestor desconectar. |
+| **Código de conexão** | Seis dígitos que o gestor gera no painel para conectar um tablet. Vale 10 minutos e uma vez só. |
+| **Console do provedor** | Área de quem opera a plataforma, em `console.<domínio>`: cadastrar lojas e gestores, senha nova do gestor, suspender e reativar lojas. |
+| **App autenticador** | App do celular (Google Authenticator, Microsoft Authenticator…) que mostra um código de 6 dígitos que muda a cada 30 segundos (TOTP). O console pede esse código além da senha. |
+| **Contratante** | Quem contrata a plataforma (razão social e CPF/CNPJ); pode ser diferente do nome da loja que o cliente vê. |
+| **Pausa (dos pedidos)** | O gestor ou o balcão param os pedidos do site por 30 min, 1 h, 2 h ou até o próximo turno; no fim, a loja reabre sozinha. O site mostra "Pausada · volta às 20:30". Diferente da loja suspensa, que é do provedor. |
+| **Tempo até o bairro** | Minutos que a entrega leva da loja ao bairro. Somados ao preparo, dão o tempo prometido ao cliente (ex.: 40 + 15 = 55 min). |
+| **Bairro parado** | Bairro que a loja deixou de atender: sai da sacola, mas fica guardado, porque os pedidos antigos apontam para ele. Pode voltar a ser atendido. |
+| **Loja suspensa** | Loja tirada do ar pelo provedor (UC22): site e painel mostram "fora do ar", e os dados ficam guardados até reativar. |
 | **Link da entrega** | Endereço único enviado ao WhatsApp do entregador; abre a página daquela entrega sem login e expira quando ela fecha. |
 | **Modo de envio** | Como a entrega chega ao WhatsApp do entregador: link (o operador toca em enviar), API oficial ou cliente não oficial (os dois últimos enviam sozinhos). |
 | **Janela de 24 h** | Período depois que o contato manda mensagem à loja. Dentro dele, a loja responde com mensagens de serviço, mais baratas que as que ela inicia; as primeiras 1.000 do mês são grátis. |
@@ -75,14 +97,16 @@
 | **CEP** | 8 dígitos sem hífen (uso futuro; Ciclo 1 localiza por bairro/zona). |
 | **Data/Hora** | ISO 8601 com fuso (ex.: `2026-07-08T19:30:00-03:00`). |
 | **Status do Pedido** | `EmMontagem → AguardandoPagamento → EmProducao → Pronto → SaiuParaEntrega → Entregue` (+ `Cancelado` de qualquer estado ativo). Ciclo 1 sem aceite manual. |
-| **Status do Pagamento** | `Pendente → Aprovado` (Pix automático/cartão, **só via webhook**) · `AguardandoConferencia → Aprovado` ou `Recusado` (Pix manual, pela loja) · `PendenteRecebimento → Recebido` (dinheiro e cartão na entrega, na baixa) · `Expirado`. |
+| **Status do Pagamento** | `Pendente → Aprovado` (Pix automático/cartão, **só via webhook**) · `Aprovado` desde a criação (Pix manual lançado no balcão, comprovante já conferido) · `AguardandoConferencia → Aprovado` ou `Recusado` (Pix manual pelo site, depois) · `PendenteRecebimento → Recebido` (dinheiro e cartão na entrega, na baixa) · `Expirado`. |
 | **Etapa de produção** | `Preparando`, `NoForno`, `Pronto`. |
+| **Modalidade do cartão** | `Credito` ou `Debito`; obrigatória quando a forma é `CartaoNaEntrega`. |
+| **Tipo de baixa** | `JaPagoOnline` (Pix ou Pix na chave da loja, sem valor), `RecebidoDinheiro` (com o troco) ou `RecebidoCartao` (o valor do pedido, sem troco). |
 | **Tipo de opção** | `Tamanho`, `Borda`, `Extra` (catálogo de opções do cardápio). O tamanho dá o preço final; borda e extra somam. |
 | **Faixa de tamanhos** | Grupo de tamanhos de uma linha de preço: Tradicionais (P 43, M 46, G 49), Especiais (P 60, M 64, G 69). |
 | **Regra do meio a meio** | `MaiorValor` (vale o sabor mais caro, como na Forneria) ou `Media`. Configuração do cardápio. |
-| **Forma de pagamento** | `Pix` (automático), `PixManual`, `Dinheiro`, `CartaoNaEntrega` (crédito ou débito, na maquininha), `Cartao` (online, pelo gateway). Ciclo 1: Pix e Dinheiro; `PixManual` (RF-42) e `CartaoNaEntrega` (RF-84) entram no MVP; `Cartao` online vem depois. |
+| **Forma de pagamento** | `Pix` (automático), `PixManual`, `Dinheiro`, `CartaoNaEntrega` (crédito ou débito, na maquininha), `Cartao` (online, pelo gateway). Ciclo 1: Pix e Dinheiro no site; no lançamento manual também `PixManual` (RF-42) e `CartaoNaEntrega` (RF-84). `PixManual` não é aceito em pedido do site enquanto não houver o anexo do comprovante. `Cartao` online vem depois. |
 | **Tipo de pedido** | `Entrega`, `Retirada`, `ConsumoNoLocal` (Fase 2, RF-50). |
-| **Canal de origem** | `Site`, `WhatsApp`, `Marketplace`, `Manual` (RF-69). |
+| **Canal de origem** | `Site`, `Balcão`, `Telefone`, `WhatsApp` (RF-69). Os três últimos são o lançamento manual; `Marketplace` vem com a integração. |
 | **Domínio do tenant** | Subdomínio (`{tenant}.comanda.app`) ou domínio próprio; minúsculo, DNS-válido, único na plataforma. |
 
 ---

@@ -54,7 +54,7 @@ Conforme **Figura 3.2** (Cap. 3) e **§5.2 / §5.8** (Cap. 5):
 | 17 | **Visibilidade e Classes de Projeto — Ciclo 1** (visibilidade de cada ligação, 6 diagramas de classes, um por serviço) | [17-classes-de-projeto.md](17-classes-de-projeto.md) | Larman caps. 20–21 |
 | 18 | **Arquitetura: Camadas, Pacotes e Disposição Física** (decisões de stack e de implantação, camadas, módulos, regras de fronteira, implantação atual e alvo) | [18-arquitetura-camadas-implantacao.md](18-arquitetura-camadas-implantacao.md) | Larman cap. 22 |
 | 19 | **Esquema Físico do Banco** (PostgreSQL 18, schema por módulo, UUID, RLS por tenant, outbox/inbox; SQL executável e testado) | [19-esquema-fisico-banco.md](19-esquema-fisico-banco.md) · [migracoes/](../apps/api/migracoes/) | Larman cap. 38 (atividade 6 da fase Projetar) |
-| 20 | **Construção — Mapeamento para Código e Camada de Domínio** (decisões da construção, ordem de implementação, mudanças no projeto, 65 testes) | [20-construcao-dominio.md](20-construcao-dominio.md) · [código](../apps/api/src/) | Larman caps. 23–24 |
+| 20 | **Construção — Mapeamento para Código e Camada de Domínio** (decisões da construção, mudanças no projeto, rodadas 1 a 6, lançamento manual, console e configurações da loja; 245 testes de unidade, 48 de integração, 49 do web e 18 de navegador) | [20-construcao-dominio.md](20-construcao-dominio.md) · [código](../apps/api/src/) | Larman caps. 23–24 |
 
 Fonte dos requisitos brutos: [../requisitos_forneria_guadalupe.md](../requisitos_forneria_guadalupe.md).
 
@@ -63,10 +63,9 @@ Fonte dos requisitos brutos: [../requisitos_forneria_guadalupe.md](../requisitos
 | Artefato | Capítulo | Observação |
 |---|---|---|
 | GRASP: revisão das responsabilidades | Caps. 18–19 | Adiado por decisão de 14/11/2026. |
-| Rodadas 2 a 6 do Ciclo 1 (pedido, Pix, cozinha, entrega, cadastro e login) | Fase Construir (1) | Próximo: rodada 2, pedido. Ver [20 §7](20-construcao-dominio.md). |
 | Componentes (C3) e montagem do documento 42010 | Caps. 29, 36 | Fase 3 do [plano](04-plano-de-artefatos.md); a base de C1 e C2 já está no [18](18-arquitetura-camadas-implantacao.md). |
 | Orçamento / Cronograma | (gestão) | Fora do escopo técnico. |
 
-> **Posição:** Fase **Analisar (1) concluída** (caps. 1–14). Fase **Projetar (1)** com caps. 15–17 e 20–22 feitos ([15](15-casos-de-uso-reais.md), [16](16-diagramas-colaboracao.md), [17](17-classes-de-projeto.md), [18](18-arquitetura-camadas-implantacao.md)). GRASP (caps. 18–19) adiado. Stack: TypeScript; implantação: monólito modular. Esquema físico pronto e testado ([19](19-esquema-fisico-banco.md)). Fase **Construir (1)** em rodadas, um caso de uso de ponta a ponta por vez ([20 §7](20-construcao-dominio.md)): rodada 1, o **cardápio**, já roda no Docker (loja e painel). Próxima: **pedido**.
+> **Posição:** Fase **Analisar (1) concluída** (caps. 1–14). Fase **Projetar (1)** com caps. 15–17 e 20–22 feitos ([15](15-casos-de-uso-reais.md), [16](16-diagramas-colaboracao.md), [17](17-classes-de-projeto.md), [18](18-arquitetura-camadas-implantacao.md)). GRASP (caps. 18–19) adiado. Stack: TypeScript; implantação: monólito modular. Esquema físico pronto e testado ([19](19-esquema-fisico-banco.md)). Fase **Construir (1)** em rodadas, um caso de uso de ponta a ponta por vez ([20 §7](20-construcao-dominio.md)): rodadas 1 a 4 prontas (cardápio com busca, etiquetas, promoções e combos; pedido; Pix; cozinha por fases e fila do balcão) o **lançamento manual** (UC06) a **entrega pelo WhatsApp**, o **ponto de entrega** (rodada 5) o **login da equipe e dos tablets** e o **console do provedor** (rodada 6), em 25/11/2026, e as **configurações da loja** (UC10, [20 §21](20-construcao-dominio.md)), em 26/11/2026. Próximo passo: a definir com o dono do produto.
 >
 > A numeração dos artefatos segue a **ordem de produção**, não a dos capítulos: por isso o artefato 14 (cap. 8) vem depois do 13 (cap. 14).

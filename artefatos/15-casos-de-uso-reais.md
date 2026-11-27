@@ -65,8 +65,10 @@ Decisões tomadas antes de desenhar as telas. As três primeiras seguem as recom
 | **LJ-04** | Pedido confirmado | Loja | Cliente | UC01 (10), UC04 (2–5) | recebe o efeito de `confirmarPagamento` por *push* | `Selo`, `Botao`, bloco Pix (a criar) |
 | **KD-01** | Fila de produção | KDS | Cozinha | UC16 | `consultarFilaDeProducao`, `avancarEtapa` | `FilaTrilho`, `TicketPedido`, `Cronometro`, `SeloStatus`, `Botao` (tamanho cozinha) |
 | **PN-03** | Fila de pedidos | Painel | Operador | UC16 (consulta, retirada), UC17 (1) | `consultarFilaDeProducao`, `registrarRetirada` | `FilaLista`, `SeloStatus`, `Cronometro` |
+| **PN-07** | Novo pedido (lançamento manual) | Painel | Operador | UC06 | `iniciarPedido`, `adicionarItem`, `adicionarCombo`, `buscarCliente`, `definirEntrega`, `definirCanal`, `definirPagamento`, `confirmarPedido` | `Botao`, formulário (a criar) |
 | **PN-04** | Enviar ao entregador | Painel | Operador | UC17 (1) | `enviarEntrega` | envio da `FilaLista`, `Botao` |
 | **EN-01** | Entrega pelo link | Entregador | Entregador | UC17 (2–6) | `abrirEntrega`, `iniciarEntrega`, `registrarBaixa`, `registrarInsucesso` | `Botao`, `SeloStatus`, página (a criar) |
+| **PN-09** | Loja (configurações) | Painel | Gestor; Operador só na pausa | UC10 | `configuracoes`, `definirHorario`, `definirRegras`, `cadastrarBairro`, `alterarBairro`, `definirAtendimento`, `pausar`, `retomar` | `Botao`, `SeloStatus`, formulário (a criar) |
 
 "A criar" marca o que o design system ainda não tem. São os próximos componentes a desenhar.
 
@@ -279,12 +281,15 @@ Estas mudanças entram na versão 2 das telas da loja. As regras estão na SRS (
 | LJ-01 | O cabeçalho mostra a foto de capa e o logo da loja (`capa` e `logo` do `CabecalhoLoja`). | ✅ 18/11 |
 | LJ-01 | O cabeçalho não mostra pedido mínimo nem a taxa "entrega a partir de". A taxa aparece em LJ-03, quando o cliente escolhe o bairro. | ✅ 18/11 |
 | LJ-01 | Busca por nome ou ingrediente e filtros por etiqueta, com selos das etiquetas no card (RF-83). | ✅ 20/11 |
-| LJ-01 | Filtro "Promoções e combos"; preço de/por com selo "Promoção"; combos no cardápio (RF-81, RF-82). | Partes 2 e 3 do cardápio novo |
-| LJ-02 | Montar combo: uma escolha por grupo, com acréscimos, meio a meio e borda (RF-81). | Depois da rodada 3 |
+| LJ-01 | Filtro "Promoções e combos", preço promocional riscado, selos "Promoção" e "2ª pizza", aviso de entrega grátis (RF-82). | ✅ 20/11 |
+| LJ-03 | Preço sem promoção riscado na linha, desconto da 2ª pizza, entrega grátis e "Você economizou" (RF-82). | ✅ 20/11 |
+| LJ-01 | Seção e aba Combos no topo, busca e filtro "Promoções e combos" (RF-81). | ✅ 20/11 |
+| LJ-02 | Montar combo: uma escolha por grupo, com acréscimos, meio a meio e borda (RF-81). | ✅ 20/11 |
 | LJ-03 | Ponto de entrega: "Usar minha localização" ou link do Google Maps, e "Entregar no mesmo lugar?" com o ponto salvo (RF-78, RF-79). | Rodada 5 |
 | LJ-03 | Forma de pagamento "Cartão na entrega", com crédito ou débito (RF-84). | Rodada 5 |
 | PN-01 | Cadastro de etiquetas na coluna lateral e marcação na tabela de itens (RF-83). | ✅ 20/11 |
-| PN-02 | Cadastro de combos e promoções (RF-81, RF-82). | Partes 2 e 3 do cardápio novo |
+| PN-02 | Tela Promoções: lista com a situação, cadastro, pausa e exclusão (RF-82). | ✅ 20/11 |
+| PN-02 | Tela Combos: grupos, tamanho, acréscimos, vigência, pausa e exclusão; combos no de/por da tela Promoções (RF-81, RF-82). | ✅ 20/11 |
 
 ## 6. Rastreabilidade
 
@@ -298,3 +303,83 @@ Estas mudanças entram na versão 2 das telas da loja. As regras estão na SRS (
 | UC17 | PN-03, PN-04, EN-01 | `enviarEntrega`, `abrirEntrega`, `iniciarEntrega`, `registrarBaixa`, `registrarInsucesso` | CO-06 | DC-15, DC-18, DC-22 a DC-26 |
 
 > Fontes das telas: `diagramas/src/TELA-*.puml` (PlantUML Salt). Próximo artefato: [Diagramas de Colaboração](16-diagramas-colaboracao.md).
+
+## 7. Mudanças da rodada 4 — cozinha (20/11/2026)
+
+Decisão do dono do produto em 20/11/2026: a cozinha trabalha por **fases configuráveis**, cada uma com a sua tela de estação (SRS §3.2.1.2, regras 8 a 11). A KD-01 deixa de ser uma tela única com etapas fixas e passa a valer por estação.
+
+| Tela | Mudança | Situação |
+|---|---|---|
+| KD-01 | Primeiro uso no tablet: "O que este tablet mostra?" (uma opção por fase, mais a visão geral). O tablet guarda a escolha. | ✅ 20/11 |
+| KD-01 | Tela da estação: trilho de tickets da fase, com cronômetro desde a chegada ou desde o "Começar", cor do SLA e um botão grande ("Começar", "Enviar para Forno", "Pronto"). Pedido novo pisca em azul, e um bipe toca se alguém ligou o som. A barra mostra quantos esperam, quantos estão em andamento, a hora e a conexão. | ✅ 20/11 |
+| KD-01 | "A caminho": os pedidos das fases anteriores, para a estação seguinte se preparar. Prontos na faixa de baixo só nas estações que enviam ao entregador e na visão geral. | ✅ 20/11 |
+| KD-01 | Visão geral: todas as fases numa tela só, com a fase em cada ticket, para cozinha com uma pessoa. | ✅ 20/11 |
+| PN-05 | Painel › Cozinha: fases na ordem (nome, tempo previsto, "Envia ao entregador"), subir, descer, remover, adicionar e os links das telas de cada estação. | ✅ 20/11 |
+| LJ-04 | Acompanhamento ao vivo: "Em preparo", "Pronto para retirar" ou "Pronto, esperando o entregador", sem recarregar. | ✅ 20/11 |
+| PN-06 | Painel › Testes (só no ambiente local): gerador de pedidos com quantidade, entrega ou retirada, pagamento, canal e ritmo; "Esvaziar a cozinha". | ✅ 20/11 |
+| PN-03 | Fila do balcão: filtros com contagem, lista com a situação na cozinha, detalhe com as ações (avançar a cozinha, retirada com valor recebido e troco). | ✅ 24/11 |
+| KD-01 | Botão "Enviar ao entregador" nos prontos da estação que envia. | Rodada 5 |
+
+## 8. Lançamento manual — PN-07 (25/11/2026)
+
+Tela nova do painel para o UC06 (SRS §3.2.3, UC06), em `/painel/novo`, com atalho "+ Novo pedido" na fila (PN-03). A tela é dividida em duas colunas; no celular, a ficha do pedido desce para baixo do cardápio.
+
+| Parte | O que tem | Por quê |
+|---|---|---|
+| Cardápio (esquerda) | Busca por item ou ingrediente; combos; categorias em botões com o preço. Item sem tamanho nem borda entra com um toque; os outros abrem a montagem ali mesmo (tamanho, meio a meio, borda, quantidade, observação). Combo abre um campo por vaga. | O atendente está no telefone: tudo na mesma tela, sem janelas |
+| Canal | Balcão, Telefone ou WhatsApp | Aparece no ticket da cozinha e na fila (RF-69) |
+| Cliente | Telefone primeiro. Ao sair do campo, busca o cliente e preenche o nome e o último endereço; avisa "Cliente novo." | Quem liga de novo não dita o endereço outra vez |
+| Entrega | Retira no balcão ou Entrega, com bairro (e a taxa), rua, número, complemento e referência | Mesmas zonas e taxas do site |
+| Itens e totais | Linhas com "Remover", descontos das promoções, taxa ou "Grátis" e o total | As contas são as mesmas da sacola do site (`regras/lancamento.ts`) |
+| Pagamento | Quatro cartões: Dinheiro (troco opcional), Pix (gera o código), Pix já pago (caixa "Conferi o comprovante no extrato da loja") e Cartão na entrega (Crédito ou Débito) | Decisão do dono do produto em 25/11 |
+| Pendências | "Falta informar …" na ordem da tela; o botão "Lançar pedido · R$ …" só libera quando não falta nada | O atendente vê o que falta sem tentar e errar |
+| Loja fechada | Selo "Loja fechada agora: o lançamento pede confirmação." no título; ao lançar, o aviso do servidor abre uma confirmação | Lançar com a loja fechada é exceção consciente |
+| Resultado | "Pedido nº N lançado", com tipo, canal e total. No Pix: o copia e cola, "Copiar código" e, no ambiente local, "Simular pagamento". Ações "Novo pedido" e "Ver na fila" | O código do Pix vai para o cliente pelo WhatsApp |
+
+O carrinho do lançamento fica no servidor (`EmMontagem`), e o painel guarda só o id. Se a página recarregar no meio do telefonema, os itens continuam lá.
+
+| Tela | Mudança | Situação |
+|---|---|---|
+| PN-07 | Tela nova, descrita acima | ✅ 25/11 |
+| PN-03 | Atalho "+ Novo pedido"; o pagamento na fila mostra "Pix na chave da loja · pago" e "Cartão de crédito · a receber" | ✅ 25/11 |
+| KD-01 | O ticket mostra o canal quando não é o site (já vinha da rodada 4) | ✅ 20/11 |
+
+## 9. Rodada 5 — entrega pelo WhatsApp (25/11/2026)
+
+Decisões do dono do produto em 25/11/2026 (SRS §3.2.1.3, regras 7 a 10): vários pedidos numa mensagem, entregadores guardados, insucesso volta à fila, forno e balcão enviam.
+
+| Tela | Mudança | Situação |
+|---|---|---|
+| PN-04 | Vira uma folha sobre a fila e sobre a estação que envia: pedidos da saída com caixas (vários numa mensagem), entregadores guardados como botões, "+ Novo" com nome e WhatsApp, "Trocar número ou tirar da lista" e "Enviar pelo WhatsApp · N pedidos". A prévia da mensagem (widget C) dá lugar a uma frase que diz o que vai nela, porque os links só existem depois de enviar | ✅ 25/11 |
+| EN-01 | Como no desenho, com "Abrir rota" grande, ligar e WhatsApp do cliente, a cobrança numa linha, o valor recebido já preenchido com o troco pedido e os motivos do insucesso em botões | ✅ 25/11 |
+| PN-03 | "Enviar ao entregador · N" no topo; no detalhe, "Enviar" ou "Reenviar ao entregador"; filtro "Na rua"; situação com o entregador e o tempo; "Não entregue" em vermelho | ✅ 25/11 |
+| KD-01 | Botão "Enviar ao entregador" nos prontos de entrega da estação que envia e da visão geral; "Com Marcos" depois do envio | ✅ 25/11 |
+| LJ-03 | Ponto de entrega: "Usar minha localização" ou o link do Google Maps, "Ver no mapa", "Remover", aviso de aproximada e "Entregar no mesmo lugar?" (RF-78 a RF-80) | ✅ 25/11 |
+| PN-07 | Campo do link do Google Maps (a localização que o cliente mandou pelo WhatsApp), sem GPS; a busca pelo telefone traz o último ponto | ✅ 25/11 |
+| PN-03 | "Ver no mapa" no detalhe, com a precisão | ✅ 25/11 |
+| EN-01 | "Rota no Maps" e "Rota no Waze" até o ponto; aviso de localização aproximada; nada de rota depois de fechada | ✅ 25/11 |
+
+## 10. Rodada 6 — login (25/11/2026)
+
+Decisões do dono do produto em 25/11/2026 (SRS §3.2.1.8): e-mail e senha, papéis Gestor e Balcão, tablets conectados por código.
+
+| Tela | Mudança | Situação |
+|---|---|---|
+| PN-00 | Tela nova "Entrar" (`/entrar`): e-mail e senha; no primeiro acesso, "Crie a sua senha"; volta para a tela de origem | ✅ 25/11 |
+| PN-08 | Tela nova "Equipe" (`/painel/equipe`, só o gestor): pessoas (adicionar, gerar senha nova, tirar da equipe) e tablets (conectar com código, desconectar) | ✅ 25/11 |
+| Barra do painel | Quem entrou, "Sair" e só as seções do papel | ✅ 25/11 |
+| KD-01 | Primeiro uso: "Conectar este tablet", com o código de 6 dígitos | ✅ 25/11 |
+| CP-01 e CP-02 | Console do provedor em `console.<domínio>`: entrar com senha e app autenticador; lista das lojas; CP-01 (a loja, com o endereço sugerido pelo nome) e CP-02 (o gestor, com a senha temporária e o endereço do painel); senha nova do gestor; suspender e reativar (UC22) | ✅ 25/11 |
+
+## 11. UC10 — configurações da loja (26/11/2026)
+
+Decisões do dono do produto em 26/11/2026 (SRS §3.2.1.9): pausar com volta sozinha, pedido mínimo único, tempo prometido = preparo + tempo do bairro.
+
+| Tela | Mudança | Situação |
+|---|---|---|
+| PN-09 | Tela nova "Loja" (`/painel/loja`). **Pedidos agora:** situação, pausar por 30 min, 1 hora, 2 horas ou até o próximo turno, e "Reabrir agora". **Horário** por dia, com turnos. **Pedido mínimo e preparo.** **Bairros atendidos:** taxa, tempo até lá, editar, parar e voltar a atender | ✅ 26/11 |
+| Barra do painel | Aba "Loja": o gestor vê tudo; o balcão, só "Pedidos agora" | ✅ 26/11 |
+| LJ-01 | Cabeçalho com a faixa de tempo pelos bairros ("50–65 min"); pausada, "Fechado" com "Pausada · volta às 20:30" | ✅ 26/11 |
+| LJ-03 | "Chega em cerca de 55 min." com o bairro escolhido; só os bairros atendidos | ✅ 26/11 |
+| LJ-04 | O tempo do pedido com o caminho, quando o bairro tem tempo | ✅ 26/11 |
+

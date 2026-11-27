@@ -170,6 +170,9 @@ Decisão de 12/11/2026, do dono do produto: todo pedido entra sozinho numa fila 
 | RF-72 | Calcular e registrar o tempo estimado de cada pedido ao entrar na fila e permitir que usuário com permissão o altere | R7.3, R7.12 | UC16, UC01, UC03 | MVP |
 | RF-73 | Sincronizar a fila (entradas, ordem, tempos e etapas) em todas as telas em tempo real | R7.11 | UC16, UC07 | MVP |
 | RF-74 | Cadastrar os usuários da loja com permissões por ação e registrar quem alterou o quê | R9.4, R9.5 | UC10 | MVP |
+| RF-89 | Configurar as fases da produção (nome, ordem e tempo previsto), cada uma com a sua tela de estação, mais uma visão geral | R7.1, R7.2 | UC16 | MVP |
+| RF-90 | Escolher a fase que envia o pedido pronto ao entregador; o balcão também pode enviar | R8.1 | UC16, UC17 | MVP |
+| RF-91 | Dividir o trabalho de uma fase de outros jeitos: separar por categoria entre estações ou atribuir o pedido a um preparador | R7.1 | UC16 | Fase 2 |
 
 **Regras da fila**
 
@@ -180,6 +183,14 @@ Decisão de 12/11/2026, do dono do produto: todo pedido entra sozinho numa fila 
 5. **Tempo estimado.** Calculado sozinho na entrada (tempo de preparo + deslocamento da zona) e mostrado ao cliente. Quem tem permissão pode alterá-lo; o valor alterado à mão deixa de ser recalculado pelo sistema, e o cliente vê o novo tempo no acompanhamento.
 6. **Sincronização.** Toda mudança (entrada, ordem, tempo, etapa) aparece em todas as telas abertas em até 2 s (RNF-01). Se duas pessoas mexem ao mesmo tempo, vale a última alteração e todos veem o mesmo resultado. Pedido lançado sem internet entra no fim da fila ao reconectar (RNF-03).
 7. **Permissões.** O gestor decide quem pode mudar a ordem e quem pode alterar tempos. Padrão: gestor e operador podem; cozinha e entregador só se o gestor liberar. Quem não tem permissão não vê as ações.
+8. **Fases e estações** *(decisão do dono do produto, 20/11/2026)*.
+   - A loja define as fases da produção no painel: nome, ordem e tempo previsto.
+   - Cada fase tem a sua tela de estação no tablet, com uma ação grande por pedido: "Começar" e depois "Enviar para (próxima fase)" ou "Pronto".
+   - A Forneria começa com **Preparo** (preparador) e **Forno** (forneleiro).
+   - O pedido guarda as fases que valiam quando entrou: mudar a configuração não mexe em quem já está na cozinha.
+9. **Mais de uma pessoa na mesma fase.** No MVP, a fila é única por fase: todos os tablets da fase veem os mesmos pedidos, e quem toca "Começar" pega o pedido. Se dois tablets tocam no mesmo pedido, o segundo recebe um aviso em vez de avançar duas vezes. Separar por categoria ou atribuir a um preparador fica para a Fase 2 (RF-91).
+10. **Quem envia ao entregador.** A loja marca a fase que envia o pedido pronto (na Forneria, o Forno). A tela dessa fase mostra os prontos; o balcão também pode enviar (RF-90, UC17).
+11. **Canal de origem.** Pedido da loja online, do balcão, do telefone ou da conversa no WhatsApp entra na mesma fila, e o ticket mostra o canal quando não é o site. O lançamento manual (UC06) vem logo depois da cozinha; até o robô do WhatsApp existir, o atendente lança por ali o pedido da conversa.
 
 #### 3.2.1.3 Entrega pelo WhatsApp do entregador
 
@@ -206,6 +217,10 @@ Decisão de 13/11/2026, do dono do produto: no início, o entregador não instal
 
 5. **Regras do modo não oficial.** Vem desligado; o dono da loja liga na configuração e aceita o risco registrado ali. Só com um **número exclusivo de entregas**, nunca o número de vendas. Só para entregadores cadastrados que já trocaram mensagem com esse número. Só mensagens de entrega, uma por pedido, no ritmo da operação: nunca marketing, aviso a cliente ou envio em massa (R14). O painel mostra se a conexão está ativa.
 6. **Volta automática para o link.** Se o modo automático falhar (sessão caída, número bloqueado, API fora do ar), o painel volta na hora para o botão de link e avisa o operador. A entrega nunca fica parada esperando o canal.
+7. **Vários pedidos numa mensagem** (decisão de 25/11/2026). O operador marca os pedidos prontos da mesma saída (até 8) e sai uma mensagem só, com um link por pedido. Cada pedido tem a sua entrega e a sua baixa. Uma página única com a saída inteira e a ordem das paradas pode vir depois.
+8. **Entregadores guardados** (decisão de 25/11/2026). O primeiro envio pede nome e WhatsApp; depois o entregador vira botão de um toque. A loja troca o número ou tira o entregador da lista, sem apagar o histórico. Sem login do entregador até o UC11 (Ciclo 3).
+9. **Não consegui entregar** (decisão de 25/11/2026). O entregador escolhe o motivo. A entrega fecha sem baixa e o pedido volta à fila como Pronto, com o motivo em destaque, para a loja falar com o cliente e reenviar ao mesmo ou a outro entregador. Cancelar com estorno é o UC08.
+10. **Quem envia** (decisões de 20 e 25/11/2026). A estação que a loja escolhe (na Forneria, o forno) e o balcão. O link wa.me abre o WhatsApp do aparelho onde se toca, que precisa estar conectado ao número da loja; o WhatsApp Business aceita até 4 aparelhos conectados.
 
 #### 3.2.1.4 Ponto de entrega (localização do cliente)
 
@@ -236,6 +251,9 @@ Decisão de 18/11/2026, do dono do produto: na entrega, o sistema pede a localiz
    - O entregador vê só o ponto da entrega dele, e só até ela fechar.
    - O ponto não é usado em marketing.
 8. **Custo zero.** Os links de rota usam os endereços públicos do Google Maps (`https://www.google.com/maps/dir/?api=1&destination=LAT,LNG`) e do Waze (`https://waze.com/ul?ll=LAT,LNG&navigate=yes`), que não pedem chave de API. Mostrar um mapa para o cliente arrastar o pino fica para depois, porque exige escolher um provedor de mapas e avaliar o custo.
+9. **No balcão** (decisão de 25/11/2026). O lançamento manual (UC06) aceita o link da localização que o cliente mandou pela conversa do WhatsApp, sem o botão "Usar minha localização" (o GPS ali seria o da loja). A busca pelo telefone traz o último ponto, só no painel.
+10. **Vale para o mesmo endereço.** O ponto é marcado para um endereço; se a rua, o número ou o bairro mudarem, a tela descarta o ponto e pede de novo.
+11. **Outros apps de mapa.** O campo aceita também os links do Waze e do Apple Mapas, que trazem as coordenadas.
 
 #### 3.2.1.5 Combos, promoções e filtros do cardápio
 
@@ -255,6 +273,13 @@ Decisão de 18/11/2026, do dono do produto: a loja cadastra os próprios combos 
 4. **Esgotado.** Item esgotado some das escolhas. Se um grupo fica sem nenhum item disponível, o combo sai do cardápio sozinho.
 5. **Preço congelado.** O pedido guarda o preço do combo e as escolhas no momento da compra, como já faz com as linhas.
 6. **Na cozinha.** A comanda e o KDS mostram o combo desmembrado nos itens, com o nome do combo junto ("Combo Família: Calabresa G + Coca 2 L").
+7. **Detalhes fixados na construção** *(20/11/2026, artefato 20 §13)*:
+   - A validade do combo usa a mesma vigência das promoções (dias, horário e período), e a loja pode pausar.
+   - Grupo com pizza exige o tamanho.
+   - No meio a meio, o acréscimo segue a regra da loja (o maior ou a média).
+   - O combo não entra na 2ª pizza.
+   - O de/por num combo vale só em promoção sem tamanho.
+   - Os combos aparecem numa seção própria, no topo do cardápio.
 
 **Regras das promoções**
 
@@ -267,6 +292,12 @@ Decisão de 18/11/2026, do dono do produto: a loja cadastra os próprios combos 
 3. **Não acumulam no mesmo item, salvo escolha da loja.** Quando duas promoções valem para o mesmo item, vale a que dá o menor preço ao cliente. A entrega grátis acumula com as outras, porque age sobre a taxa. Nas **opções avançadas** do cadastro, a loja pode marcar que uma promoção acumula com as outras; aí os descontos se aplicam um depois do outro. *(Decisão do dono do produto, 20/11/2026.)*
 4. **O cliente vê a oferta.** O cardápio mostra o preço antigo riscado e o selo "Promoção". A sacola mostra quanto o cliente economizou.
 5. **O preço vem do servidor.** A promoção entra na cotação do cardápio (`cotar`), nunca no navegador. O pedido guarda o preço com desconto e o nome da promoção.
+6. **Detalhes fixados na construção** *(20/11/2026, artefato 20 §12)*:
+   - "De/por" e "dia da semana" são o mesmo tipo de promoção, com dias, horário e período.
+   - O preço promocional vale por sabor, antes do meio a meio, da borda e dos extras.
+   - Na 2ª pizza sem acúmulo, a pizza que já tem preço promocional fica com ele ou entra nos pares sem ele, o que der o menor total ao cliente.
+   - A borda e os extras não entram na conta do desconto da 2ª pizza. Com mais de uma 2ª pizza valendo, vale a de menor total.
+   - O pedido mínimo e a entrega grátis olham o valor dos itens já com os descontos.
 
 **Regras dos filtros**
 
@@ -319,6 +350,74 @@ Num pedido de R$ 60, cada forma custa à loja:
 - Pix manual na chave da loja (RF-42): R$ 0, mas a loja confere cada comprovante.
 
 Antes de contratar, vale comparar com a maquininha que a Forneria já usa. Concentrar as vendas num só fornecedor costuma render taxa melhor.
+
+#### 3.2.1.7 Gestão da loja: compras, gastos, balanço e projeção de vendas
+
+Pedido do dono do produto em 20/11/2026: a loja precisa controlar o que gasta e planejar as compras, e ver o balanço do que vendeu junto com uma projeção das vendas. A SRS já previa o dashboard e os relatórios de vendas (RF-31, UC14) e a lista e agenda de compras (RF-32, UC15). Estes requisitos completam essa parte com os gastos, o orçamento, o balanço e a projeção.
+
+| RF | Descrição | Função (Larman) | Caso de uso | Fase |
+|---|---|---|---|---|
+| RF-85 | Registrar compras (fornecedor, itens, valor, data, forma de pagamento e vencimento) e gastos fixos e variáveis por categoria, com os recorrentes lançados sozinhos todo mês | R10.5 | UC15 | Fase 2 *(proposta)* |
+| RF-86 | Planejar o mês: orçamento por categoria de gasto, contas a pagar com aviso de vencimento e comparação entre o planejado e o realizado | R10.6 | UC15 | Fase 2 *(proposta)* |
+| RF-87 | Exibir o balanço do período: vendas, taxas, descontos, gastos e resultado, com comparação ao período anterior | R10.7 | UC14 | Fase 2 *(proposta)* |
+| RF-88 | Projetar as vendas dos próximos dias e semanas a partir do histórico da loja, com faixa de valores e comparação com o realizado | R10.8 | UC14 | Fase 2 *(proposta)* |
+
+**Regras propostas** *(a confirmar com o dono do produto)*
+
+1. **Uma compra lança um gasto.** A compra registrada já entra como gasto na categoria dela, com o vencimento. A loja não lança duas vezes.
+2. **Categorias de gasto.** A loja parte de uma lista pronta e pode criar as suas:
+   - insumos (ingredientes, bebidas para revenda, embalagens);
+   - lenha e gás;
+   - pessoal (salários, diárias, entregadores);
+   - aluguel e contas (luz, água, internet);
+   - taxas (gateway, maquininha, plataforma);
+   - outros.
+3. **Planejado × realizado.** Cada categoria pode ter um orçamento no mês. O painel mostra quanto já foi gasto e avisa quando passa de 80% e de 100%.
+4. **O balanço sai dos pedidos, sem digitação.**
+   - **Vendas:** pedidos entregues ou retirados, por forma de pagamento.
+   - **Descontos:** promoções e cupons dados (RF-82).
+   - **Taxas:** do gateway e da maquininha, pela tabela que a loja informa.
+   - **Repasse aos entregadores:** pelo acerto (RF-52).
+   - **Resultado:** o que sobra depois de descontos, taxas, repasse e gastos.
+   - Pedido cancelado ou estornado não conta.
+5. **É balanço gerencial, não contábil.** Serve para o dono decidir. Não substitui o contador, não é balanço patrimonial nem DRE oficial e não emite nota fiscal.
+6. **Projeção simples e explicável.**
+   - Usa a média das últimas semanas no mesmo dia da semana, com peso maior nas mais recentes e ajuste pela tendência.
+   - Mostra uma faixa (mínimo e máximo esperados), não um número exato.
+   - Com menos de 4 semanas de vendas, mostra "dados insuficientes" em vez de inventar.
+   - Depois, a loja pode marcar datas especiais (feriado, jogo, Dia dos Namorados) para a projeção levar em conta.
+7. **Projeção ligada às compras (depois).** Com a ficha técnica de cada item (quanto de cada insumo ele usa), a projeção sugere a lista de compras da semana. A ficha técnica fica para uma fase seguinte.
+8. **Acesso restrito.** Gastos, balanço e projeção só aparecem para o gestor (permissões de R9.4). O operador do balcão não vê.
+
+**Na arquitetura.** Os dois módulos já estavam previstos sem serviço no Ciclo 1 (artefato 16): **Compras** (que passa a cuidar também dos gastos e do orçamento) e **Relatórios** (balanço e projeção). Relatórios não lê as tabelas dos outros módulos. Ele recebe os eventos que já saem pela outbox (pedido entregue, pagamento aprovado, pedido cancelado) e monta a sua própria visão de leitura. Assim cada módulo continua isolado e pode ser implantado à parte depois.
+
+#### 3.2.1.8 Acesso da equipe e dos tablets (login)
+
+Decisões de 25/11/2026, do dono do produto, para a rodada 6. Completam o RF-74 no que vale para o MVP; as permissões ação por ação e o registro de quem alterou o quê ficam para o Ciclo 2.
+
+**Regras**
+
+1. **E-mail e senha por pessoa.** O gestor cadastra a pessoa com nome, e-mail e papel; a senha temporária aparece uma vez, para ele passar à pessoa, que a troca no primeiro acesso.
+2. **Papéis.** *Gestor*: tudo, inclusive cardápio, promoções, combos, fases da cozinha e a equipe. *Balcão*: fila, novo pedido, retirada, envio ao entregador e a cozinha pelo detalhe do pedido. A tela mostra só o que o papel pode.
+3. **Senha.** Pelo menos 8 caracteres, diferente da temporária e não fácil de adivinhar. Cinco erradas seguidas bloqueiam a conta por 15 minutos. Quem esquece pede ao gestor uma senha nova; não há envio por e-mail.
+4. **Sessão.** Vale 12 horas desde o último uso, no máximo 7 dias. Sair, gerar senha nova ou tirar a pessoa da equipe derrubam o acesso na hora. A loja nunca fica sem gestor ativo.
+5. **Tablets da cozinha.** O gestor gera no painel um código de 6 dígitos, que vale 10 minutos e uma vez só; o tablet digita o código e fica conectado só à cozinha (e ao envio ao entregador, na estação que envia), até o gestor desconectar. Sem uso por 90 dias, pede o código de novo.
+6. **Login do cliente.** Fica para depois: o pedido funciona sem conta, e o código por WhatsApp tem custo por mensagem.
+7. **Console do provedor** (decisões de 25/11/2026). Em `console.<domínio da plataforma>`, quem opera a plataforma entra com e-mail, senha e o código do app autenticador (TOTP, sem custo). Lá cadastra a loja e o gestor (UC20), vê a lista das lojas, gera senha nova para o gestor e suspende ou reativa a loja (UC22). A conta do provedor nasce e é redefinida só pelo terminal do servidor.
+8. **Loja nova.** Nasce fechada, sem bairros e com o cardápio vazio, até o gestor configurar (UC10, logo depois do console).
+
+#### 3.2.1.9 Configurações da loja (UC10)
+
+Decisões de 26/11/2026, do dono do produto. Completam o RF-22 e o RF-29 e cobrem, do UC10, o horário, os bairros, o pedido mínimo, o preparo e a pausa.
+
+**Regras**
+
+1. **Pausar pedidos.** Por 30 minutos, 1 hora, 2 horas ou até o próximo turno do horário. No fim, a loja reabre sozinha; dá para reabrir antes. O site mostra "Pausada · volta às 20:30" e recusa pedidos; o balcão ainda lança, depois do aviso.
+2. **Quem pausa.** O gestor e o balcão. Configurar o resto é só do gestor. *(Escolha da construção, a confirmar.)*
+3. **Horário.** Por dia da semana, com um ou mais turnos; o turno que passa da meia-noite conta no dia em que abre. Turnos que se sobrepõem são recusados. Sem horário cadastrado, a loja recebe a qualquer hora.
+4. **Pedido mínimo.** Um só para a loja, só na entrega; 0 é sem mínimo.
+5. **Tempo prometido.** O tempo de preparo (5 a 180 min) mais o tempo até o bairro (0 a 180 min). Ex.: 40 + 15 = 55 min. Na retirada, só o preparo. O cabeçalho mostra a faixa, do bairro mais perto ao mais longe.
+6. **Bairros.** Nome (único na loja), taxa e tempo até lá. Parar de atender tira o bairro da sacola sem apagá-lo; pode voltar.
 
 ### 3.2.2 Diagrama de Casos de Uso (modularizado)
 
@@ -624,12 +723,13 @@ UC20 ..> UC21 : <<include>>
 
 | # | Ação do Ator | Resposta do Sistema |
 |---|---|---|
-| 1 | O entregador recebe a entrega no WhatsApp e abre o link da entrega. | 2. Exibe a entrega com itens, endereço, forma de pagamento e troco, sem pedir login. |
+| 1 | O entregador recebe a entrega no WhatsApp e abre o link da entrega. | 2. Exibe a entrega com itens, endereço, o que cobrar (dinheiro com troco, cartão com a modalidade ou já pago) e os atalhos para a rota e para o cliente, sem pedir login. |
 | 3 | Inicia a entrega e abre a rota. | 4. Gera o link de rota (Waze/Maps) para o ponto de entrega, ou para o endereço quando não há ponto, e marca "Saiu para entrega" (notifica o cliente). |
-| 5 | Entrega e registra a baixa (pago/recebido + troco). | 6. Marca "Entregue", registra a baixa para reconciliação e fecha o pedido. |
+| 5 | Entrega e registra a baixa (pago/recebido + troco). | 6. Marca "Entregue", registra a baixa para reconciliação (dinheiro ou cartão recebido; já pago não muda o pagamento) e fecha o pedido. O link expira. |
 
 - **Cursos alternativos:**
-  - *Linha 5:* insucesso (cliente ausente/endereço incorreto/recusa) → registrar motivo; não dar baixa.
+  - *Linha 5:* insucesso (cliente ausente, endereço não encontrado, recusa ou outro motivo escrito) → registrar o motivo, sem baixa; o pedido volta à fila como Pronto, com o motivo em destaque, e pode ser reenviado (regra 9 do §3.2.1.3).
+  - *Linha 5, cartão na entrega:* o entregador confirma "Entreguei e recebi no cartão"; o valor é o do pedido, sem troco.
   - *Linha 2:* link expirado ou de entrega já fechada → informar e não permitir alteração.
   - *Linha 1:* com o app do entregador (fase posterior) → login com telefone e PIN e lista dos pedidos atribuídos.
 
@@ -685,18 +785,26 @@ UC20 ..> UC21 : <<include>>
 #### UC06 — Registrar Pedido Manual
 - **Atores:** Operador (iniciador).
 - **Propósito:** Registrar pedidos recebidos por telefone/atendimento.
-- **Visão geral:** O operador registra um pedido em nome do cliente, com itens, endereço e pagamento.
+- **Visão geral:** O operador registra, no painel, o pedido que chegou pelo balcão, pelo telefone ou por uma conversa do WhatsApp, com itens, entrega e pagamento. Segue as mesmas regras do site e entra na mesma fila.
 - **Tipo:** Primário; essencial.
-- **Referências cruzadas:** RF-05, RF-06, RF-11, RF-12; UC01, UC07.
+- **Referências cruzadas:** RF-05, RF-06, RF-11, RF-12, RF-42, RF-69, RF-84; UC01, UC04, UC07, UC16.
+- **Decisões do dono do produto (25/11/2026):** a loja fechada aceita o lançamento, com confirmação; quatro formas de pagamento (dinheiro, Pix com código para o cliente, Pix já pago na chave da loja e cartão na entrega); o cliente é achado pelo telefone; pedido mínimo e taxa iguais aos do site.
 
 | # | Ação do Ator | Resposta do Sistema |
 |---|---|---|
-| 1 | Inicia um novo pedido manual. | 2. Exibe o cardápio e a busca de cliente. |
-| 3 | Identifica o cliente e adiciona itens. | 4. Calcula a taxa e o total. |
-| 5 | Confirma o pedido. | 6. Registra e encaminha ao fluxo de aceite/produção; quando apto, o pedido entra no fim da fila com origem *Manual* (RF-69). |
+| 1 | Abre "Novo pedido" no painel e escolhe o canal: balcão, telefone ou WhatsApp. | 2. Exibe o cardápio com busca e combos, ao lado da ficha do pedido. |
+| 3 | Informa o telefone do cliente. | 4. Busca o cliente pelo telefone e preenche o nome e o último endereço de entrega. Se é cliente novo, avisa. |
+| 5 | Adiciona itens e combos, com tamanho, meio a meio, borda, quantidade e observação. | 6. Cota cada item no cardápio, aplica as promoções e mostra o total. |
+| 7 | Escolhe retirada ou entrega (bairro e endereço) e a forma de pagamento. | 8. Soma a taxa do bairro e aplica a entrega grátis; o pedido mínimo vale como no site. |
+| 9 | Lança o pedido. | 10. Numera o pedido e registra o canal. Dinheiro, cartão na entrega e Pix já pago entram direto na fila da cozinha (RF-69). Pix gera o código para o operador mandar ao cliente, e o pedido entra na fila quando o banco confirmar. |
 
 - **Cursos alternativos:**
-  - *Linha 2:* sem internet → registrar localmente (offline) e sincronizar ao reconectar.
+  - *Linha 4:* telefone sem DDD → pede o telefone completo; nada é buscado.
+  - *Linha 7, cartão na entrega:* exige crédito ou débito, para o entregador levar a maquininha certa.
+  - *Linha 7, Pix já pago na chave da loja:* o operador marca que conferiu o comprovante no extrato. O pagamento nasce aprovado (RF-42). Essa forma só vale no lançamento manual; pelo site é recusada.
+  - *Linha 7, dinheiro:* troco opcional, nunca menor que o total.
+  - *Linha 10:* loja fechada → o sistema avisa "A loja está fechada agora (…). Lançar mesmo assim?". Se o operador confirma, o pedido é lançado e marcado como fora do horário; se não, nada é confirmado. Pelo site, loja fechada não recebe pedido.
+  - *Linha 2:* sem internet → registrar localmente (offline) e sincronizar ao reconectar. Fica para depois; no Ciclo 1 o painel exige conexão.
 
 #### UC08 — Cancelar Pedido
 - **Atores:** Operador (iniciador); Gateway de Pagamento.
@@ -715,20 +823,23 @@ UC20 ..> UC21 : <<include>>
   - *Linha 2:* pedido já saiu para entrega → não permitir cancelamento (tratar como insucesso em UC17).
 
 #### UC10 — Configurar Loja
-- **Atores:** Gestor (iniciador).
+- **Atores:** Gestor (iniciador); Operador (só a pausa, linha 5).
 - **Propósito:** Definir os parâmetros operacionais da loja.
-- **Visão geral:** Configura horário por dia, status aberto/fechado, fechamento manual, taxa por zona, pedido mínimo, retirada on/off, formas de pagamento e tempos de preparo.
+- **Visão geral:** Configura horário por dia, taxa e tempo por bairro, pedido mínimo, tempo de preparo e a pausa dos pedidos (que acaba sozinha); retirada on/off e formas de pagamento ficam para o Ciclo 2.
 - **Tipo:** Primário; essencial.
-- **Referências cruzadas:** RF-13, RF-14, RF-22, RF-29; UC01.
+- **Referências cruzadas:** RF-13, RF-14, RF-22, RF-29; UC01; regras em §3.2.1.9.
 
 | # | Ação do Ator | Resposta do Sistema |
 |---|---|---|
-| 1 | Abre as configurações. | 2. Exibe os parâmetros atuais. |
-| 3 | Edita horário, taxas por zona, pedido mínimo, retirada, pagamento e tempos. | 4. Valida e persiste. |
-| 5 | Aciona o fechamento manual temporário. | 6. Bloqueia novos pedidos e sinaliza loja fechada. |
+| 1 | Abre as configurações. | 2. Exibe a situação da loja e os parâmetros atuais. |
+| 3 | Edita o horário (turnos por dia), o pedido mínimo, o tempo de preparo e os bairros (taxa e tempo até lá). | 4. Valida e persiste; o site passa a usar os valores novos. |
+| 5 | Pausa os pedidos por 30 min, 1 h, 2 h ou até o próximo turno. | 6. O site deixa de aceitar pedidos e mostra "Pausada · volta às HH:MM"; no fim, a loja reabre sozinha. |
+| 7 | (Opcional) Reabre antes do fim. | 8. O site volta a aceitar pedidos. |
 
 - **Cursos alternativos:**
-  - *Linha 4:* configuração inválida (ex.: taxa negativa) → informar e não salvar.
+  - *Linha 4:* configuração inválida (taxa negativa, turnos que se sobrepõem, bairro repetido, preparo fora de 5 a 180 min) → informar e não salvar.
+  - *Linha 4:* o gestor para de atender um bairro → ele sai da sacola; os pedidos antigos continuam com ele.
+  - *Linha 6:* sem horário cadastrado → não há "até o próximo turno"; pausar por minutos.
 
 #### UC11 — Gerenciar Entregadores
 - **Atores:** Operador (iniciador).
@@ -778,9 +889,9 @@ UC20 ..> UC21 : <<include>>
 #### UC14 — Consultar Dashboard e Relatórios
 - **Atores:** Gestor (iniciador).
 - **Propósito:** Acompanhar indicadores e exportar dados.
-- **Visão geral:** O gestor consulta vendas por período, itens mais vendidos, ticket médio e horários de pico, e exporta dados.
+- **Visão geral:** O gestor consulta vendas por período, itens mais vendidos, ticket médio e horários de pico, o balanço do período e a projeção de vendas, e exporta dados.
 - **Tipo:** Primário; essencial.
-- **Referências cruzadas:** RF-31.
+- **Referências cruzadas:** RF-31, RF-87, RF-88.
 
 | # | Ação do Ator | Resposta do Sistema |
 |---|---|---|
@@ -794,9 +905,9 @@ UC20 ..> UC21 : <<include>>
 #### UC15 — Gerenciar Compras
 - **Atores:** Operador (iniciador).
 - **Propósito:** Controlar insumos e a agenda de compras.
-- **Visão geral:** Mantém a lista de compras de ingredientes/insumos recorrentes e a agenda de compras.
+- **Visão geral:** Mantém a lista de compras de ingredientes/insumos recorrentes e a agenda de compras, registra compras e gastos e acompanha o orçamento do mês.
 - **Tipo:** Primário; essencial.
-- **Referências cruzadas:** RF-32.
+- **Referências cruzadas:** RF-32, RF-85, RF-86.
 
 | # | Ação do Ator | Resposta do Sistema |
 |---|---|---|

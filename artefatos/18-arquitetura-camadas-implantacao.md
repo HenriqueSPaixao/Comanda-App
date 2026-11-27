@@ -78,7 +78,7 @@ Onde cada classe de projeto ([17](17-classes-de-projeto.md)) mora:
 |---|---|---|---|---|
 | **plataforma** | RotasDaPlataforma | ControladorDaPlataforma | Tenant, ContaDeAcesso | RepositorioDeTenants, PublicadorDeEventos |
 | **cardapio** | RotasDoCardapio, AssinanteDoCardapio | ControladorDoCardapio | Cardapio, CategoriaDeCardapio, ItemDeCardapio, OpcaoDeCustomizacao | RepositorioDeCardapios |
-| **pedidos** | RotasDePedidos, AssinanteDePedidos | ControladorDePedidos | Loja, ZonaDeEntrega, Pedido, LinhaDeItem, Cliente, EnderecoDeEntrega | RepositorioDePedidos, RepositorioDeLojas, CardapioRemoto, PagamentosRemoto, PublicadorDeEventos, CanalTempoReal |
+| **pedidos** | RotasDePedidos, RotasDaLoja, AssinanteDePedidos | ControladorDePedidos, ControladorDaLoja (UC10) | Loja, ZonaDeEntrega, Pedido, LinhaDeItem, Cliente, EnderecoDeEntrega | RepositorioDePedidos, RepositorioDeLojas, CardapioRemoto, PagamentosRemoto, PublicadorDeEventos, CanalTempoReal |
 | **pagamentos** | RotaDoWebhookPix, AssinanteDePagamentos | ControladorDePagamentos | Pagamento | RepositorioDePagamentos, AdaptadorDoGateway, PublicadorDeEventos |
 | **cozinha** | RotasDaCozinha, GatewayDaFila (WebSocket), AssinanteDaCozinha | ControladorDaCozinha | FilaDeProducao, ComandaDeProducao, EtapaDeProducao | RepositorioDeFilas, CanalTempoReal, PublicadorDeEventos |
 | **entregas** | RotasDeEntregas | ControladorDeEntregas | Entrega, Entregador, BaixaDePagamento | RepositorioDeEntregas, RepositorioDeEntregadores, PedidosRemoto, CanalDeEnvio, EnvioPorLink, PublicadorDeEventos |
@@ -178,7 +178,7 @@ Os objetos `…Remoto` de quem chamava a Cozinha trocam a chamada interna por HT
 |---|---|
 | ~~Esquema físico do banco~~ | feito: [19](19-esquema-fisico-banco.md); a biblioteca de persistência fica para o início da fase Construir |
 | Escolha do provedor: VPS ou PaaS, região São Paulo | antes do primeiro deploy |
-| Autenticação do painel, do KDS e do console (sessão, expiração, troca de senha da `ContaDeAcesso`) | partição Segurança, junto com o código do Ciclo 1 |
+| ~~Autenticação do painel e do KDS (sessão, expiração, troca de senha da `ContaDeAcesso`)~~ | feito na rodada 6 ([20 §19 e §20](20-construcao-dominio.md)): sessão no servidor, papéis Gestor e Balcão, tablets por código; console do provedor com app autenticador |
 | Pipeline de build e deploy, monitoramento básico (aplicação no ar, erros) | antes do piloto |
 | Revisão das responsabilidades com GRASP | caps. 18–19, adiados |
 

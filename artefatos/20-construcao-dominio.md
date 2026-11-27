@@ -12,10 +12,10 @@ O livro divide a fase Construir de um ciclo em seis atividades, cuja "ordem e pa
 |---|---|:--:|
 | 1 | Implementar definições de classes e interfaces | ✅ camada de domínio dos 6 módulos |
 | 2 | Implementar métodos | ✅ camada de domínio |
-| 3 | Implementar janelas | 🟡 LJ-01 e PN-01 rodando (§8); as demais telas do [15](15-casos-de-uso-reais.md) nas próximas rodadas |
+| 3 | Implementar janelas | 🟡 LJ-01 a LJ-04, PN-00 a PN-08, KD-01, EN-01 e o console (CP-01 e CP-02) rodando (§8 a §20); falta a configuração da loja (UC10) |
 | 4 | Implementar relatórios | — não há relatórios no Ciclo 1 |
 | 5 | Implementar o esquema do banco | ✅ migração 0001, aplicada na subida do container (§8) |
-| 6 | Escrever código de teste | ✅ 75 testes de unidade e de fronteira + 4 de integração com o banco |
+| 6 | Escrever código de teste | ✅ 245 testes de unidade e de fronteira, 48 de integração com o banco, 49 do web e 18 de navegador (26/11); teste antes do código e teste de regressão para todo erro (§16.1) |
 
 Como no cap. 24, este passo programa **só a camada de domínio**: as classes que representam o negócio, sem banco, HTTP ou telas.
 
@@ -160,8 +160,8 @@ Decisão do dono do produto (17/11/2026): construir o Ciclo 1 **um caso de uso d
 | ✅ **1. Cardápio** | UC09 + consulta do UC01: banco, API, telas LJ-01 e PN-01 (§8) |
 | ✅ **2. Pedido** | Montar o carrinho e confirmar (UC01): telas LJ-02 a LJ-04, módulo Pedidos, horário e regras da loja (§9) |
 | ✅ **3. Pix** | Pagamento com webhook (UC04), outbox e distribuidor de eventos (§10) |
-| **Cardápio novo** | Busca e etiquetas ✅ (§11), promoções e combos (RF-81 a RF-83), cada parte com o cadastro no painel |
-| **4. Cozinha** | KDS em tempo real (UC16), WebSocket, fila do painel |
+| **Cardápio novo** | ✅ Busca e etiquetas (§11), promoções (§12) e combos (§13), cada parte com o cadastro no painel |
+| ✅ **4. Cozinha** | Fases e estações, KDS em tempo real e WebSocket (§14); fila do balcão e retirada (§15) |
 | **5. Entrega** | Link do WhatsApp (UC17) |
 | **6. Cadastro de restaurantes e login** | UC20 e login do gestor; antes de qualquer publicação na internet |
 
@@ -420,3 +420,834 @@ Total: 98 testes de unidade e 11 de integração.
 |---|---|
 | Filtro "Promoções e combos" | Nas partes 2 e 3 |
 | A busca não acha por sinônimo nem com erro de digitação ("calabreza") | Se fizer falta no uso; o cardápio é pequeno |
+
+## 12. Cardápio novo, parte 2 — promoções (20/11/2026)
+
+Segunda parte do cardápio novo (RF-82, SRS §3.2.1.5). As promoções entram e saem sozinhas pelo relógio da loja. O preço sai sempre do servidor, e o pedido guarda o que valeu.
+
+**O que roda:**
+
+| Tela | O que faz |
+|---|---|
+| **LJ-01** | Aviso "Entrega grátis nos pedidos a partir de R$ X" acima da busca. Filtro **"Promoções e combos"** antes das etiquetas, só quando há promoção valendo. No card, preço promocional com o antigo riscado e selos em destaque ("Promoção", "2ª pizza −50%"). A faixa de preço da seção usa o preço promocional quando ele vale para a categoria inteira |
+| **LJ-02** | Nome das promoções do item; cada tamanho em promoção mostra "De R$ 49,00" e o preço novo |
+| **LJ-03** | Linha com o preço sem promoção riscado e o nome da promoção; linha de desconto da 2ª pizza; entrega com a taxa riscada e "Grátis"; "Faltam R$ X para a entrega grátis"; "Você economizou R$ X com as promoções" |
+| **LJ-04** | O resumo do pedido confirmado mostra os descontos |
+| **PN-02** | Tela nova **Promoções** no painel, com aba na barra. Lista em cartões com a situação ("Valendo agora", "Fora do horário", "Pausada"), o que a promoção faz e quando vale; editar, pausar ou retomar e apagar. Formulário com tipo, desconto, tamanho, categorias ou itens, dias da semana, horário, período e opções avançadas ("Acumula com outras promoções") |
+
+**Mudanças em relação ao projeto:**
+
+| # | Mudança | Motivo |
+|---|---|---|
+| CO-D31 | **"De/por" e "dia da semana" são um tipo só** (`Preco`), com a vigência completa em qualquer promoção: dias da semana, faixa de horário (pode passar da meia-noite) e período de/até. Os tipos ficaram três: `Preco`, `SegundaPizza` e `EntregaGratis` | As duas diferiam só no "quando". Com um tipo só, a loja monta "Terça da pizza" ou "Black Friday de 27 a 29/11" na mesma tela |
+| CO-D32 | **A promoção faz parte do agregado Cardápio** (`Promocao`, migração `0005`), até 30 por loja. Preço fixo em categoria com tamanhos exige escolher o tamanho | O Cardápio já é dono do preço (`cotar`). "Por R$ 39" sem tamanho deixaria P, M e G pelo mesmo preço |
+| CO-D33 | **A promoção de preço vale por sabor, antes do meio a meio, da borda e dos extras.** No meio a meio, cada sabor entra com o seu preço promocional e depois vale a regra da loja (maior valor ou média) | É o que "promoção na Calabresa G" quer dizer. A borda não fica mais barata por causa dela |
+| CO-D34 | **2ª pizza sem acúmulo: o cálculo fica com o menor total para o cliente.** A pizza que já tem preço promocional fica com ele ou entra nos pares sem ele; o pedido testa as combinações (até 2^10) e escolhe a mais barata. Com "acumula", ela entra no par com o preço promocional. Os pares vão da mais cara para a mais barata, e a borda e os extras ficam fora da conta do desconto | Cumpre a regra 3 da SRS ("vale a que dá o menor preço") também quando uma promoção é de pares. Ordenar e parear em sequência dá o maior desconto possível |
+| CO-D35 | **O pedido mínimo e a entrega grátis olham o valor dos itens já com os descontos** | É o que o cliente paga pelos itens; a loja não perde a taxa num pedido que só ficou grande no preço cheio |
+
+**Decisões técnicas:**
+
+| # | Decisão | Motivo |
+|---|---|---|
+| CO-T21 | A Fachada do Cardápio ganha `promocoesDoPedido()`: a 2ª pizza (com os ids dos itens que contam como pizza) e a entrega grátis de menor valor. O Pedidos pergunta a cada mudança na montagem, fora da sua transação (R6), e guarda a cópia em `pedido.promocoes` | O Pedidos calcula os próprios totais sem ler as tabelas do Cardápio. Depois da confirmação a cópia não muda mais (`PEDIDO_JA_CONFIRMADO`) |
+| CO-T22 | A linha do pedido guarda `preco_base` (antes da borda e dos extras), `preco_sem_promocao` e as promoções aplicadas (`promocoes` jsonb). Linhas antigas usam o próprio preço como base | A 2ª pizza precisa da base e do preço cheio para escolher o menor total; tudo congelado como o resto da linha |
+| CO-T23 | `momentoNaLoja` foi para `comum/dominio/data.ts` (data, dia da semana e minuto no fuso da loja) e serve ao horário de funcionamento e às promoções | Um relógio da loja só, no fuso `America/Sao_Paulo` |
+| CO-T24 | Colunas jsonb tipadas com `ColumnType` do Kysely: o banco devolve objeto e recebe texto | Sem conversão forçada de tipo no repositório |
+
+**Também nesta parte:**
+- A barra do painel ficou marinha, com o logo horizontal do Comanda em ouro, como pede o README do design system. A barra virou um componente (`BarraDoPainel`), com as abas Cardápio e Promoções.
+- O gerador de tokens (`gerar-tokens.mjs`) gravava `undefined` nos tokens iguais nos dois temas. Isso afetava o `--marca` vermelho da Forneria e as cores da barra. O gerador também não resolvia `{outro-token}`. Os dois foram corrigidos; token sem valor agora para a geração.
+
+**Testes desta parte:**
+- unidade, em `promocao.test.ts` (10 testes):
+  - quando vale: dia, horário, horário depois da meia-noite, período e pausa;
+  - validação do cadastro;
+  - preço com promoção na cotação;
+  - menor preço sem acúmulo e soma com "acumula";
+  - meio a meio;
+  - vitrine com preço riscado, selos e entrega grátis;
+  - promoções do pedido;
+  - conferência de categorias, itens e tamanho;
+- unidade, em `promocoes-do-pedido.test.ts` (8 testes):
+  - pares da 2ª pizza, com quantidade e ordem;
+  - borda fora da conta e valor fixo;
+  - escolha do menor total com a promoção do item;
+  - acúmulo;
+  - entrega grátis com desconto;
+  - pedido mínimo;
+  - nada muda depois da confirmação;
+- integração: grava e lê vigência e alvo, cota com o banco, pausa e apaga;
+- pela API, no ambiente local (`docker compose`):
+  - preço fixo sem tamanho recebe 422;
+  - Calabresa G a R$ 39 + Marguerita G: R$ 73,50, porque a 2ª pizza vale mais que a promoção;
+  - com mais uma Calabresa G: R$ 112,50, uma em par e outra a R$ 39, e a entrega fica grátis;
+- pelo navegador (Chrome sem janela):
+  - aviso, filtro, selos e preço riscado na LJ-01;
+  - "De R$ 49,00" na LJ-02;
+  - sacola com desconto, entrega grátis e economia de R$ 39,50;
+  - PN-02: criar (com o erro do servidor aparecendo), pausar e apagar pela tela;
+  - sem erro no console.
+
+Total: 116 testes de unidade e 12 de integração.
+
+**Dados de exemplo:** a loja local ficou com três promoções, para mostrar a tela. A Forneria pausa ou apaga pelo painel:
+- "2ª pizza com 50%", nas tradicionais e especiais, todo dia;
+- "Entrega grátis acima de R$ 100", todo dia;
+- "Sexta da Calabresa": Calabresa G por R$ 39 às sextas.
+
+**Pendências desta parte:**
+
+| Pendência | Quando |
+|---|---|
+| Combos no filtro "Promoções e combos" | ✅ Parte 3 (§13) |
+| A comanda da cozinha e a mensagem do entregador não mostram as promoções; o valor a cobrar já vem certo | Rodada 4 (cozinha) e 5 (entrega) |
+| Relatório de quanto cada promoção vendeu e quanto custou em desconto | Com o módulo de relatórios (RF-87) |
+
+## 13. Cardápio novo, parte 3 — combos (20/11/2026)
+
+Última parte do cardápio novo (RF-81, SRS §3.2.1.5). Com ela, RF-81 a RF-83 estão de pé.
+
+**O que roda:**
+
+| Tela | O que faz |
+|---|---|
+| **LJ-01** | Seção **Combos** no topo do cardápio, com aba própria. Card com selo "Combo", preço fechado ("a partir de" quando algum item tem acréscimo) e preço riscado quando há de/por. A busca acha o combo pelo nome e pela descrição. O filtro "Promoções e combos" mostra os combos; filtro de etiqueta os esconde (combo não tem etiqueta) |
+| **LJ-02 do combo** | Folha `MontarCombo` com uma escolha por vaga ("Pizza grande", ou "Pizza grande 1" e "2"). Mostra o tamanho do grupo e o acréscimo de cada item. Depois do sabor, abre o meio a meio (2º sabor do mesmo grupo) e a borda. Grupo com um item só já vem escolhido. A prévia do preço segue a regra do servidor, e o botão avisa o que falta escolher |
+| **LJ-03 / LJ-04** | A linha mostra o nome do combo e, embaixo, um item escolhido por linha ("Calabresa / Guadalupe (Grande) · Catupiry", "Coca-Cola 2 L") |
+| **PN-02** | Aba **Combos** no painel. Lista em cartões com preço, resumo dos grupos, situação ("Valendo agora", "Fora do horário", "Pausado", "Fora da loja") e o aviso do grupo sem item disponível. O formulário tem nome, preço, descrição, foto, os grupos (nome, quantos escolhe, tamanho, categorias ou itens e acréscimo por item) e "Quando vale". Na tela **Promoções**, o "Vale para" do preço promocional passou a oferecer os combos |
+
+**Mudanças em relação ao projeto:**
+
+| # | Mudança | Motivo |
+|---|---|---|
+| CO-D36 | **O combo faz parte do agregado Cardápio** (`Combo`, migração `0006`), até 20 por loja e 6 grupos por combo, cada grupo com 1 a 10 escolhas. Os grupos ficam em jsonb dentro do combo | O grupo é parte do combo (objeto de valor), sem vida própria; o Cardápio já confere categorias e itens |
+| CO-D37 | **A "validade" do combo é a mesma vigência das promoções**: dias da semana, horário e período, mais pausar e retomar | O combo de almoço ou de fim de semana sai com o mesmo cadastro; uma regra só para a loja aprender |
+| CO-D38 | **Grupo com pizza exige o tamanho**; os itens oferecidos são os das categorias e da lista que têm esse tamanho | Sem tamanho, o preço fechado ficaria igual para P e G |
+| CO-D39 | **Preço do combo = preço fechado (ou o de/por) + acréscimos + borda e extras.** No meio a meio, o acréscimo segue a regra da loja: o maior, ou a média | Regras 2 e 3 da SRS. A regra do meio a meio já é a que o cliente conhece nas pizzas avulsas |
+| CO-D40 | **O combo não entra nos pares da 2ª pizza** | O preço do combo já é fechado; somar a 2ª pizza daria desconto em cima de desconto |
+| CO-D41 | **Promoção de/por num combo só vale sem tamanho**, e apagar o combo tira ele das promoções | O tamanho já vem do grupo do combo |
+
+**Decisões técnicas:**
+
+| # | Decisão | Motivo |
+|---|---|---|
+| CO-T25 | A vigência saiu para `cardapio/dominio/vigencia.ts` (`valeNaVigencia`, `validarVigencia`), usada por `Promocao` e `Combo` | Uma implementação só para dias, horário depois da meia-noite e período |
+| CO-T26 | A Fachada do Cardápio ganha `cotarCombo(idCombo, escolhas)`. O Pedidos guarda a linha do combo como as outras: `idItem` é o id do combo, e as escolhas ficam em `linha_item.componentes` (jsonb) | Preço e escolhas congelados (regra 5) sem tabela nova no Pedidos |
+| CO-T27 | `LinhaDeItem.detalhes()` dá o que vai embaixo do nome: as escolhas do combo ou as opções do item. A comanda da cozinha usa esse método | Regra 6: a cozinha vê o combo desmembrado, com o nome do combo no título |
+| CO-T28 | Os formatos e o bloco "Quando vale" das telas de promoções e combos foram para `telas/PainelComum.tsx` | As duas telas usam a mesma vigência |
+
+**Testes desta parte:**
+- unidade, em `combo.test.ts` (7 testes):
+  - preço fechado, borda e componentes;
+  - acréscimo e meio a meio pelas duas regras da loja;
+  - grupo com duas escolhas;
+  - escolha fora do grupo, tamanho escolhido à parte e combo fora do horário;
+  - validação do cadastro;
+  - vitrine e combo que sai quando um grupo fica sem item;
+  - de/por no combo, e apagar o combo tira ele da promoção;
+- unidade, em `promocoes-do-pedido.test.ts` (2 testes): a comanda da cozinha com o combo desmembrado, e o combo fora da 2ª pizza;
+- integração: grava os grupos e a vigência, cota as escolhas com o banco, pausa e apaga;
+- pela API, no ambiente local:
+  - grupo de pizza sem tamanho recebe 422;
+  - Calabresa / Guadalupe G com borda Catupiry e Coca-Cola 2 L: R$ 55 + R$ 15 (acréscimo da Guadalupe) + R$ 10 = R$ 80;
+  - faltar um grupo recebe 422;
+- pelo navegador (Chrome sem janela):
+  - aba e seção Combos no topo;
+  - folha do combo: aviso do que falta, meio a meio, borda e botão "Adicionar · R$ 80,00";
+  - sacola com um item por linha;
+  - PN-02: lista e edição;
+  - combos no formulário de promoção;
+  - sem erro no console.
+
+Total: 125 testes de unidade e 13 de integração.
+
+**Dados de exemplo:** a loja local ficou com o "Combo Família" (1 pizza grande, Especial + R$ 15, e 1 refrigerante 2 L por R$ 55). Hoje ele está **fora da loja**, porque os dois refrigerantes 2 L estão marcados como esgotados no painel; volta sozinho quando um deles for desmarcado. Para o teste, a Coca-Cola 2 L foi liberada e depois marcada como esgotada de novo.
+
+**Pendências desta parte:**
+
+| Pendência | Quando |
+|---|---|
+| Ordem dos combos na loja: hoje é a de cadastro | Se a Forneria pedir |
+| O KDS ainda não existe; a comanda já sai com o combo desmembrado | Rodada 4 (cozinha) |
+
+## 14. Rodada 4, parte 1 — cozinha por fases e tempo real (20/11/2026)
+
+No início da rodada, o dono do produto pediu telas **muito intuitivas para os trabalhadores** e uma cozinha que cada loja organize do seu jeito. Ele decidiu:
+- **fases configuráveis**, cada uma com a sua tela;
+- **fila única por fase** por enquanto, com outras formas de dividir o trabalho depois;
+- a **fase que envia ao entregador** escolhida pela loja;
+- o **lançamento manual logo depois da cozinha**.
+
+Ficou registrado na SRS §3.2.1.2 (regras 8 a 11, RF-89 a RF-91) e no artefato 15 §7.
+
+**O que roda:**
+
+| Tela | O que faz |
+|---|---|
+| **KD-01** (`/cozinha`) | Escolha da estação, tela de cada fase, visão geral, prontos e "A caminho", em tempo real, no tema grafite. Detalhes no artefato 15 §7 |
+| **PN-05** (`/painel/cozinha`) | Fases da produção e links das telas |
+| **LJ-04** | Status ao vivo pelo WebSocket, com a releitura de 60 s como reserva |
+
+**Mudanças em relação ao projeto:**
+
+| # | Mudança | Motivo |
+|---|---|---|
+| CO-D42 | **As etapas fixas Preparando/NoForno saíram.** A `FilaDeProducao` tem as fases da loja (`FaseDeProducao`: nome, tempo previsto, envia ao entregador). Cada comanda copia o roteiro de fases quando entra (migração `0007`) | Decisão de 20/11: cada loja organiza a cozinha do seu jeito; a configuração nova não mexe em pedido já na cozinha |
+| CO-D43 | **Dois toques por fase**: "Começar" e concluir. Concluir passa o pedido para a próxima fase como "Aguardando"; a última fase deixa pronto | O "Começar" é o que marca quem pegou o pedido na fila única e mede o tempo real de cada fase (RF-21) |
+| CO-D44 | **O toque leva o que o tablet mostrava** (fase e ação). Se outro tablet já mexeu no pedido, o servidor recusa com "já foi atualizado em outro tablet" | Fila única com mais de uma pessoa na mesma fase, sem avanço duplo |
+| CO-D45 | **O cronômetro do ticket conta a situação atual**: desde a chegada à fase (aguardando) ou desde o "Começar" (em andamento), e o SLA é o tempo previsto da fase | É o que a estação precisa ver; o tempo total do pedido fica para os relatórios |
+
+**Decisões técnicas:**
+
+| # | Decisão | Motivo |
+|---|---|---|
+| CO-T29 | **Tempo real por Socket.IO** (DA-01), em `/api/tempo-real`, embaixo do `/api` para o Caddy repassar sem regra nova. `CanalTempoReal` no comum, assinado pelo `GatewayTempoReal`. Salas por loja (`fila:<tenant>`) e por pedido (`pedido:<id>`) | O artefato 18 §5 já previa o canal e o gateway; os pacotes `@nestjs/websockets`, `@nestjs/platform-socket.io` e `socket.io` (API) e `socket.io-client` (web) entraram nesta rodada |
+| CO-T30 | **O aviso só diz que mudou**; a tela busca os dados pela API | A API confere o restaurante e o acesso; o WebSocket não carrega dado de cliente |
+| CO-T31 | **Os controladores avisam depois de gravar**: a Cozinha a cada mudança na fila, e o Pedidos quando o status muda (confirmado, Pix aprovado, pronto). O Pedidos assina `PedidoPronto` | O aviso nunca chega antes da gravação; o status do pedido continua sendo só do Pedidos |
+| CO-T32 | No Ciclo 1, **a loja da fila é o próprio restaurante** (uma loja por tenant). A posição continua da maior já usada, mesmo depois que os pedidos antigos saíram da fila | A posição é única por fila no banco |
+| CO-T33 | Tocar ao mesmo tempo em pedidos diferentes dá conflito de versão na fila; o controlador **repete até 3 vezes** | A fila é um agregado só; a repetição resolve sem o operador perceber |
+| CO-T34 | O teste de integração do fluxo do Pix passou a **esperar a mudança por até 5 s** | O distribuidor da API rodando no Docker pode pegar o evento antes do teste |
+
+**Testes desta parte:**
+- unidade, em `fila-de-producao.test.ts` (9 testes):
+  - ordem de chegada com canal;
+  - evento repetido;
+  - posição que continua;
+  - dois toques por fase até pronto;
+  - fila única com dois tablets;
+  - tempo real de cada fase e atraso;
+  - troca de fases sem mexer em quem já está na fila;
+  - validação das fases;
+  - despacho dos prontos;
+- integração, em `repositorio-de-filas.integracao.test.ts` (4 testes): fases, roteiro e etapas gravados; outbox do pronto; despacho e posição; inbox; conflito de versão;
+- pela API, com um cliente Socket.IO ouvindo:
+  - pedido em dinheiro confirmado entra na fila;
+  - os quatro toques levam a "Pronto";
+  - o toque repetido de outro tablet recebe 422;
+  - o pedido passa a Pronto, e chegaram 7 avisos da fila e os do pedido (EmProducao, Pronto);
+- pelo navegador, com dois tablets abertos (Preparo e Forno) e o acompanhamento do cliente:
+  - o pedido novo aparece e pisca no Preparo sem recarregar;
+  - o Forno mostra "A caminho";
+  - depois de "Enviar para Forno", o pedido aparece no Forno;
+  - "Pronto" leva o pedido para a faixa de prontos;
+  - o cliente vê "Pronto para retirar";
+  - sem erro no console.
+
+Total: 126 testes de unidade e 17 de integração.
+
+**Ferramentas de teste (pedido do dono do produto, 20/11):**
+
+| # | O que | Motivo |
+|---|---|---|
+| CO-D46 | **O pedido guarda o canal de origem** (`Site`, `Balcão`, `Telefone`, `WhatsApp`; migração `0008`). A loja online é sempre `Site`; só o painel marca os outros (`PUT /api/pedidos/:id/canal`). A comanda leva o canal para a cozinha | Regra 11 da fila; é a base do lançamento manual (UC06), que vem a seguir |
+| CO-T35 | **Aba Testes no painel** (`/painel/testes`, só no ambiente local, como todo o painel sem login). Gera 1, 3, 5 ou 10 pedidos com itens sorteados do cardápio (tamanho, meio a meio, borda, observação, combo). Escolhe entrega ou retirada, dinheiro (às vezes com troco), Pix já pago ou Pix esperando, o canal e o ritmo (de uma vez, ou um a cada 5 ou 20 s). Os pedidos passam pelo mesmo caminho da loja. "Esvaziar a cozinha" tira todos os pedidos das telas, sem mudar o status deles | Testar a cozinha e o tempo real sem montar pedido à mão |
+| CO-T36 | **Pix simulado no ambiente local**: o `.env` local voltou a `PIX_GATEWAY=simulado` (as chaves do Mercado Pago continuam lá). Para testar o Mercado Pago de novo, troca para `mercado-pago` e abre o túnel (§10) | O teste com o Mercado Pago real precisa do túnel aberto |
+
+Teste pelo navegador: "Esvaziar a cozinha" tirou 4 pedidos. Depois, 5 pedidos misturados: os de dinheiro e de Pix pago entraram na cozinha, e o do telefone mostra "Pedido do Telefone". Os de Pix esperando ficaram fora, como devem. Total: 128 testes de unidade e 17 de integração.
+
+**Pendências desta parte:**
+
+| Pendência | Quando |
+|---|---|
+| Fila do painel (PN-03) e retirada no balcão, que tira o pedido da faixa de prontos | Rodada 4, parte 2 |
+| Botão "Enviar ao entregador" na estação que envia | Rodada 5 |
+| Mudar a posição e o tempo de um pedido (RF-71, RF-72) | Ciclo 2 |
+| Separar por categoria ou atribuir a um preparador (RF-91) | Fase 2 |
+| Pedidos confirmados antes desta rodada não entraram na fila (os eventos já tinham sido entregues sem a cozinha) | Só no ambiente local; não afeta produção |
+
+## 15. Rodada 4, parte 2 — fila do balcão e retirada (24/11/2026)
+
+Fecha o ciclo do pedido de retirada: o balcão vê a fila do dia e marca a retirada. A cozinha tira o pedido dos prontos, e Pagamentos registra o dinheiro recebido.
+
+**O que roda:**
+
+| Tela | O que faz |
+|---|---|
+| **PN-03** (`/painel/fila`, aba **Fila**, antes apagada) | Lista com detalhe (opção C). Filtros com contagem: Em andamento, Esperando Pix, Na cozinha, Prontos e Concluídos hoje. Cada linha mostra número, cliente, tipo, canal, hora, a situação na cozinha (fase e se alguém começou), há quanto tempo e o valor. O detalhe mostra cliente com telefone, endereço, pagamento, itens com as escolhas do combo, descontos, taxa e total. Para pedido na cozinha, o botão "Cozinha: (próxima ação)" serve à cozinha sem tablet. Para retirada pronta: no dinheiro, o valor recebido (preenchido com o troco pedido ou o total) e o troco calculado; no Pix, um toque. Atualiza sozinha pelo tempo real |
+| **LJ-04** | Retirada concluída aparece como "Retirado" |
+| **PN-06** (Testes) | Botão "Encerrar pedidos de teste": encerra como cancelados os pedidos em andamento e esvazia a cozinha, para começar do zero |
+
+**Mudanças em relação ao projeto:**
+
+| # | Mudança | Motivo |
+|---|---|---|
+| CO-D47 | **A fila do painel junta dois módulos na tela**: a lista vem do Pedidos (`GET /api/painel/pedidos`, em andamento e os do dia) e a situação na cozinha vem da Cozinha (`/api/cozinha/fila`), unidas pelo id do pedido | Cada módulo continua dono dos seus dados; a tela é o coordenador (artefato 18 §5) |
+| CO-D48 | **A situação do pagamento na lista é deduzida** do status do pedido e da forma: dinheiro "a receber" até a retirada, "recebido" depois; Pix "esperando" antes da cozinha e "pago" depois | Evita consultar Pagamentos pedido a pedido a cada atualização |
+| CO-D49 | **O balcão também avança a cozinha** pelo detalhe do pedido, com a mesma proteção da fila única | Cozinha pequena, ou tablet fora do ar |
+
+**Decisões técnicas:**
+
+| # | Decisão | Motivo |
+|---|---|---|
+| CO-T37 | `POST /api/pedidos/:id/retirada` chama `Pedido.registrarRetirada` (que confere valor e troco) e publica `PedidoRetirado` com o valor recebido e o troco. A Cozinha despacha o pedido dos prontos; Pagamentos passou a assinar eventos (`AssinanteDeEventosDePagamentos`, com inbox) e registra o recebimento no dinheiro | O mesmo evento serve aos dois módulos; cada um com a sua inbox |
+| CO-T38 | `Pedido.encerrarParaTeste()` e `POST /api/painel/testes/encerrar` (painel sem login, só local) | Os pedidos de teste de outros dias ficavam "em andamento" para sempre e enchiam a fila |
+
+**Testes desta parte:**
+- unidade: o encerramento de teste (carrinho e pedido entregue não mudam);
+- integração, no `fluxo-do-pedido.integracao.test.ts`:
+  - retirada antes de pronto é recusada;
+  - o pedido aparece na lista do painel;
+  - troco errado é recusado;
+  - a retirada certa leva a "Entregue";
+  - o toque repetido não publica de novo;
+  - pelo distribuidor, o pagamento fica "Recebido";
+- pelo navegador, dois pedidos de retirada prontos:
+  - no dinheiro, com o campo vindo em R$ 100,00 e o troco de R$ 54,00, o pedido fica "Retirado", o pagamento "Recebido", e ele sai dos prontos da cozinha;
+  - no Pix, um toque;
+  - "Encerrar pedidos de teste" encerrou 15 pedidos antigos;
+  - 3 retiradas geradas apareceram na fila, e "Cozinha: Começar" avançou o pedido;
+  - sem erro no console.
+
+Total: 129 testes de unidade e 18 de integração.
+
+**Pendências:**
+
+| Pendência | Quando |
+|---|---|
+| "Enviar ao entregador" (PN-04) na fila e na estação que envia | ✅ Feito em 25/11 (§17) |
+| Mudar a posição e o tempo de um pedido na fila (RF-71, RF-72) | Ciclo 2 |
+| Pix manual conferido pelo balcão (RF-42) | ✅ Feito em 25/11 no lançamento manual (§16) |
+
+## 16. Lançamento manual — UC06 (25/11/2026)
+
+O balcão lança no painel o pedido que chegou pelo telefone, pelo balcão ou por uma conversa do WhatsApp. O pedido segue as mesmas regras do site e entra na mesma fila. Decisões do dono do produto em 25/11/2026:
+- a loja fechada aceita o lançamento, com confirmação;
+- quatro formas de pagamento: dinheiro, Pix com código para o cliente, Pix já pago na chave da loja e cartão na entrega;
+- o cliente é achado pelo telefone;
+- pedido mínimo e taxa iguais aos do site.
+
+### 16.1 Método: TDD, DDD e teste de regressão
+
+Pedido do dono do produto em 25/11/2026, válido daqui em diante:
+
+- **TDD.** Cada regra nova começa por um teste que falha (vermelho). Depois vem o código que o faz passar (verde) e, por fim, a arrumação.
+- **Teste de regressão.** Todo erro encontrado ganha primeiro um teste que o reproduz. A correção vem depois, e o teste fica no projeto para o erro não voltar.
+- **DDD.** As regras moram nos agregados (`Pedido`, `Loja`, `Pagamento`); o controlador só coordena. Os termos novos entraram no glossário ([02](02-glossario.md)) com o mesmo nome do código: lançamento manual, lançamento fora do horário, modalidade do cartão, fase de produção e estação.
+- **Telas.** A lógica que dá para testar sem navegador saiu dos componentes para funções puras em `apps/web/src/regras/`, com Vitest.
+
+### 16.2 O que roda
+
+| Tela | O que faz |
+|---|---|
+| **PN-07** (`/painel/novo`, aba **Novo pedido**) | Cardápio com busca e combos à esquerda; montagem do item na mesma tela. À direita, canal, telefone (busca o cliente), nome, retirada ou entrega, itens, totais e as quatro formas de pagamento. "Falta informar…" mostra o que ainda falta. Detalhes no artefato 15 §8 |
+| **PN-03** | Atalho "+ Novo pedido"; o pagamento na fila mostra "Pix na chave da loja · pago" e "Cartão de crédito · a receber" |
+| **KD-01** | O ticket mostra o canal (Telefone, Balcão, WhatsApp), como já fazia desde a rodada 4 |
+
+### 16.3 Regras no domínio
+
+| Regra | Onde | Teste |
+|---|---|---|
+| Pix já pago na chave da loja só fora do site, e sem troco | `Pedido.definirPagamento`, `Pedido.definirCanal` | `lancamento-manual.test.ts` |
+| Cartão na entrega exige crédito ou débito e não tem troco | `Pedido.definirPagamento`, `Pagamento.registrarRecebimento` | `lancamento-manual.test.ts`, `pagamento.test.ts` |
+| Pix já pago nasce aprovado, e o pedido vai direto à cozinha | `Pagamento.criar`, `Pedido.registrarCobranca` | `pagamento.test.ts`, `lancamento-manual.test.ts` |
+| Loja fechada: o site é recusado; o balcão aceita o aviso e o pedido fica marcado | `Loja.confirmar(pedido, agora, { foraDoHorario })` | `lancamento-manual.test.ts` |
+| Retirada no cartão: o balcão só confirma que passou o cartão | `Pedido.registrarRetirada` | `lancamento-manual.test.ts` |
+| O entregador cobra o total no cartão e leva a maquininha certa | `Pedido.resumoParaEntrega` | `lancamento-manual.test.ts` |
+
+### 16.4 Mudanças em relação ao projeto
+
+| # | Mudança | Motivo |
+|---|---|---|
+| CO-D50 | **O Pix manual do Ciclo 1 é só do balcão** e nasce `Aprovado`, sem passar por `AguardandoConferencia`. O atendente confere o comprovante no extrato antes de lançar | O comprovante chega pela conversa do WhatsApp e é conferido na hora. O anexo pelo site (RF-42 completo) vem depois |
+| CO-D51 | **Cartão na entrega com modalidade obrigatória** (crédito ou débito). No recebimento, o valor é o total exato, sem troco | O entregador leva a maquininha certa, e a reconciliação separa crédito de débito |
+| CO-D52 | **Lançamento fora do horário com confirmação**, marcado no pedido | Decisão do dono do produto: é uma exceção consciente e fica registrada |
+| CO-D53 | **Cliente achado pelo telefone**, com o último endereço de entrega | Quem liga de novo não precisa ditar o endereço |
+
+### 16.5 Decisões técnicas
+
+| # | Decisão | Motivo |
+|---|---|---|
+| CO-T39 | Migração `0009`: as CHECKs de forma de `pedidos.pedido`, `pagamentos.pagamento` e `entregas.entrega` passam a aceitar as 4 formas; colunas `modalidade_cartao` e `fora_do_horario`; restrição `pedido_cartao_tem_modalidade` | O banco também recusa cartão sem modalidade |
+| CO-T40 | `GET /api/painel/clientes/:telefone` (GuardaDoPainel). O `Telefone.de` normaliza o que foi digitado; cliente novo devolve nulo | O telefone é a chave do cliente no Ciclo 1 |
+| CO-T41 | `POST /api/pedidos/:id/confirmacao` aceita `autorizarForaDoHorario`. O painel confirma sem ele; se vier `FORA_DO_HORARIO`, mostra o aviso do servidor e, aceito, reenvia | Quem decide se a loja está fechada é o servidor, não a tela |
+| CO-T42 | As contas da sacola (taxa, entrega grátis, economia) saíram da `Sacola.tsx` para `regras/lancamento.ts` (`totaisDaSacola`), usada pela loja e pelo balcão; `pendenciasDoLancamento` lista o que falta | Uma conta só, com teste |
+| CO-T43 | O carrinho do lançamento fica no servidor; o painel guarda só o id (`comanda:lancamento`) | Recarregar a página no meio do telefonema não perde os itens |
+| CO-T44 | Limite de 15 s por teste de integração (era o padrão de 5 s) | O primeiro teste abre as conexões, e o do Pix espera o distribuidor até 5 s |
+
+### 16.6 Erros encontrados e os testes de regressão
+
+| Erro | Como apareceu | Teste que o reproduz | Correção |
+|---|---|---|---|
+| A busca do cliente com telefone inválido lançava exceção na hora, em vez de devolver uma promessa rejeitada | Integração | `fluxo-do-pedido.integracao.test.ts`, "busca o cliente pelo telefone" | `buscarCliente` passou a ser `async` |
+| Para cliente novo, a API responde 200 sem corpo; o painel quebrava ao ler o JSON e não mostrava "Cliente novo." | Navegador | `apps/web/src/api.test.ts` | `pedir` lê o texto e trata corpo vazio |
+| O aviso saía "A loja está fechada agora (fechada · abre hoje às 18:00)" | Navegador | `lancamento-manual.test.ts`, "o aviso diz quando a loja abre" | `Loja.confirmar` tira o "Fechada ·" do texto da situação |
+| O teste do carrinho caiu pelo limite de 5 s | Integração | a própria suíte de integração | CO-T44 |
+| No celular, as abas do painel quebravam em duas linhas e cortavam Cozinha e Testes; a montagem do item abria fora da vista | Navegador a 390 px | `apps/web/e2e/painel-celular.e2e.ts` (Playwright) | Faixa de abas rolável, sem quebra; a aba atual e a montagem rolam para a vista |
+| A aba atual ficava 11% fora da tela quando a fonte da marca chegava depois do primeiro desenho | Playwright, de vez em quando; depois sempre, com a fonte atrasada 2 s no teste | `painel-celular.e2e.ts`, "abas do painel numa linha só" | A barra reposiciona a aba quando as fontes terminam de carregar |
+
+Erros das rodadas anteriores que já têm teste de regressão:
+- tokens `undefined` no tema (`tokens-do-tema.test.mjs`);
+- componentes do combo emendados na sacola (`visao-do-pedido.test.ts`);
+- estimativa de preparo depois de pronto (`situacao-do-pedido.test.ts`);
+- na fila, "Dinheiro · —", o telefone cru e "5946 min" (`situacao-do-pedido.test.ts`, `formatos.test.ts`);
+- promoção alterada depois da confirmação (`promocoes-do-pedido.test.ts`).
+
+### 16.7 Verificado no navegador
+
+Quatro lançamentos, um por forma de pagamento:
+- **Telefone, entrega, cliente de volta, cartão de crédito.** O telefone preencheu o nome, o bairro (Jardim das Flores, R$ 10,00), a rua e o número. Sem a modalidade, apareceu "Falta informar crédito ou débito". Total R$ 53,00; foi direto à cozinha.
+- **Balcão, retirada, cliente novo, Pix já pago.** Apareceu "Cliente novo.". Sem a caixa marcada, apareceu "Falta informar a conferência do comprovante do Pix". Foi direto à cozinha.
+- **WhatsApp, retirada, Pix.** Apareceu o copia e cola; "Simular pagamento" levou o pedido à cozinha.
+- **Loja fechada (horário trocado no banco e depois restaurado), dinheiro com troco para R$ 100.** O selo "Loja fechada agora" apareceu, e o aviso "A loja está fechada agora. Lançar mesmo assim?" foi aceito. O resultado mostrou "lançado com a loja fechada".
+
+Também conferido:
+- a fila mostra o atalho e os pedidos lançados com o canal;
+- a 390 px, a página não tem rolagem lateral, as abas ficam numa linha e a montagem aparece ao tocar num item lá embaixo;
+- o console não teve erros.
+
+Total: 141 testes de unidade e 21 de integração na API, mais 21 no web e 3 de navegador.
+
+**Testes de navegador (Playwright 1.65.0, 25/11/2026, a pedido do dono do produto).** Ficam em `apps/web/e2e/*.e2e.ts` e rodam contra a pilha do docker compose com o Chrome instalado na máquina (`channel: 'chrome'`, sem baixar navegadores), um teste por vez: `corepack pnpm --filter @comanda/web test:e2e`. Servem para o que o Vitest não alcança: layout, celular e fluxos entre telas. As saídas (`test-results/`, rastros) ficam fora do git.
+
+### 16.8 Pendências
+
+| Pendência | Quando |
+|---|---|
+| Pix manual pelo site, com o anexo do comprovante (RF-42 completo) | Depois do Ciclo 1 |
+| Lançamento sem internet (curso alternativo do UC06) | Depois do Ciclo 1 |
+| "Enviar ao entregador" (PN-04) na fila e na estação que envia | ✅ Feito em 25/11 (§17) |
+
+## 17. Rodada 5, parte 1 — entrega pelo WhatsApp (25/11/2026)
+
+O pedido de entrega pronto vai ao WhatsApp do entregador. O entregador abre o link no celular, sem login, e marca a saída. Depois dá baixa (dinheiro com troco, cartão ou já pago) ou registra que não conseguiu entregar. Decisões do dono do produto em 25/11/2026:
+- **vários pedidos numa mensagem:** o operador marca os pedidos da saída e sai uma mensagem só, com um link por pedido;
+- **entregadores guardados:** o primeiro envio pede nome e WhatsApp; depois o entregador é um botão;
+- **insucesso volta à fila:** o pedido volta a Pronto, com o motivo em destaque, e pode ser reenviado;
+- **forno e balcão enviam:** o aparelho do forno terá o WhatsApp da loja conectado.
+
+O ponto de entrega (localização do cliente, RF-78 a RF-80) fica para a parte 2.
+
+### 17.1 O que roda
+
+| Tela | O que faz |
+|---|---|
+| **PN-04** (folha "Enviar ao entregador") | Abre na fila e na estação que envia. Mostra os prontos de entrega que ainda não saíram, com caixas para marcar; os entregadores guardados como botões e "+ Novo" (nome e WhatsApp); e "Trocar número ou tirar da lista". "Enviar pelo WhatsApp · N pedidos" abre o WhatsApp da loja com a mensagem pronta. Se o navegador bloquear a janela, aparece o botão "Abrir o WhatsApp" |
+| **EN-01** (`/entrega/<token>`) | No celular, sem login: pedido, cliente, endereço, "Abrir rota", ligar e WhatsApp do cliente, itens e a cobrança numa linha. Uma ação por vez: "Saí para entrega"; depois "Entreguei" (no dinheiro, com o valor recebido e o troco calculado) ou "Não consegui entregar" (motivo em botões ou escrito). Fechada, fica só leitura |
+| **PN-03** | Botão "Enviar ao entregador · N" no topo e no detalhe do pronto de entrega. Filtro novo "Na rua". A situação diz "Enviado a Marcos · esperando sair", "Com Marcos · saiu há 8 min" e "Entregue por Marcos". "Não entregue (Marcos): Cliente ausente" aparece em vermelho, com "Reenviar ao entregador" |
+| **KD-01** | Na estação que envia (o forno, na Forneria) e na visão geral, cada pronto de entrega tem o botão grande "Enviar ao entregador", ou "Com Marcos" se já foi enviado |
+| **LJ-04** | O cliente vê "Saiu para entrega" e "Entregue" sem recarregar (tempo real, já existente) |
+
+### 17.2 Regras no domínio
+
+| Regra | Onde | Teste |
+|---|---|---|
+| O link é a credencial: só o hash do token fica no banco, e o link expira quando a entrega fecha | `Entrega.criar`, `Entrega.exigirAberta` | `entrega.test.ts` |
+| Baixa por forma: já pago (Pix ou Pix na chave da loja) sem valor; cartão com o valor exato e sem troco; dinheiro com o troco que fecha a conta | `Entrega.concluir` | `entrega.test.ts` |
+| A mesma linha de cobrança vai na mensagem e na página | `oQueCobrar` | `entrega.test.ts` |
+| Mensagem agrupada, saudação sem "da" ou "do" antes do nome da loja, e o link wa.me com o número do entregador | `mensagemDoEntregador`, `linkDoWhatsApp` | `mensagem-do-entregador.test.ts` |
+| O entregador guardado troca nome e número, sai da lista e volta quando recebe de novo pelo mesmo número | `Entregador` | `entregador.test.ts` |
+| "Não consegui entregar" devolve o pedido a Pronto com o motivo; a nova saída apaga o aviso; evento repetido ou atrasado não muda nada; entregue não volta | `Pedido.registrarEntregaNaoFeita`, `Pedido.registrarSaida(idEntrega)` | `entrega-do-pedido.test.ts` |
+| Só uma entrega aberta por pedido; só pedido de entrega pronto sai | `ControladorDeEntregas.enviarEntregas`, índice `entrega_uma_aberta_por_pedido`, `Pedido.resumoParaEntrega` | `fluxo-da-entrega.integracao.test.ts` |
+
+### 17.3 Mudanças em relação ao projeto
+
+| # | Mudança | Motivo |
+|---|---|---|
+| CO-D54 | **Envio agrupado:** `enviarEntregas(idsPedidos, entregador)` cria uma Entrega por pedido e uma mensagem só (até 8 pedidos). O DC-22 previa um pedido por envio | Pizzaria manda vários pedidos por saída (decisão de 25/11/2026) |
+| CO-D55 | **Entregadores guardados**, com `ativo` e `ultimo_envio_em`: os botões vêm do último usado para o mais antigo. O mesmo WhatsApp reaproveita o registro | Envio em um toque; tirar da lista não apaga o histórico |
+| CO-D56 | **Reenvio depois do insucesso:** sai o `UNIQUE(pedido_id)` da entrega; entram os índices "uma aberta por pedido" e "um sucesso por pedido". O Pedido guarda `entregaNaoFeita` (id da entrega, motivo e quando) | O pedido não pode ficar perdido quando a entrega falha (decisão de 25/11/2026) |
+| CO-D57 | **Os eventos da entrega levam `idEntrega`** (`EntregaIniciada`, `EntregaConcluida`, `EntregaMalSucedida`) | Separa a saída de um reenvio da tentativa que já falhou |
+| CO-D58 | **Cartão na entrega tem baixa própria** (`RecebidoCartao`), e a cópia do resumo guarda a modalidade | A reconciliação separa dinheiro e cartão, e o entregador leva a maquininha certa |
+| CO-D59 | **A cozinha não recebe o pedido de volta no insucesso**: o reenvio sai do balcão | A pizza volta fisicamente ao balcão com o entregador |
+
+### 17.4 Decisões técnicas
+
+| # | Decisão | Motivo |
+|---|---|---|
+| CO-T45 | Módulo `entregas` no monólito: `RepositorioDeEntregas` (Kysely, bloqueio otimista por versão), `ControladorDeEntregas` e `RotasDeEntregas`. Pedidos virou `@Global` e oferece a `FachadaDePedidos` (`resumoParaEntrega`) pelo token `FACHADA_DE_PEDIDOS` | Regra R1: Entregas não importa nada de Pedidos |
+| CO-T46 | Os resumos são pedidos ao Pedidos **antes** da transação de Entregas | Regra R6: nenhuma transação de um módulo fica esperando outro |
+| CO-T47 | Rotas do entregador sem login (`/api/entregas/:token`, `/saida`, `/baixa`, `/insucesso`), com token conferido pelo formato antes de ir ao banco. As do envio e dos entregadores ficam no painel (GuardaDoPainel) | RF-76; o link é a credencial |
+| CO-T48 | Os links da mensagem usam o endereço da loja como o navegador a vê (`X-Forwarded-Proto` e `Host`, repassados pelo Caddy) | O restaurante já é resolvido pelo mesmo Host |
+| CO-T49 | O painel abre a janela do WhatsApp no próprio toque e só depois troca o endereço pelo wa.me; se o navegador bloquear, mostra o botão "Abrir o WhatsApp" | O navegador só deixa abrir janela no toque, e a chamada à API vem antes do link |
+| CO-T50 | Migração `0010`: entregador com `ativo` e `ultimo_envio_em`; entrega com `cartao` e os índices parciais; baixa com `RecebidoCartao` e as regras de valor; pedido com `entrega_nao_feita_*` | CO-D54 a CO-D58 |
+| CO-T51 | Regras de tela em `apps/web/src/regras/entrega.ts` (`baixaDoEntregador`, `valorSugerido`, `podeEnviar`, `entregaNaFila`) e `centavosDe` em `regras/formatos.ts` | Testáveis no Vitest, sem navegador |
+
+### 17.5 Erros encontrados e os testes de regressão
+
+| Erro | Como apareceu | Teste que o reproduz | Correção |
+|---|---|---|---|
+| Na entrega, o Pix já pago na chave da loja caía no ramo do dinheiro e gravava a baixa "RecebidoDinheiro" de R$ 0,00 | Escrevendo os testes da rodada (teste antes do código) | `entrega.test.ts`, "Pix já pago na chave da loja: baixa como já pago" | `Entrega.concluir` trata Pix e Pix na chave da loja como já pagos |
+| Na retirada no balcão, o cartão e o Pix na chave da loja apareciam como "Pago pelo Pix: é só entregar", e no cartão ainda falta passar a maquininha | Lendo a fila para encaixar o envio | `situacao-do-pedido.test.ts`, "Retirada no balcão" | `retiradaNoBalcao`: "Passe R$ 46,00 no débito e entregue." |
+
+### 17.6 Verificado no navegador (Playwright)
+
+`apps/web/e2e/entrega.e2e.ts` monta pela API um pedido de entrega pronto na cozinha e intercepta o wa.me, para ler a mensagem sem sair da máquina:
+- **envio, saída e baixa:**
+  - a fila envia ao entregador novo e o WhatsApp abre para 5531955550000;
+  - a mensagem traz o pedido, o cliente e "troco para R$ 100,00";
+  - no celular, o link mostra o pedido; depois de "Saí para entrega", o valor vem preenchido com R$ 100,00 e o troco é calculado;
+  - "Entreguei" fecha a entrega e o link vira só leitura;
+  - a API mostra Entregue e Recebido, e a fila, "Entregue por Moto E2E";
+- **insucesso:**
+  - no cartão de débito, a mensagem diz "Levar a maquininha";
+  - "Não consegui entregar" com "Cliente ausente" leva o pedido de volta a Pronto;
+  - a fila mostra "Voltou sem entregar: Cliente ausente" e "Reenviar ao entregador";
+- **estação que envia:** o forno mostra "Enviar ao entregador" no pronto, e a folha abre com o pedido marcado e o entregador guardado.
+
+Total: 157 testes de unidade e 28 de integração na API, mais 29 no web e 6 de navegador.
+
+### 17.7 Pendências
+
+| Pendência | Quando |
+|---|---|
+| Ponto de entrega: "Usar minha localização" ou link do Maps na sacola, salvo e sugerido; rota para o ponto no Maps e no Waze (RF-78 a RF-80) | ✅ Feito em 25/11 (§18) |
+| O link de rota busca o endereço em texto, sem a cidade; o Maps procura perto de quem abre | Resolvido quando o cliente marca o ponto (§18); sem ponto, continua assim |
+| Página única da saída inteira, com a ordem das paradas | Depois, se a loja pedir |
+| Modos automáticos de envio (API oficial e cliente não oficial, RF-77) | Fase 2 |
+| Cancelar o pedido que voltou sem entregar, com estorno (UC08) | Ciclo 2 |
+
+## 18. Rodada 5, parte 2 — ponto de entrega (25/11/2026)
+
+O cliente marca onde quer receber o pedido, e o entregador chega pelo Maps ou pelo Waze até o ponto, não só até o endereço em texto (RF-78 a RF-80, SRS §3.2.1.4). Decisão do dono do produto em 25/11/2026: o balcão também cola a localização que o cliente mandou pela conversa do WhatsApp, e a busca pelo telefone traz o último ponto.
+
+### 18.1 O que roda
+
+| Tela | O que faz |
+|---|---|
+| **LJ-03** (sacola) | Abaixo do endereço, "Localização para o entregador (opcional)". "Usar minha localização" pede a permissão só no toque; logo abaixo, "ou cole o link do Google Maps". Marcado, mostra "✓ Localização marcada (± 15 m)", "Ver no mapa" e "Remover". Com precisão pior que 100 m, avisa e sugere o link. Sem permissão ou sem sinal, explica e oferece o link. No próximo pedido, no mesmo aparelho, pergunta "Entregar no mesmo lugar?" com o endereço e a localização. Se a rua, o número ou o bairro mudarem, o ponto deixa de valer: "O endereço mudou: marque a localização de novo." |
+| **PN-07** (lançamento manual) | O campo "Link do Google Maps (a localização que o cliente mandou)", **sem o botão de GPS**: no balcão, o GPS daria a localização da loja. A busca pelo telefone preenche o último ponto junto com o endereço |
+| **PN-03** | No detalhe do pedido, "Ver no mapa · Localização marcada (± 15 m)", em vermelho quando aproximada |
+| **EN-01** | Com o ponto: "Rota no Maps" e "Rota no Waze" até ele, e "Localização aproximada (± 350 m): confirme com o cliente". Sem o ponto: "Abrir rota", que busca o endereço em texto. Fechada a entrega, nenhuma rota aparece |
+| **Mensagem ao entregador** | "Rota:" até o ponto, mais "Waze:" e o aviso de aproximada, quando é o caso |
+
+### 18.2 Regras no domínio
+
+| Regra | Onde | Teste |
+|---|---|---|
+| Latitude e longitude com 6 casas (cerca de 10 cm), precisão em metros; fora do mapa e (0, 0) são recusados | `PontoDeEntrega.de` (núcleo comum) | `ponto-de-entrega.test.ts` |
+| Pior que 100 m é aproximado (regra 4); do link do Maps não vem precisão | `PontoDeEntrega.aproximado` | `ponto-de-entrega.test.ts` |
+| Rota até o ponto no Maps e no Waze, pelos endereços públicos, sem chave de API (regra 8) | `PontoDeEntrega.linkDoMaps`, `linkDoWaze` | `ponto-de-entrega.test.ts` |
+| O link colado: coordenadas digitadas; link do Google Maps com o alfinete (`!3d!4d`, que vale mais que o centro do mapa), com `@lat,lng` ou com a localização na consulta (`q`, `query`, `destination`); links do Waze e do Apple Mapas; link curto (`maps.app.goo.gl`) para o servidor abrir; link só com o nome do lugar é recusado com a explicação | `lerPontoDoTexto` | `leitura-do-ponto.test.ts` |
+| O link curto é aberto seguindo cada redirecionamento à mão, só para https do Google, com tempo limite de 4 s e no máximo 5 saltos | `ResolvedorDeLinkCurto` | `resolvedor-de-link-curto.test.ts` |
+| O ponto vai com o endereço; sem ponto, o pedido segue só com o endereço (regras 1 e 2) | `EnderecoDeEntrega`, `Pedido.definirEntrega`, `Pedido.resumoParaEntrega` | `entrega-do-pedido.test.ts` |
+| Fechada a entrega, a página não mostra mais o ponto nem a rota (regra 7) | `Entrega.visao` | `entrega.test.ts` |
+
+### 18.3 Mudanças em relação ao projeto
+
+| # | Mudança | Motivo |
+|---|---|---|
+| CO-D60 | **`PontoDeEntrega` no núcleo comum** (`comum/dominio`), ao lado de `Quantia` e `Telefone`: Pedidos guarda e Entregas monta a rota com o mesmo objeto de valor. Entre os módulos, o ponto viaja como `PontoNoMapa` (contratos) | Regra R1: nenhum módulo importa o interior de outro |
+| CO-D61 | **O balcão cola o link, sem GPS** (decisão de 25/11/2026). A busca pelo telefone devolve o último ponto ao painel | O GPS do balcão marcaria a loja; o cliente manda a localização pela conversa |
+| CO-D62 | **O ponto vale para o endereço em que foi marcado.** Mudou a rua, o número ou o bairro, a tela descarta e pede de novo | Ponto de um endereço antigo levaria o entregador ao lugar errado |
+| CO-D63 | **"Entregar no mesmo lugar?" só pelo aparelho** (localStorage), antes do login (regra 7) | O servidor não devolve endereço nem ponto a quem só digitou um telefone no site |
+| CO-D64 | **Aceita também Waze e Apple Mapas** no campo do link | Quem usa iPhone compartilha pelo Apple Mapas |
+
+### 18.4 Decisões técnicas
+
+| # | Decisão | Motivo |
+|---|---|---|
+| CO-T52 | `POST /api/localizacao/leitura` (sem login: a loja usa) devolve o ponto lido do texto. `PUT /api/pedidos/:id/entrega` aceita `ponto` (latitude, longitude e precisão) junto com o endereço | O cliente vê na hora se o link serviu |
+| CO-T53 | O link curto é aberto pelo `ResolvedorDeLinkCurto`, atrás da porta `AberturaDeLinkCurto` do controlador, **fora da transação**. Nos testes de integração, um resolvedor falso | Regra R6; o teste não sai da máquina |
+| CO-T54 | Migração `0011`: `latitude`, `longitude` (numeric(9,6)) e `precisao_m` em `pedidos.endereco_entrega` e na cópia de `entregas.entrega`, com as faixas válidas e "os dois ou nenhum" | — |
+| CO-T55 | Componente `CampoDoPonto` para a sacola e o lançamento (`comGps`); regras de tela em `regras/ponto.ts` (`descreverPonto`, `pontoAproximado`, `linkParaVer`, `erroDaLocalizacao`, `pontoAindaVale`) | Testáveis no Vitest |
+| CO-T56 | No Playwright, o GPS é simulado (`grantPermissions` e `setGeolocation`); sem a permissão, o Chrome nega, e o teste confere a mensagem | O caminho do erro também é testado |
+
+### 18.5 Erros encontrados e os testes de regressão
+
+| Erro | Como apareceu | Teste que o reproduz | Correção |
+|---|---|---|---|
+| Na sacola, o texto de "Ver no mapa" (link) ficava 8 px acima do de "Remover" (botão) | Captura de tela do celular | `ponto.e2e.ts`, que mede o centro do texto dos dois. A primeira versão do teste media as caixas, que coincidiam, e passava com o erro presente; corrigida para medir o texto | `.ponto__link` com `inline-flex` e o texto centralizado |
+
+### 18.6 Verificado no navegador (Playwright)
+
+`apps/web/e2e/ponto.e2e.ts` e um caso novo em `entrega.e2e.ts`:
+- **sacola com GPS (± 15 m):**
+  - o ponto chega à API e ao detalhe do painel;
+  - no próximo pedido, no mesmo aparelho, aparece "Entregar no mesmo lugar? Rua do Ponto, 7 · Centro · com a localização marcada";
+  - mudar o número descarta o ponto;
+- **sem permissão:**
+  - aparece a explicação;
+  - o link só com o nome do lugar é recusado;
+  - o link do WhatsApp Web marca o ponto;
+- **balcão:**
+  - não há o botão de GPS;
+  - as coordenadas coladas marcam o ponto;
+  - mudar o número pede de novo;
+- **entregador:** com o ponto aproximado (± 350 m), aparecem "Rota no Maps", "Rota no Waze" e o aviso.
+
+Total: 182 testes de unidade e 31 de integração na API, mais 34 no web e 10 de navegador.
+
+### 18.7 Pendências
+
+| Pendência | Quando |
+|---|---|
+| Mapa para o cliente arrastar o alfinete (regra 8) | Depois de escolher um provedor de mapas e avaliar o custo |
+| Sugestão do endereço e do ponto pelo cadastro do cliente, com login (regra 7) | Rodada 6 (cadastro e login) |
+| Taxa de entrega por distância a partir do ponto (RF-51) | Fase 2 |
+| O link curto do Google Maps foi testado com um resolvedor falso; falta conferir com um link real, que só abre com internet | No próximo teste com a loja no ar |
+
+## 19. Rodada 6, parte 1 — login da equipe e dos tablets (25/11/2026)
+
+Até aqui, o painel e a cozinha só abriam porque o `.env` local liberava tudo. Agora pedem login sempre, inclusive na máquina do desenvolvedor. Decisões do dono do produto em 25/11/2026:
+- **e-mail e senha** por pessoa, com senha temporária trocada no primeiro acesso; quem esquece pede ao gestor uma senha nova (sem serviço de e-mail);
+- **papéis Gestor e Balcão** (as permissões ação por ação do RF-74 ficam para o Ciclo 2);
+- **tablets da cozinha conectados por código** de 6 dígitos, sem senha na cozinha;
+- **console para cadastrar restaurantes** (parte 2);
+- **login do cliente depois.**
+
+### 19.1 O que roda
+
+| Tela | O que faz |
+|---|---|
+| **PN-00** (`/entrar`) | E-mail e senha. Com a senha temporária, "Crie a sua senha" antes de qualquer outra tela. Depois, volta para a tela de onde a pessoa veio (só caminhos do próprio site). "Esqueceu a senha? Peça ao gestor da loja uma senha nova." |
+| **Barra do painel** | Mostra quem entrou e "Sair"; só as seções do papel. O balcão vê Fila e Novo pedido; se abrir uma página do gestor, vai para a fila |
+| **PN-08** (`/painel/equipe`, só o gestor) | Pessoas: nome, e-mail, papel, situação ("Ativa", "Ainda não trocou a senha", "Fora da equipe"), "Gerar senha nova" e "Tirar da equipe". "Adicionar pessoa" com nome, e-mail e papel; a senha temporária aparece uma vez, com "Copiar". Tablets: "Conectar tablet" mostra o código de 6 dígitos (vale 10 minutos) e a lista dos conectados, com "Desconectar" |
+| **KD-01** | Tablet sem conexão: "Conectar este tablet", com o código e o nome do tablet (opcional). Desconectado no painel, volta para essa tela |
+
+### 19.2 Regras no domínio
+
+| Regra | Onde | Teste |
+|---|---|---|
+| O que cada papel pode: Gestor tudo; Balcão fila, novo pedido, retirada, entregas e a cozinha pelo detalhe; Cozinha (tablet) a cozinha e o envio ao entregador | `pode` (núcleo comum) | `permissoes.test.ts` |
+| Senha guardada só como hash (scrypt); 5 erradas seguidas bloqueiam por 15 minutos; a certa zera a contagem | `ContaDeAcesso.entrar` | `conta-de-acesso.test.ts` |
+| Senha com pelo menos 8 caracteres, diferente da temporária e não fácil (lista das mais usadas, o próprio e-mail, um caractere repetido); depois do primeiro acesso, trocar pede a atual | `ContaDeAcesso.trocarSenha` | `conta-de-acesso.test.ts` |
+| Senha nova pelo gestor desbloqueia e pede troca; conta desativada não entra | `ContaDeAcesso.gerarSenhaTemporaria`, `desativar` | `conta-de-acesso.test.ts` |
+| E-mail único na loja; a loja nunca fica sem gestor ativo | `Tenant.criarAcesso`, `Tenant.desativarAcesso` | `tenant.test.ts` |
+| Sessão de pessoa: 12 h desde o último uso, no máximo 7 dias; de tablet: 90 dias desde o último uso; renova no máximo a cada 5 minutos; token só no cookie, hash no banco | `Sessao` | `sessao.test.ts` |
+| Código do tablet: 6 dígitos, 10 minutos, uso único, 5 erros invalidam | `CodigoDeConexao` | `sessao.test.ts` |
+| Cada requisição: sem sessão 401; senha temporária 403; sem permissão 403; mudança vinda de outro site 403; aba Testes fora do ambiente local 404 | `decidirAcesso` | `acesso.test.ts` |
+
+### 19.3 Mudanças em relação ao projeto
+
+| # | Mudança | Motivo |
+|---|---|---|
+| CO-D65 | **Papéis Gestor e Balcão** na `ContaDeAcesso`, com nome, situação e bloqueio; o tablet não tem conta, conecta por código e ganha o papel Cozinha | Decisão de 25/11/2026 |
+| CO-D66 | **Sessão no servidor** (`Sessao`), e não token assinado (JWT). Sair, desconectar o tablet, gerar senha nova e tirar da equipe derrubam o acesso na hora | Um tablet perdido ou uma pessoa que saiu não pode continuar com acesso até a sessão vencer |
+| CO-D67 | **Equipe dentro do agregado `Tenant`**: a regra "a loja nunca fica sem gestor ativo" mora nele | É a invariante da equipe; a equipe de uma loja é pequena |
+| CO-D68 | **Quem esquece a senha pede ao gestor**, que gera uma temporária nova; não há "esqueci a senha" por e-mail | Custo zero e sem serviço de e-mail (decisão de 25/11/2026). Se o único gestor esquecer, o provedor gera pelo console (parte 2) |
+| CO-D69 | **Login vale também no ambiente local.** `PAINEL_SEM_LOGIN` virou `AMBIENTE_LOCAL` (o nome antigo ainda vale) e só libera o Pix simulado e a aba Testes | Testar o que vai para a internet |
+
+### 19.4 Decisões técnicas
+
+| # | Decisão | Motivo |
+|---|---|---|
+| CO-T57 | `@Exige(acao)` em cada rota do painel e da cozinha (`GuardaDeAcesso`), no lugar da `GuardaDoPainel`. A guarda pergunta à Plataforma pela porta `VerificadorDeSessao` (token `VERIFICADOR_DE_SESSAO`) e decide pela função pura `decidirAcesso` | Regra R1: nenhum módulo importa a Plataforma |
+| CO-T58 | Cookie `comanda_sessao`: HttpOnly, SameSite=Lax, Secure no HTTPS; Max-Age de 7 dias (pessoa) ou 400 dias (tablet), mas quem vale é o vencimento no servidor. Mudanças conferem o cabeçalho Origin | O JavaScript da página não lê o token; pedido de outro site não passa |
+| CO-T59 | E-mail desconhecido e senha errada têm a mesma resposta e o mesmo tempo (um scrypt de fachada); "acesso desativado" só aparece a quem acertou a senha | Ninguém descobre quem tem conta na loja |
+| CO-T60 | Um código errado conta contra todos os códigos valendo da loja | Quem tenta adivinhar não sabe qual código existe |
+| CO-T61 | Migração `0012`: `conta_acesso` com nome, `Balcao`, `ativa`, tentativas e bloqueio; tabelas `sessao`, `tablet` e `codigo_tablet`, todas com isolamento por tenant | — |
+| CO-T62 | O tempo real só põe na sala da fila quem tem sessão com a fila ou a cozinha | O aviso só diz "a fila mudou", mas não é para qualquer um |
+| CO-T63 | Gestor local criado pela carga inicial com `GESTOR_INICIAL_EMAIL` e `GESTOR_INICIAL_SENHA` (no `.env`, nunca no git, nunca no log) | Entrar no painel local e rodar os testes de navegador |
+| CO-T64 | Playwright: um `globalSetup` entra como o gestor local e guarda a sessão em `apps/web/e2e/.sessao/` (fora do git); os testes de login abrem um navegador sem sessão | Todos os testes passam pelo login de verdade |
+
+### 19.5 Erros encontrados e os testes de regressão
+
+| Erro | Como apareceu | Teste que o reproduz | Correção |
+|---|---|---|---|
+| Na tela Equipe, as linhas de quem saiu da equipe deslocavam as colunas Papel e Situação 200 px para a direita | Captura de tela | `login.e2e.ts`, que confere a posição da coluna Papel em todas as linhas | Coluna das ações com largura fixa |
+
+Nota de processo: a regra `decidirAcesso` e o teste dela foram escritos no mesmo passo, sem ver o teste falhar antes. As outras peças da rodada seguiram a ordem do TDD.
+
+### 19.6 Verificado
+
+- **HTTP:**
+  - sem sessão, a fila do painel e a da cozinha respondem 401;
+  - senha errada recebe "E-mail ou senha incorretos.";
+  - login vindo de outro site: 403;
+  - o cookie sai com HttpOnly e SameSite;
+  - depois de sair, 401.
+- **Navegador (`login.e2e.ts`):**
+  - o painel sem login vai para `/entrar` e volta para a mesma tela;
+  - o gestor cadastra uma pessoa do balcão, que troca a senha temporária (a fácil é recusada) e só vê Fila e Novo pedido;
+  - a página de promoções leva o balcão para a fila;
+  - tirada da equipe, a pessoa perde o acesso na hora;
+  - o tablet recusa o código errado, conecta com o certo e volta para a tela do código quando o gestor desconecta.
+
+Total: 209 testes de unidade e 38 de integração na API, mais 37 no web e 13 de navegador.
+
+### 19.7 Pendências
+
+| Pendência | Quando |
+|---|---|
+| Console do provedor: cadastrar restaurante e o gestor dele (UC20, CP-01 e CP-02), e gerar senha nova se o único gestor esquecer | ✅ Feito em 25/11 (§20) |
+| Permissões ação por ação e o registro de quem alterou o quê (RF-74 completo) | Ciclo 2 |
+| Limite de tentativas de login por endereço de rede (hoje o bloqueio é por conta) | Antes de abrir para a internet |
+| Login do cliente (código por WhatsApp ou e-mail) | Depois, por decisão de 25/11/2026 |
+| A aba Testes aparece para o gestor também fora do ambiente local (a API responde 404) | Junto com o console |
+
+## 20. Rodada 6, parte 2 — console do provedor (25/11/2026)
+
+O console é onde quem opera a plataforma cuida das lojas. Fica em `console.<domínio da plataforma>`; no ambiente local, `console.localhost:8080`. Decisões do dono do produto em 25/11/2026:
+- **funções:** cadastrar a loja e o gestor (UC20), a lista das lojas, senha nova para o gestor e suspender ou reativar a loja (UC22);
+- **login:** e-mail, senha **e o código do app autenticador**;
+- **a configuração da loja (UC10)** vem logo depois, antes do Ciclo 2.
+
+### 20.1 O que roda
+
+| Tela | O que faz |
+|---|---|
+| **Entrar** (`/entrar`) | E-mail, senha e o código de 6 dígitos do app. No primeiro acesso, com a senha temporária, o código fica em branco |
+| **Configurar** (`/configurar`, primeiro acesso) | 1. A senha própria. 2. O QR para o app autenticador (ou a chave em blocos de 4, para digitar) e o primeiro código, que liga o app |
+| **Lojas** (`/`) | Todas as lojas: nome, endereço, contratante, situação (Suspensa em destaque), quantas pessoas, "sem gestor" quando é o caso, e desde quando |
+| **CP-01** (`/lojas/nova`) | Nome da loja, contratante (razão social), CPF ou CNPJ e o endereço, sugerido pelo nome ("Pizzaria Bella" → `pizzaria-bella`) com o domínio fixo |
+| **Loja** (`/lojas/<id>`) | Dados e endereços (site e painel); a equipe; **CP-02**, o acesso do gestor, com a senha temporária e o endereço do painel para repassar; "Gerar senha nova" para o gestor; "Suspender loja" e "Reativar loja" |
+
+A conta do provedor nasce pelo terminal do servidor e é redefinida por ele, se o celular ou a senha se perderem:
+- `node dist/ferramentas/provedor.js criar <e-mail> <nome>`;
+- `node dist/ferramentas/provedor.js redefinir <e-mail>`.
+
+A senha temporária aparece só nesse terminal.
+
+### 20.2 Regras no domínio
+
+| Regra | Onde | Teste |
+|---|---|---|
+| Código do app autenticador (TOTP, RFC 6238): HMAC-SHA1, 30 s, 6 dígitos; aceita o passo vizinho; o mesmo código não entra duas vezes | `codigoDoAutenticador`, `conferirCodigo` | `autenticador.test.ts`, com os vetores oficiais da RFC |
+| Primeiro acesso só configura; configurado, entra com senha e código; 5 erros (senha ou código) bloqueiam por 15 min; redefinir desliga o app e gera senha temporária | `ContaDoProvedor` | `conta-do-provedor.test.ts` |
+| Sessão do console: 1 h sem uso, no máximo 12 h; a de configuração vale 15 min e não abre o console | `SessaoDoConsole` | `conta-do-provedor.test.ts` |
+| Endereço da loja: só letras minúsculas, números e hífen; os da plataforma (console, www, api…) não servem | `enderecoDaLoja` | `endereco-da-loja.test.ts` |
+| Suspender e reativar; repetir não muda nada | `Tenant.suspender`, `Tenant.reativar` | `tenant.test.ts` |
+| Regras de senha, iguais para a equipe e o provedor | `senha.ts` (`conferirSenhaNova`) | `conta-de-acesso.test.ts`, `conta-do-provedor.test.ts` |
+
+### 20.3 Mudanças em relação ao projeto
+
+| # | Mudança | Motivo |
+|---|---|---|
+| CO-D70 | **`TenantProvisionado` monta a loja nova nos módulos donos dos dados**: Pedidos cria a `Loja` com o horário vazio (fechada até o UC10) e Cardápio, o cardápio vazio. Cada um com a sua caixa de entrada | Regra R1 e EDA; sem horário, a Loja abriria sozinha |
+| CO-D71 | **O tenant guarda o contratante (razão social) separado do nome da loja** (CP-01 · A e C) | O nome da loja é o que o cliente vê; a razão social é de quem paga |
+| CO-D72 | **Conta do provedor fora das lojas** (`conta_provedor` e `sessao_provedor`, sem RLS), criada e redefinida só pelo terminal do servidor | Não há "esqueci a senha" pela internet para quem controla todas as lojas |
+| CO-D73 | **O segredo do app fica cifrado** (AES-256-GCM) com a `CHAVE_DO_CONSOLE`, que só existe no ambiente | Quem copiar o banco não gera os códigos |
+| CO-D74 | **Senha nova do gestor pelo console** encerra as sessões dele na loja | Resolve o caso do único gestor que esqueceu a senha |
+
+### 20.4 Decisões técnicas
+
+| # | Decisão | Motivo |
+|---|---|---|
+| CO-T65 | O resolvedor de loja deixa `/api/console/*` passar só no endereço `console.<DOMINIO_DA_PLATAFORMA>`; em qualquer outro, 404. No endereço do console, as rotas de loja também respondem 404 | O console não é de nenhuma loja |
+| CO-T66 | Cookie `comanda_console`: HttpOnly, SameSite=Strict, 12 h, Secure no HTTPS; mudanças conferem o Origin. `GuardaDoConsole` só aceita a sessão completa | Acesso mais poderoso, sessão mais restrita |
+| CO-T67 | Sem `CHAVE_DO_CONSOLE`, o console fica desligado (503) e a API sobe normalmente | Quem não usa o console não precisa da chave |
+| CO-T68 | Migração `0013`: `tenant.contratante`, `conta_provedor` e `sessao_provedor` | — |
+| CO-T69 | QR do app com a biblioteca `qrcode-generator` 2.0.4 (MIT, sem dependências), como imagem; a chave também aparece em blocos de 4 | Ler pelo celular; sem câmera, digitar |
+| CO-T70 | Ambiente local: a carga inicial cria o provedor do `.env` (`PROVEDOR_INICIAL_EMAIL`, `_SENHA` e `_SEGREDO`) já com o app ligado; o teste de navegador calcula o código pelo segredo | Entrar no console local e testar sem celular |
+
+### 20.5 Erros encontrados e os testes de regressão
+
+| Erro | Como apareceu | Teste que o reproduz | Correção |
+|---|---|---|---|
+| Na lista do console, a marca da loja suspensa (borda à esquerda) empurrava o texto da linha 3 px | Captura de tela | `console.e2e.ts`, que confere onde começa o nome em cada linha | Sombra interna no lugar da borda |
+
+### 20.6 Verificado
+
+- **HTTP:**
+  - o console no endereço da loja dá 404;
+  - sem login, 401;
+  - sem o código do app, "E-mail, senha ou código incorretos.";
+  - com o código, a sessão abre, com SameSite=Strict;
+  - rota de loja no endereço do console dá 404.
+- **Terminal:** `provedor.js criar` gerou a conta; a senha temporária saiu só no terminal.
+- **Navegador (`console.e2e.ts`):**
+  - sem o código, o login é recusado; com o código, entra;
+  - a lista mostra a Forneria;
+  - a loja nova é criada com o endereço sugerido;
+  - o acesso do gestor sai com o endereço do painel;
+  - o gestor entra no painel da loja nova, troca a senha e chega à fila com o nome da loja;
+  - a loja é suspensa, e "Reativar loja" aparece.
+- **Primeiro acesso:** com um provedor criado pelo terminal (e apagado depois), a tela de configuração mostrou o QR e a chave em blocos.
+
+Total: 231 testes de unidade e 44 de integração na API, mais 41 no web e 14 de navegador.
+
+### 20.7 Pendências
+
+| Pendência | Quando |
+|---|---|
+| Configurações da loja pelo gestor (UC10): horário, bairros e taxas, pedido mínimo, tempo de preparo, fechar na hora | ✅ Feito em 26/11/2026 (§21) |
+| A suspensão leva até 1 minuto para valer (o resolvedor guarda o endereço por 60 s) | Aceito; rever se incomodar |
+| Limite de tentativas por endereço de rede, no console e no painel | Antes de abrir para a internet |
+| Marca da loja (logo, cores, UC21) | Ciclo 2 |
+| As lojas criadas pelos testes de navegador ficam no banco local (suspensas) | Limpeza local quando necessário |
+
+## 21. UC10 — configurações da loja (26/11/2026)
+
+O gestor passa a configurar a loja pelo painel, sem carga pelo terminal. Decisões do dono do produto em 26/11/2026:
+- **pausar com volta sozinha:** 30 min, 1 h, 2 h ou até o próximo turno. A loja reabre sozinha no fim (ninguém esquece a loja fechada) e dá para reabrir antes. O site mostra "Pausada · volta às 20:30";
+- **pedido mínimo:** um só para a loja;
+- **tempo prometido:** o preparo mais o tempo até o bairro (ex.: 40 + 15 = 55 min, RF-22). Na retirada, só o preparo.
+
+### 21.1 O que roda
+
+| Tela | O que faz |
+|---|---|
+| **PN-09 · Loja** (`/painel/loja`) | **Pedidos agora:** a situação (aberta, pausada ou fechada), os botões de pausa e "Reabrir agora". **Horário:** os sete dias, de segunda a domingo, com um ou mais turnos por dia, "+ Turno", "Tirar" e "Repetir em todos". **Pedido mínimo e preparo.** **Bairros atendidos:** taxa, tempo até lá, "Editar", "Parar de atender" e "Voltar a atender", e o formulário para adicionar |
+| Barra do painel | Aba "Loja" para o gestor (tudo) e para o balcão (só "Pedidos agora") |
+| LJ-01 (cabeçalho) | A faixa de tempo pelos bairros: "50–65 min" |
+| LJ-03 (sacola) | Com o bairro escolhido: "Chega em cerca de 55 min." Sem tempo de bairro: "Fica pronto em cerca de 40 min, mais o caminho até você." Só os bairros atendidos aparecem |
+| LJ-04 (pedido confirmado) | O mesmo texto, com o tempo gravado no pedido |
+
+### 21.2 Regras no domínio
+
+| Regra | Onde | Teste |
+|---|---|---|
+| Pausa de 1 a 720 minutos ou até o próximo início de turno; acaba sozinha; "Reabrir agora" desfaz | `Loja.pausar`, `pausarAteOProximoTurno`, `retomar` | `configuracoes-da-loja.test.ts` |
+| Situação com a pausa: dentro do horário, "Pausada · volta às 20:30" (ou "amanhã às", ou o dia da semana). A volta é o fim da pausa; se a loja estiver fechada nesse momento, é a abertura seguinte. Fora do horário, a pausa só aparece se passar da próxima abertura | `Loja.situacao`, `quandoNaLoja` | `configuracoes-da-loja.test.ts` |
+| Pausada, o site é recusado; o balcão lança depois do aviso "A loja está fechada agora (volta às 20:30). Lançar mesmo assim?" | `Loja.confirmar` | `configuracoes-da-loja.test.ts` |
+| Tempo prometido: preparo + tempo do bairro; na retirada, o preparo | `Loja.tempoEstimado` | `configuracoes-da-loja.test.ts` |
+| Bairro: nome único (também contra um bairro parado), taxa não negativa, tempo de 0 a 180 min; alterar; parar de atender e voltar | `Loja.cadastrarZona`, `alterarZona`, `pararDeAtender`, `voltarAAtender`, `ZonaDeEntrega` | `configuracoes-da-loja.test.ts` |
+| Bairro parado fora da sacola e da confirmação | `Loja.zonaQueAtende`, `Loja.confirmar` | `configuracoes-da-loja.test.ts` |
+| Preparo de 5 a 180 minutos | `Loja.definirRegrasDeEntrega` | `configuracoes-da-loja.test.ts` |
+| Horário montado pela tela, dia a dia; turnos que se sobrepõem são recusados, no mesmo dia ou quando o turno da noite invade o dia seguinte | `HorarioDeFuncionamento.dosDias`, `porDia` | `configuracoes-da-loja.test.ts` |
+| Próxima abertura depois de agora | `HorarioDeFuncionamento.proximaAbertura` | `configuracoes-da-loja.test.ts` |
+| Ações novas: `loja` (configurar, só o gestor) e `loja.pausar` (gestor e balcão) | `permissoes.ts` | `permissoes.test.ts` |
+
+Durante o TDD, a regra da pausa fora do horário mudou. O primeiro teste esperava "Pausada · volta às 18:00" às 17h, com a loja fechada pelo horário e a pausa acabando na abertura. A regra ficou assim: nesse caso, vale o texto de sempre ("Fechada · abre hoje às 18:00"), porque a pausa não muda nada. Dois casos ganharam teste próprio:
+- a pausa que passa do fim do turno volta na abertura seguinte;
+- a pausa que passa da abertura avisa a hora da volta.
+
+### 21.3 Mudanças em relação ao projeto
+
+| # | Mudança | Motivo |
+|---|---|---|
+| CO-D75 | **A pausa é estado da Loja** (`pausadaAte`), com fim marcado, no lugar do "fechamento manual" do UC10 original | Decisão de 26/11/2026: ninguém esquece a loja fechada |
+| CO-D76 | **`ZonaDeEntrega` ganha o tempo até o bairro e a marca de atendida.** Parar de atender não apaga o bairro | Os pedidos antigos apontam para o bairro (chave estrangeira) |
+| CO-D77 | **O tempo prometido soma o bairro** (RF-22 completo na entrega). A visão do pedido diz se o tempo já inclui o caminho (`tempoIncluiCaminho`), para a tela escolher entre "Chega em" e "mais o caminho" | Decisão de 26/11/2026 |
+| CO-D78 | **O balcão também pausa e reabre** (ação `loja.pausar`); configurar é do gestor (ação `loja`) | A correria acontece no balcão. Escolha feita na construção, a confirmar com o dono do produto (§21.7) |
+| CO-D79 | **`ControladorDaLoja`** no módulo Pedidos, separado do `ControladorDePedidos`, no mesmo repositório | A Loja é agregado do Pedidos; o UC10 tem controlador próprio, como o Larman indica por caso de uso |
+
+### 21.4 Decisões técnicas
+
+| # | Decisão | Motivo |
+|---|---|---|
+| CO-T71 | Migração `0014`: `zona_entrega.tempo_deslocamento_min` (0 a 180) e `ativa`; `loja.pausada_ate`; o preparo passa a ter faixa de 5 a 180 no banco | — |
+| CO-T72 | Rotas em `/api/painel/loja`:<br>• `GET`;<br>• `PUT horario` e `PUT regras`;<br>• `POST bairros`, `PUT bairros/:id` e `PUT bairros/:id/atendimento`;<br>• `POST pausa` e `DELETE pausa`.<br>Cada mudança devolve as configurações inteiras | A tela redesenha sem outra ida ao servidor |
+| CO-T73 | O campo de hora do navegador não tem 24:00: a tela mostra 00:00 e devolve 24:00 (`horarioParaATela`, `horarioParaOServidor`) | O horário carregado da Forneria (10:00 às 24:00) aparecia com o fim vazio |
+| CO-T74 | O cabeçalho do site mostra a faixa de tempo pelos bairros (`faixaDoTempo`) | O cliente vê de quanto a quanto, antes de escolher o bairro |
+| CO-T75 | `data-pedido` com o id na linha da fila, no pronto do KDS e na folha de envio ao entregador | Os testes de navegador acham o pedido pelo id (§21.5) |
+
+### 21.5 Erros encontrados e os testes de regressão
+
+| Erro | Como apareceu | Teste que o reproduz | Correção |
+|---|---|---|---|
+| Os testes de navegador achavam o pedido pelo número. "#1" pegava também o #10 a #19, e a fila mostra pedidos em aberto de outros dias com o mesmo número | A numeração do dia no banco local passou de 10 em 26/11/2026, e 5 testes caíram por "strict mode violation" | `entrega.e2e.ts` e `ponto.e2e.ts`, que caíam do mesmo jeito | `seletorDoPedido` pelo id (`data-pedido`, CO-T75) |
+| O teste do balcão esperava as abas "Fila" e "Novo pedido" | A aba "Loja" do balcão (CO-D78) | `login.e2e.ts`, que agora também confere que o balcão vê só a pausa e recebe 403 ao mudar as regras | Teste atualizado com a regra nova |
+
+### 21.6 Verificado
+
+- **Integração (`configuracoes-da-loja.integracao.test.ts`), no PostgreSQL:**
+  - a loja nasce sem horário e sem bairros;
+  - o horário com dois turnos no sábado volta como foi gravado;
+  - turnos sobrepostos são recusados;
+  - bairro com taxa e tempo; nome repetido recusado;
+  - o bairro parado some da vitrine e volta;
+  - a pausa fecha a vitrine com a hora da volta, e "reabrir" devolve a loja;
+  - a pausa até o próximo turno grava a abertura seguinte.
+- **Navegador (`loja.e2e.ts`):**
+  - "Pausar 30 min", e o site mostra "Pausada · volta às …";
+  - "Reabrir agora", e o site volta a "Aberto agora";
+  - bairro adicionado e editado, com a vitrine trazendo a taxa e o tempo;
+  - as colunas dos bairros alinhadas;
+  - "Parar de atender" tira o bairro da vitrine;
+  - os campos de hora preenchidos, inclusive o fim à meia-noite;
+  - no celular (390 px), a página não rola de lado.
+- **Capturas de tela** no computador e no celular conferidas.
+
+Total: 245 testes de unidade e 48 de integração na API, mais 49 no web e 18 de navegador.
+
+### 21.7 Pendências
+
+| Pendência | Quando |
+|---|---|
+| Confirmar com o dono do produto se o balcão pausa (CO-D78) | Próxima conversa |
+| A tela do cliente já aberta só vê a pausa ao recarregar; na confirmação, o servidor recusa | Aceito; tempo real para o site, se incomodar |
+| Pedido antigo: a marca "já inclui o caminho" usa o tempo atual do bairro | Aceito; o pedido é acompanhado por poucas horas |
+| O resto do UC10 original: retirada ligada e desligada, formas de pagamento aceitas, modo de envio ao entregador (RF-77) | Ciclo 2 |
+| O "Bairro de Teste E2E" fica guardado e parado na Forneria local | Limpeza local quando necessário |
+| As pendências de §20.7 que continuam: limite por endereço de rede, suspensão em até 1 min, marca da loja (UC21) | Ver §20.7 |

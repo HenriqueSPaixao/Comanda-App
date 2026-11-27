@@ -188,6 +188,10 @@ Com o modelo white-label, há **dois níveis de cliente**, mais o provedor da pl
 | R10.2 | Gerar relatórios (vendas, mais vendidos, ticket médio, picos) | Evidente |
 | R10.3 | Exportar dados de pedidos e financeiro | **Oculta** |
 | R10.4 | Manter lista de compras/insumos recorrentes e agenda de compras | Evidente |
+| R10.5 | Registrar compras e gastos fixos e variáveis por categoria | Evidente |
+| R10.6 | Planejar o orçamento do mês e as contas a pagar, comparando planejado e realizado | Evidente |
+| R10.7 | Exibir o balanço do período (vendas, descontos, taxas, gastos e resultado) | Evidente |
+| R10.8 | Projetar as vendas a partir do histórico da loja | Evidente |
 
 ### R11 — Validação e Antifraude Leve
 | Ref# | Função | Categoria |
