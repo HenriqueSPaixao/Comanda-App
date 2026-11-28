@@ -16,5 +16,9 @@ RUN pnpm --filter @comanda/web run build
 
 FROM caddy:2-alpine
 COPY apps/web/Caddyfile /etc/caddy/Caddyfile
+# Produção (docker-compose.producao.yml): HTTPS sob demanda e a pasta dos certificados, que o
+# volume herda com o dono certo (o Caddy roda sem root, usuário 1000).
+COPY apps/web/Caddyfile.producao /etc/caddy/Caddyfile.producao
+RUN mkdir -p /dados/caddy && chown 1000:1000 /dados/caddy
 COPY --from=construcao /repo/apps/web/dist /srv
 EXPOSE 8080

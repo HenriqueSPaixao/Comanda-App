@@ -1,0 +1,4 @@
+# Scripts que rodam no servidor Linux: sempre com a quebra de linha do Linux,
+# mesmo quando o repositório é aberto no Windows (o sh não aceita CRLF).
+*.sh text eol=lf
+Caddyfile* text eol=lf

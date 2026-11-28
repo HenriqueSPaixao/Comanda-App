@@ -1,0 +1,46 @@
+# Produção (servidor do piloto): o que muda em relação ao docker-compose.yml do ambiente local.
+# Uso no servidor (roteiro no artefato 21):
+#   docker compose -f docker-compose.yml -f docker-compose.producao.yml up -d --build
+x-logs: &logs
+  # Os logs não enchem o disco: 5 arquivos de 10 MB por contêiner.
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "5"
+
+services:
+  banco:
+    restart: unless-stopped
+    logging: *logs
+
+  api:
+    restart: unless-stopped
+    logging: *logs
+    environment:
+      # Produção nunca é o ambiente local: sem Pix simulado e sem a aba Testes.
+      AMBIENTE_LOCAL: "false"
+      PAINEL_SEM_LOGIN: "false"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/saude"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  web:
+    restart: unless-stopped
+    logging: *logs
+    command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile.producao", "--adapter", "caddyfile"]
+    environment:
+      # Os certificados ficam num volume: reiniciar não pede outro ao Let's Encrypt.
+      XDG_DATA_HOME: /dados/caddy
+      XDG_CONFIG_HOME: /tmp/caddy-config
+      EMAIL_DOS_CERTIFICADOS: ${EMAIL_DOS_CERTIFICADOS:?defina EMAIL_DOS_CERTIFICADOS no .env}
+    ports: !override
+      - "80:8080"
+      - "443:8443"
+    volumes:
+      - fotos-da-loja:/srv/fotos-da-loja:ro
+      - certificados:/dados/caddy
+
+volumes:
+  certificados:
