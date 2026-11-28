@@ -116,7 +116,7 @@ Formato do §16.4: cabeçalho, figura das telas e sequência típica dos eventos
 
 ![PN-01](diagramas/TELA-PN-01.png) ![PN-02](diagramas/TELA-PN-02.png)
 
-*Widgets* — **PN-01:** A lista de categorias · B itens da categoria escolhida · C chave *Esgotado hoje* de cada item · D botão *Editar* · E botão *+ Novo item* · F botão *+ Nova categoria*. **PN-02:** A nome · B descrição · C categoria · D faixa de tamanhos (ou o preço, para item sem tamanho) · E foto · F opções admitidas: se pode ser meio a meio, bordas e extras · G mensagem de validação · H *Salvar* · I *Cancelar*. *(Revisado na construção, 16/11: o tamanho vem de uma faixa do catálogo.)*
+*Widgets* — **PN-01:** A lista de categorias · B itens da categoria escolhida · C chave *Esgotado hoje* de cada item · D botão *Editar* · E botão *+ Novo item* · F botão *+ Nova categoria*. **PN-02:** A nome · B descrição · C categoria · D faixa de tamanhos (ou o preço, para item sem tamanho) · E foto · F opções admitidas: se pode ser meio a meio, bordas e extras · G mensagem de validação · H *Salvar* · I *Cancelar*. *(Revisado na construção, 16/11: o tamanho vem de uma faixa do catálogo. Em 27/11, com a tela: mudar a categoria leva o item junto, a foto é reduzida no aparelho e enviada ao servidor, e PN-01 ganhou "Nova categoria" e "Renomear categoria"; [20 §25](20-construcao-dominio.md).)*
 
 | Ação do ator | Resposta do sistema |
 |---|---|
@@ -192,7 +192,9 @@ Telas: LJ-03 e LJ-04, na seção 4.3.
 **Sequências alternativas**
 - *Linha 1:* Dinheiro → G pede o troco; o pagamento fica pendente de recebimento e o pedido vai direto para a cozinha. A baixa acontece na entrega (UC17).
 - *Linha 6:* webhook repetido → nada muda (idempotência, CO-03).
-- *Linha 6:* o webhook não chega → D continua "Aguardando pagamento" e o pedido não entra na fila. O aviso ao operador por prazo vencido ainda não está desenhado; ver [16 §9](16-diagramas-colaboracao.md).
+- *Linha 6:* o webhook não chega → D continua "Aguardando pagamento" e o pedido não entra na fila. A conferência periódica pergunta ao gateway de minuto em minuto e aprova o Pix pago (26/11/2026, [20 §22](20-construcao-dominio.md)).
+- *Linha 6:* o Pix vence sem pagamento → o pedido é cancelado sozinho; LJ-04 mostra o selo "Pix expirado", "O Pix expirou" e o botão "Fazer o pedido de novo", que abre LJ-03 com o carrinho novo (`refazerPedido`).
+- *Linha 6:* o Pix entra com outro valor → LJ-04 mostra "Pagamento em conferência"; em PN-03 o pedido fica em vermelho, com o valor que entrou, e o gestor toca em "Liberar para a cozinha" depois de conferir no gateway (`liberarPixDivergente`).
 - *Regra:* um comprovante enviado pelo cliente nunca aprova um Pix automático.
 
 ### 4.5 UC16 — Acompanhar Produção, KDS (versão 1)
@@ -379,6 +381,10 @@ Decisões do dono do produto em 26/11/2026 (SRS §3.2.1.9): pausar com volta soz
 |---|---|---|
 | PN-09 | Tela nova "Loja" (`/painel/loja`). **Pedidos agora:** situação, pausar por 30 min, 1 hora, 2 horas ou até o próximo turno, e "Reabrir agora". **Horário** por dia, com turnos. **Pedido mínimo e preparo.** **Bairros atendidos:** taxa, tempo até lá, editar, parar e voltar a atender | ✅ 26/11 |
 | Barra do painel | Aba "Loja": o gestor vê tudo; o balcão, só "Pedidos agora" | ✅ 26/11 |
+| PN-03 | "Cancelar pedido" (UC08): motivo com atalhos, escolha da devolução com o dinheiro dentro e o combinado na compensação; o cancelado mostra quem, quando e o destino do dinheiro ([20 §27](20-construcao-dominio.md)) | ✅ 27/11 |
+| PN-10 | Tela nova "Fechamento" (`/painel/fechamento`, só o gestor): vendas por forma e por canal, em aberto, acerto com cada entregador, caixa, cancelados e Pix expirados; imprimível ([20 §27](20-construcao-dominio.md)) | ✅ 27/11 |
+| LJ-04 | Telefone da loja para mudar ou desistir; cancelado pela loja, o aviso com o destino do dinheiro | ✅ 27/11 |
+| EN-01 | Entrega de pedido cancelado: aviso para não entregar | ✅ 27/11 |
 | LJ-01 | Cabeçalho com a faixa de tempo pelos bairros ("50–65 min"); pausada, "Fechado" com "Pausada · volta às 20:30" | ✅ 26/11 |
 | LJ-03 | "Chega em cerca de 55 min." com o bairro escolhido; só os bairros atendidos | ✅ 26/11 |
 | LJ-04 | O tempo do pedido com o caminho, quando o bairro tem tempo | ✅ 26/11 |

@@ -140,7 +140,7 @@ A fase é provisória. Ela depende de quais recursos da Bigdim a Forneria usa de
 | RF-49 | Personalizar as mensagens de status | R6.7 | UC03, UC10 | Fase 2 |
 | RF-50 | Suportar consumo no local e gerar QR Code do cardápio | R4.4, R4.6 | UC01, UC10 | Fase 2 |
 | RF-51 | Calcular taxa por cidade ou por distância (km) | R4.5 | UC01 | Fase 2 |
-| RF-52 | Gerar relatório de acerto com os entregadores | R8.9, R8.11 | UC14 | MVP |
+| RF-52 | Gerar relatório de acerto com os entregadores (feito em 27/11/2026 no fechamento do dia, PN-10: o entregador fica com a taxa de cada corrida e acerta o dinheiro e o cartão recebidos) | R8.9, R8.11 | UC14 | MVP |
 | RF-53 | Denunciar cliente fraudador com alerta compartilhado entre lojas, sem expor dados pessoais | R11.4 | UC13 | Fase 2 |
 | RF-54 | Integrar Pixel do Facebook e Google Ads | R12.5 | UC10 | Fase 2 |
 | RF-55 | Disparar campanhas no WhatsApp para públicos segmentados, com agendamento, executadas no servidor | R14.1–R14.3, R14.7 | — | Fase 2 |
@@ -413,7 +413,7 @@ Decisões de 26/11/2026, do dono do produto. Completam o RF-22 e o RF-29 e cobre
 **Regras**
 
 1. **Pausar pedidos.** Por 30 minutos, 1 hora, 2 horas ou até o próximo turno do horário. No fim, a loja reabre sozinha; dá para reabrir antes. O site mostra "Pausada · volta às 20:30" e recusa pedidos; o balcão ainda lança, depois do aviso.
-2. **Quem pausa.** O gestor e o balcão. Configurar o resto é só do gestor. *(Escolha da construção, a confirmar.)*
+2. **Quem pausa.** O gestor e o balcão. Configurar o resto é só do gestor. *(Confirmado pelo dono do produto em 26/11/2026.)*
 3. **Horário.** Por dia da semana, com um ou mais turnos; o turno que passa da meia-noite conta no dia em que abre. Turnos que se sobrepõem são recusados. Sem horário cadastrado, a loja recebe a qualquer hora.
 4. **Pedido mínimo.** Um só para a loja, só na entrega; 0 é sem mínimo.
 5. **Tempo prometido.** O tempo de preparo (5 a 180 min) mais o tempo até o bairro (0 a 180 min). Ex.: 40 + 15 = 55 min. Na retirada, só o preparo. O cabeçalho mostra a faixa, do bairro mais perto ao mais longe.
@@ -658,7 +658,9 @@ UC20 ..> UC21 : <<include>>
 - **Cursos alternativos:**
   - *Linha 1:* pagamento na entrega (dinheiro) → registrar como pendente de recebimento; sinalizar flag de risco (ver UC13); confirmar na baixa (UC17).
   - *Linha 1:* cartão na entrega (crédito ou débito) → igual ao dinheiro, sem troco; a mensagem do entregador diz para levar a maquininha (§3.2.1.6).
-  - *Linha 4:* webhook não recebido no prazo → manter pendente, não liberar produção, notificar o operador.
+  - *Linha 4:* webhook não recebido no prazo → manter pendente e não liberar produção. A cada minuto o sistema confere no gateway os Pix pendentes: pago, aprova como o webhook faria (decisão de 26/11/2026).
+  - *Linha 4:* o Pix vence (30 min) sem pagamento → o sistema confere no gateway, cancela o pedido sozinho (a cozinha não o viu) e mostra ao cliente "Fazer o pedido de novo", que volta a sacola com os mesmos itens e dados (decisão de 26/11/2026).
+  - *Linha 4:* o Pix entra com valor diferente do pedido → o pedido não vai à cozinha; a fila do painel avisa em vermelho, com o valor que entrou, e só o gestor libera, depois de conferir no gateway; fica registrado quem liberou (decisão de 26/11/2026).
   - *Linha 1:* Pix manual (chave da loja) → exibir a chave e o QR da loja com botão de copiar; o cliente anexa o comprovante no próprio pedido; o pagamento fica *Aguardando conferência* e o pedido não entra em produção até a loja confirmar no painel (UC07). Comprovante ausente ou divergente → a loja recusa com motivo (RF-17).
   - *Pix automático:* o comprovante enviado pelo cliente **nunca** substitui o webhook (regra de negócio).
 
@@ -821,6 +823,12 @@ UC20 ..> UC21 : <<include>>
 - **Cursos alternativos:**
   - *Linha 4:* pagamento online já confirmado → iniciar estorno via gateway.
   - *Linha 2:* pedido já saiu para entrega → não permitir cancelamento (tratar como insucesso em UC17).
+- **Regras da construção (decisões de 27/11/2026):**
+  1. Cancelam o gestor e o balcão, com o motivo obrigatório; fica registrado quem e quando.
+  2. Com o dinheiro já dentro, o lojista escolhe na hora: no Pix pelo app, **estornar** (pelo gateway; recusado, a loja devolve à mão) ou **compensar** o cliente, escrevendo o que foi combinado; no Pix na chave da loja, **devolver à mão** ou compensar. Sem dinheiro dentro (Pix ainda não pago, dinheiro ou cartão na entrega), a cobrança só deixa de valer.
+  3. A cozinha tira a comanda na hora, e a entrega aberta fecha avisando o entregador.
+  4. O cliente não cancela pelo site: o pedido mostra o telefone da loja. Cancelado, ele vê o que acontece com o dinheiro, nunca o motivo interno.
+  5. Pix pago depois do cancelamento volta pelo estorno, sozinho.
 
 #### UC10 — Configurar Loja
 - **Atores:** Gestor (iniciador); Operador (só a pausa, linha 5).

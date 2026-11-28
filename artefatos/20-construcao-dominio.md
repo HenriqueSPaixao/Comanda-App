@@ -12,10 +12,10 @@ O livro divide a fase Construir de um ciclo em seis atividades, cuja "ordem e pa
 |---|---|:--:|
 | 1 | Implementar definições de classes e interfaces | ✅ camada de domínio dos 6 módulos |
 | 2 | Implementar métodos | ✅ camada de domínio |
-| 3 | Implementar janelas | 🟡 LJ-01 a LJ-04, PN-00 a PN-08, KD-01, EN-01 e o console (CP-01 e CP-02) rodando (§8 a §20); falta a configuração da loja (UC10) |
+| 3 | Implementar janelas | 🟡 LJ-01 a LJ-04, PN-00 a PN-08, KD-01, EN-01 PN-09 (configurações da loja), o console (CP-01 e CP-02) e a LJ-04 com o Pix expirado e o divergente rodando (§8 a §22) |
 | 4 | Implementar relatórios | — não há relatórios no Ciclo 1 |
 | 5 | Implementar o esquema do banco | ✅ migração 0001, aplicada na subida do container (§8) |
-| 6 | Escrever código de teste | ✅ 245 testes de unidade e de fronteira, 48 de integração com o banco, 49 do web e 18 de navegador (26/11); teste antes do código e teste de regressão para todo erro (§16.1) |
+| 6 | Escrever código de teste | ✅ 315 testes de unidade e de fronteira, 56 de integração com o banco, 64 do web e 32 de navegador (28/11); teste antes do código e teste de regressão para todo erro (§16.1) |
 
 Como no cap. 24, este passo programa **só a camada de domínio**: as classes que representam o negócio, sem banco, HTTP ou telas.
 
@@ -215,10 +215,10 @@ Decisão do dono do produto (17/11/2026): construir o Ciclo 1 **um caso de uso d
 | ~~Horário e "aberto/fechado" no cabeçalho da loja~~ | ✅ Feito na rodada 2 (§9) |
 | Tamanhos e preços das pizzas doces: entraram com preço único | **Confirmar com a Forneria** |
 | Nota das seções de pizza ("Todas com mussarela, molho e orégano, salvo indicação"): o modelo não tem nota por categoria | Quando a Forneria pedir; é um atributo novo em `CategoriaDeCardapio` |
-| Tela PN-02 (editar item e categoria): a API já existe, a tela não | Junto com a configuração da loja (UC10, Ciclo 2) ou antes, se a Forneria precisar |
-| **Fotos** (18/11): só 4 itens têm foto, que são recortes de baixa resolução do Instagram da loja. Guadalupe, Sertaneja e Nutella com M&M seguem o README do design system; a foto de milho, cebola e azeitona (sabor não identificado) foi para a Portuguesa. Por decisão do dono do produto, as pizzas sem foto própria **repetem a mais parecida, provisoriamente** (Calabresa, Camarão, Marguerita e KitKat). Os refrigerantes 2 L (Coca-Cola e Guaraná Antarctica) ganharam fotos de produto enviadas pelo dono do produto em 19/11. Entram pela carga inicial (`ItemDeCardapio.definirFoto`), sem trocar foto já definida | **Confirmar com a Forneria** e pedir as fotos originais; o envio de fotos pelo painel vem com a PN-02 |
+| ~~Tela PN-02 (editar item e categoria): a API já existe, a tela não~~ | ✅ 27/11/2026, com o envio de fotos (§25) |
+| **Fotos** (18/11): só 4 itens têm foto, que são recortes de baixa resolução do Instagram da loja. Guadalupe, Sertaneja e Nutella com M&M seguem o README do design system; a foto de milho, cebola e azeitona (sabor não identificado) foi para a Portuguesa. Por decisão do dono do produto, as pizzas sem foto própria **repetem a mais parecida, provisoriamente** (Calabresa, Camarão, Marguerita e KitKat). Os refrigerantes 2 L (Coca-Cola e Guaraná Antarctica) ganharam fotos de produto enviadas pelo dono do produto em 19/11. Entram pela carga inicial (`ItemDeCardapio.definirFoto`), sem trocar foto já definida | **Confirmar com a Forneria** e pedir as fotos originais; o envio de fotos pelo painel existe desde 27/11/2026 (PN-02, §25) |
 | Capa (forno) e logo da loja no cabeçalho: os arquivos já estão no design system | Com a marca do restaurante (UC21, Ciclo 2) ou antes, se o dono do produto pedir |
-| Manifesto e funcionamento offline da PWA | Antes do piloto |
+| ~~Manifesto e funcionamento offline da PWA~~ | ✅ Site instalável e aviso sem internet (27/11/2026, §24) |
 | CNPJ e domínio da carga inicial são fictícios | Trocar no cadastro real (rodada 6) |
 
 ## 9. Rodada 2 — pedido de ponta a ponta (18/11/2026)
@@ -286,7 +286,7 @@ Total: 86 testes de unidade (2 da capa e do logo) e 9 de integração.
 | ~~Pix de verdade (Mercado Pago), QR code e confirmação pelo webhook~~ | ✅ Rodada 3 (§10); falta o teste no sandbox |
 | O pedido confirmado ainda não aparece na cozinha | Distribuidor feito na rodada 3 (§10); a cozinha é a rodada 4 |
 | Se o carrinho muda durante a confirmação (outra aba), o pagamento já criado fica com o valor antigo e a nova tentativa recebe `COBRANCA_DIVERGENTE` | Raro; continua aberto (§10) |
-| Quem tem o link do pedido vê nome, telefone e endereço (não há login de cliente no Ciclo 1) | Rever na rodada 6, com o login |
+| ~~Quem tem o link do pedido vê nome, telefone e endereço (não há login de cliente no Ciclo 1)~~ | ✅ Com o pedido terminado (ou 12 h depois), o link esconde os dados (27/11/2026, §23) |
 | A capa e as fotos são recortes do Instagram em ~350 px e ficam borradas em tela grande | **Pedir à Forneria** as fotos originais |
 | Requisitos novos de 18/11: combos, promoções, busca e etiquetas (RF-81 a RF-83); ponto de entrega (RF-78 a RF-80); cartão na entrega (RF-84) | Cardápio depois da rodada 3; ponto e cartão na rodada 5 |
 
@@ -357,10 +357,10 @@ Total: 94 testes de unidade e 10 de integração.
 |---|---|
 | ~~Testar com o Mercado Pago de verdade (ambiente de teste)~~ | ✅ Feito em 20/11 (abaixo) |
 | O Mercado Pago exige e-mail do pagador, e o Ciclo 1 não pede e-mail ao cliente. No teste foi `test_payer@example.com`; em produção vai o e-mail da loja (`MERCADO_PAGO_EMAIL_DO_PAGADOR`) | Confirmar ao ativar a produção |
-| **Aviso perdido:** se o servidor está fora do ar quando o Mercado Pago avisa, o pedido espera a próxima tentativa dele (a cada 15 min). Aconteceu no teste com o pedido nº 2, criado com o túnel fechado | Conciliação: de tempos em tempos, consultar no gateway os Pix pendentes; junto com o aviso ao operador do UC04 |
-| O Pix expira em 30 min, mas o pedido continua "Aguardando pagamento" | Tratar a expiração (cancelar ou gerar outro Pix) junto com o aviso ao operador do UC04 |
-| Pix pago com valor diferente do pedido só vai para o log | Aviso no painel, com o UC04 |
-| Evento que esgota as 10 tentativas fica parado na outbox, só com erro no log | Tela de eventos com falha, junto com o painel |
+| ~~**Aviso perdido:** se o servidor está fora do ar quando o Mercado Pago avisa, o pedido espera a próxima tentativa dele (a cada 15 min). Aconteceu no teste com o pedido nº 2, criado com o túnel fechado~~ | ✅ Conferência periódica dos Pix em 26/11/2026 (§22) |
+| ~~O Pix expira em 30 min, mas o pedido continua "Aguardando pagamento"~~ | ✅ O pedido é cancelado sozinho, e o cliente refaz com um toque (§22) |
+| ~~Pix pago com valor diferente do pedido só vai para o log~~ | ✅ Aviso em vermelho na fila; o gestor libera (§22) |
+| ~~Evento que esgota as 10 tentativas fica parado na outbox, só com erro no log~~ | ✅ Mensagens com falha no console (27/11/2026, §24) |
 | Carrinho que muda durante a confirmação (outra aba) recebe `COBRANCA_DIVERGENTE` | Continua aberto; é raro |
 | ~~A LJ-04 com o botão "Simular pagamento" não foi conferida no navegador~~ | ✅ Conferida em 20/11 (Chrome sem janela, 412 px): o pedido foi de "Aguardando pagamento" para "Pedido confirmado" pelo distribuidor do app, sem erro no console |
 
@@ -1061,9 +1061,9 @@ Total: 209 testes de unidade e 38 de integração na API, mais 37 no web e 13 de
 |---|---|
 | Console do provedor: cadastrar restaurante e o gestor dele (UC20, CP-01 e CP-02), e gerar senha nova se o único gestor esquecer | ✅ Feito em 25/11 (§20) |
 | Permissões ação por ação e o registro de quem alterou o quê (RF-74 completo) | Ciclo 2 |
-| Limite de tentativas de login por endereço de rede (hoje o bloqueio é por conta) | Antes de abrir para a internet |
+| ~~Limite de tentativas de login por endereço de rede (hoje o bloqueio é por conta)~~ | ✅ 27/11/2026 (§23) |
 | Login do cliente (código por WhatsApp ou e-mail) | Depois, por decisão de 25/11/2026 |
-| A aba Testes aparece para o gestor também fora do ambiente local (a API responde 404) | Junto com o console |
+| ~~A aba Testes aparece para o gestor também fora do ambiente local (a API responde 404)~~ | ✅ 27/11/2026 (§23) |
 
 ## 20. Rodada 6, parte 2 — console do provedor (25/11/2026)
 
@@ -1152,7 +1152,7 @@ Total: 231 testes de unidade e 44 de integração na API, mais 41 no web e 14 de
 |---|---|
 | Configurações da loja pelo gestor (UC10): horário, bairros e taxas, pedido mínimo, tempo de preparo, fechar na hora | ✅ Feito em 26/11/2026 (§21) |
 | A suspensão leva até 1 minuto para valer (o resolvedor guarda o endereço por 60 s) | Aceito; rever se incomodar |
-| Limite de tentativas por endereço de rede, no console e no painel | Antes de abrir para a internet |
+| ~~Limite de tentativas por endereço de rede, no console e no painel~~ | ✅ 27/11/2026 (§23) |
 | Marca da loja (logo, cores, UC21) | Ciclo 2 |
 | As lojas criadas pelos testes de navegador ficam no banco local (suspensas) | Limpeza local quando necessário |
 
@@ -1199,7 +1199,7 @@ Durante o TDD, a regra da pausa fora do horário mudou. O primeiro teste esperav
 | CO-D75 | **A pausa é estado da Loja** (`pausadaAte`), com fim marcado, no lugar do "fechamento manual" do UC10 original | Decisão de 26/11/2026: ninguém esquece a loja fechada |
 | CO-D76 | **`ZonaDeEntrega` ganha o tempo até o bairro e a marca de atendida.** Parar de atender não apaga o bairro | Os pedidos antigos apontam para o bairro (chave estrangeira) |
 | CO-D77 | **O tempo prometido soma o bairro** (RF-22 completo na entrega). A visão do pedido diz se o tempo já inclui o caminho (`tempoIncluiCaminho`), para a tela escolher entre "Chega em" e "mais o caminho" | Decisão de 26/11/2026 |
-| CO-D78 | **O balcão também pausa e reabre** (ação `loja.pausar`); configurar é do gestor (ação `loja`) | A correria acontece no balcão. Escolha feita na construção, a confirmar com o dono do produto (§21.7) |
+| CO-D78 | **O balcão também pausa e reabre** (ação `loja.pausar`); configurar é do gestor (ação `loja`) | A correria acontece no balcão. Escolha feita na construção e confirmada pelo dono do produto em 26/11/2026 |
 | CO-D79 | **`ControladorDaLoja`** no módulo Pedidos, separado do `ControladorDePedidos`, no mesmo repositório | A Loja é agregado do Pedidos; o UC10 tem controlador próprio, como o Larman indica por caso de uso |
 
 ### 21.4 Decisões técnicas
@@ -1245,9 +1245,372 @@ Total: 245 testes de unidade e 48 de integração na API, mais 49 no web e 18 de
 
 | Pendência | Quando |
 |---|---|
-| Confirmar com o dono do produto se o balcão pausa (CO-D78) | Próxima conversa |
+| ~~Confirmar com o dono do produto se o balcão pausa (CO-D78)~~ | ✅ Confirmado em 26/11/2026: o balcão pausa e reabre |
 | A tela do cliente já aberta só vê a pausa ao recarregar; na confirmação, o servidor recusa | Aceito; tempo real para o site, se incomodar |
 | Pedido antigo: a marca "já inclui o caminho" usa o tempo atual do bairro | Aceito; o pedido é acompanhado por poucas horas |
 | O resto do UC10 original: retirada ligada e desligada, formas de pagamento aceitas, modo de envio ao entregador (RF-77) | Ciclo 2 |
 | O "Bairro de Teste E2E" fica guardado e parado na Forneria local | Limpeza local quando necessário |
 | As pendências de §20.7 que continuam: limite por endereço de rede, suspensão em até 1 min, marca da loja (UC21) | Ver §20.7 |
+
+## 22. Antes do piloto, parte 1 — o Pix que expira, o aviso perdido e o valor diferente (26 e 27/11/2026)
+
+Em 26/11/2026 o dono do produto pediu para fazer só o que falta **antes do piloto**, sem o Ciclo 2. O que depende da Forneria (bairros e horário reais, fotos originais, preços das pizzas doces, CNPJ e domínio) fica pendente. A parte 1 fecha três buracos do Pix registrados na §10. Decisões do dono do produto:
+- **Pix expirado:** o pedido é cancelado sozinho, depois de o sistema conferir no gateway que o Pix não foi pago. O cliente vê "O Pix expirou" e o botão "Fazer o pedido de novo", que volta a sacola com os mesmos itens e dados;
+- **Pix pago com valor diferente:** o pedido aparece em vermelho na fila, com o valor que entrou e o que devia entrar. Só o gestor libera para a cozinha, depois de conferir no Mercado Pago, e a liberação guarda quem foi.
+
+### 22.1 O que roda
+
+| Onde | O que faz |
+|---|---|
+| **Conferência dos Pix** (no servidor, de minuto em minuto) | Passa loja por loja e pergunta ao gateway pelos Pix pendentes há mais de 2 min. Pago: aprova, como o webhook faria (pega o aviso perdido com o servidor fora do ar). Vencido: expira o pagamento e cancela o pedido. Pago com outro valor: deixa à espera do gestor |
+| Webhook do Pix | O mesmo caminho da conferência: além de aprovar, agora expira e marca o valor diferente |
+| LJ-04 (pedido confirmado) | Pix vencido: selo "Pix expirado", "O Pix expirou" e "Fazer o pedido de novo", que leva à sacola com o carrinho novo. Pix com outro valor: selo "Pagamento em conferência" e "Recebemos um Pix com valor diferente. A loja vai conferir…" |
+| PN-03 (fila) | Pix com outro valor: "Pix com valor diferente" em destaque na lista; no detalhe, o aviso em vermelho ("entrou R$ 6,40, e o pedido é de R$ 64,00. Confira no Mercado Pago antes de liberar.") e, só para o gestor, "Liberar para a cozinha". O pedido cancelado mostra "Cancelado · o Pix expirou" em "Concluídos hoje" |
+
+### 22.2 Regras no domínio
+
+| Regra | Onde | Teste |
+|---|---|---|
+| Só o Pix pendente expira; aprovado, divergente ou já expirado não muda | `Pagamento.expirar` | `pagamento.test.ts` |
+| Pago com outro valor: "Divergente", com o valor que entrou; não aprova sozinho e não expira | `Pagamento.marcarDivergente` | `pagamento.test.ts` |
+| Só o divergente é liberado, uma vez, e guarda quem liberou | `Pagamento.liberar` | `pagamento.test.ts` |
+| O Pix vencido cancela só o pedido que espera o pagamento; o aviso atrasado de pagamento não ressuscita o pedido cancelado | `Pedido.cancelarPorPixExpirado` | `pedido.test.ts` |
+| O aviso de valor diferente fica no pedido, que continua esperando; ao ser liberado, o pedido vai à cozinha e o aviso some | `Pedido.registrarPixDivergente`, `registrarPagamentoAprovado` | `pedido.test.ts` |
+| "Fazer o pedido de novo": carrinho novo, com as linhas copiadas (preço congelado, como em todo carrinho), a entrega e o pagamento. Bairro que parou de ser atendido fica para o cliente escolher na sacola. Só vale para o pedido cancelado pelo Pix vencido | `Loja.refazerPedido`, `Pedido.copiarLinhasDe`, `LinhaDeItem.copiaParaOutroPedido` | `pedido.test.ts` |
+| Ação nova `pagamento.liberar`, só do gestor | `permissoes.ts` | `permissoes.test.ts` |
+| Gateway simulado: o Pix vence 30 min depois de criado, como no Mercado Pago, pelo instante gravado no id (UUID v7), então a conta vale depois de reiniciar o app; Pix vencido não pode mais ser pago | `GatewaySimulado`, `instanteDoId` | `gateway-pix.test.ts`, `id.test.ts` |
+| A conferência passa loja por loja, cada uma no próprio contexto (o isolamento por linha continua valendo); a falha de uma não para as outras; uma rodada por vez | `ConferenciaDosPix` | `conferencia-dos-pix.test.ts` |
+
+### 22.3 Mudanças em relação ao projeto
+
+| # | Mudança | Motivo |
+|---|---|---|
+| CO-D80 | **Pix vencido cancela o pedido sozinho** (`Pedido.cancelamento`, motivo `PixExpirado`), sem o UC08 | Decisão de 26/11/2026. A cozinha nunca viu o pedido, então não há o que desfazer |
+| CO-D81 | **Status de pagamento novo, `Divergente`**, e a liberação à mão com o nome de quem liberou (`Pagamento.liberadoPor`) | Decisão de 26/11/2026: dinheiro com valor errado não entra na cozinha sem alguém conferir |
+| CO-D82 | **Eventos novos `PagamentoExpirado` e `PagamentoDivergente`**, do Pagamentos para o Pedidos | O Pedidos continua a única fonte do status do pedido; o Pagamentos só avisa |
+| CO-D83 | **Conferência periódica dos Pix** (`ConferenciaDosPix`), como rede de segurança do webhook. O webhook e a conferência usam a mesma regra (`aplicarSituacao`) | A pendência do "aviso perdido" da §10 |
+| CO-D84 | **"Fazer o pedido de novo" copia as linhas** do pedido cancelado, sem cotar de novo no Cardápio | O combo guarda só os nomes do que o cliente escolheu, não os ids; e todo carrinho já guarda o preço congelado |
+
+### 22.4 Decisões técnicas
+
+| # | Decisão | Motivo |
+|---|---|---|
+| CO-T76 | Migração `0015`: o status `Divergente`; `pagamento.liberado_por_conta` e `liberado_por_nome`; índice parcial dos Pix pendentes; `pedido.cancelado_motivo`, `cancelado_em`, `pix_divergente_valor` e `pix_divergente_em` | — |
+| CO-T77 | A lista de lojas chega ao Pagamentos pela porta `ListaDeLojas` (token `LISTA_DE_LOJAS`), que o repositório de lojas da Plataforma implementa | Regra R1: nenhum módulo importa outro |
+| CO-T78 | Rotas novas:<br>• `POST /api/pedidos/:id/refazer` (cliente, sem login, como o resto da LJ-04);<br>• `POST /api/painel/pedidos/:id/liberar-pix` (`@Exige('pagamento.liberar')`), que grava quem liberou a partir da sessão;<br>• no ambiente local, `POST /api/pagamentos/:id/pix-simulado` aceita `valorCentavos`, e `POST …/pix-simulado/expiracao` vence o Pix na hora | Os testes de navegador simulam o Mercado Pago |
+| CO-T79 | A conferência roda de 60 em 60 s e só olha o Pix criado há mais de 2 min, em lotes de 50 por loja | O webhook costuma chegar antes; menos consultas ao gateway |
+
+### 22.5 Erros encontrados e os testes de regressão
+
+| Erro | Como apareceu | Teste que o reproduz | Correção |
+|---|---|---|---|
+| Os testes de navegador que confirmam pedido pelo site caem fora do horário da loja | A suíte rodou depois da meia-noite, com a Forneria local fechada (10h às 24h) | `confirmar` em `e2e/apoio.ts` | Com a loja fechada, o pedido entra pelo balcão, por telefone, com o aviso confirmado (UC06); o teste que precisa do site (`ponto.e2e.ts`) é pulado com o motivo |
+| O teste do console passou dos 5 s com todos os arquivos rodando juntos | O hash de senha é lento de propósito | `conta-do-provedor.test.ts`, na suíte inteira | Limite de 15 s nos testes de unidade, como na integração |
+| O teste do lançamento no celular rolava antes de o cardápio terminar de montar | Caiu na suíte inteira e passou sozinho | `painel-celular.e2e.ts` | Rola de novo até o topo sair da tela |
+
+### 22.6 Verificado
+
+- **Integração (`fluxo-do-pedido.integracao.test.ts`), no PostgreSQL:**
+  - o Pix vence: a conferência não olha antes de 2 min, expira uma vez e não repete; o pedido fica "Cancelado" com o motivo, e "fazer de novo" monta outro carrinho com os mesmos itens e o mesmo total;
+  - o Pix pago com o aviso perdido: a conferência aprova e o pedido vai à cozinha;
+  - o Pix com outro valor: "Divergente" uma vez só, o aviso na fila, o gestor libera, o pedido vai à cozinha e o nome de quem liberou fica gravado;
+  - liberar e refazer recusados fora do caso certo.
+- **Navegador (`pix.e2e.ts`):** o cliente vê "O Pix expirou" e "Fazer o pedido de novo" leva à sacola com os mesmos itens; com outro valor, o cliente vê "Pagamento em conferência", a fila mostra o aviso em vermelho e o gestor libera.
+- Na API do Docker, a conferência cancelou sozinha 3 Pix de teste antigos que tinham ficado pendentes na Forneria local.
+
+Total: 262 testes de unidade e 52 de integração na API, mais 51 no web e 20 de navegador.
+
+### 22.7 Pendências
+
+| Pendência | Quando |
+|---|---|
+| Pix divergente que a loja resolve devolvendo o dinheiro (em vez de liberar): o pedido fica em "Esperando Pix" até o cancelamento à mão | UC08, Ciclo 2 |
+| O distribuidor marca como entregue o evento que nenhum assinante conhece. Numa troca de versão com duas instâncias no ar, a antiga pode engolir um evento novo | Antes de rodar mais de uma instância |
+| O cliente não vê até que horas o Pix vale | Se fizer falta no piloto |
+| ~~Limite de login por endereço de rede, aba Testes fora do ambiente local, link do pedido que esconde os dados ao terminar~~ | ✅ §23 |
+| Tela de editar o cardápio com fotos, mensagens com falha no console, site instalável no celular e a implantação | §24 em diante |
+
+## 23. Antes do piloto, parte 2 — entrada protegida e o link do pedido (27/11/2026)
+
+Três itens pequenos do bloco antes do piloto. A decisão do link é do dono do produto (26/11/2026): **o link mostra tudo enquanto o pedido anda; entregue, cancelado ou 12 h depois de confirmado, só os itens, o total e a situação, com o telefone mascarado e o bairro.** O limite por endereço e a aba Testes seguem o padrão comum.
+
+### 23.1 O que roda
+
+| Onde | O que faz |
+|---|---|
+| Entrada da equipe, do tablet e do console | O endereço de rede que erra demais fica de fora por 15 min, com a mensagem "Muitas tentativas erradas deste endereço. Tente de novo em X min." (429). Na loja, 20 erros em 15 min; no console, 10 |
+| LJ-04 pelo link | Pedido terminado (ou 12 h depois): sem a rua, o complemento, o ponto e o telefone inteiro. A linha da entrega diz "Entrega no bairro Centro." |
+| Barra do painel | A aba Testes só aparece no ambiente local |
+
+### 23.2 Regras e testes
+
+| Regra | Onde | Teste |
+|---|---|---|
+| Tentativas erradas contadas numa janela de 15 min; o erro que chega ao máximo bloqueia por 15 min; erros fora da janela não contam; cada endereço conta sozinho; no máximo 10 mil endereços guardados (sai o mais antigo) | `LimiteDeTentativas` | `limite-de-tentativas.test.ts` |
+| Só senha ou código errado conta (`ACESSO_NEGADO`, `CODIGO_INVALIDO`); campo faltando não. Bloqueado, o pedido é recusado antes de conferir a senha, mesmo a certa | `LimitePorEndereco.proteger` | `limite-por-endereco.test.ts` |
+| O link do pedido esconde os dados pessoais ao terminar ou depois de 12 h; o carrinho em montagem mostra tudo; telefone "(31) •••••-4321"; só o primeiro nome | `paraOLinkDoCliente`, `telefoneMascarado` | `link-do-cliente.test.ts` |
+| A linha da entrega na LJ-04: a rua enquanto o pedido anda, o bairro depois | `ondeEntrega` | `situacao-do-pedido.test.ts` |
+| A aba Testes só com o ambiente local | `secoesDoPapel(papel, ambienteLocal)` | `acesso.test.ts` (regressão da pendência de 25/11) |
+
+### 23.3 Decisões técnicas
+
+| # | Decisão | Motivo |
+|---|---|---|
+| CO-T80 | O limite fica em memória, num `LimitePorEndereco` só para o app (`ModuloComum`), e completa o bloqueio por conta (5 erros, §19) | Basta com uma instância do app; com mais de uma, vai para o banco ou para um cache compartilhado |
+| CO-T81 | `trust proxy` = 1 no Express: o endereço é o que o Caddy põe no `X-Forwarded-For` | A API só recebe pelo Caddy, que não repassa o `X-Forwarded-For` que vem de fora. Com outro proxy na frente (ex.: CDN), o número muda |
+| CO-T82 | O link passa por `consultarPeloLink`; a fila do painel usa a própria lista, sem máscara | O painel precisa do telefone e do endereço para atender |
+| CO-T83 | `GET /api/sessao` diz se é o ambiente local (`ambienteLocal`) | A barra decide a aba Testes sem outra rota |
+
+### 23.4 Verificado
+
+- Unidade, integração e navegador verdes. A suíte de navegador inteira roda com o limite ligado (cada rodada erra o login umas 3 vezes, longe dos 20).
+- Navegador (`pix.e2e.ts`): o pedido cancelado pelo Pix vencido volta pelo link sem a rua, com "Cliente" e "(31) •••••-4242", e a tela mostra "Entrega no bairro Centro."
+
+Total: 272 testes de unidade e 52 de integração na API, mais 53 no web e 20 de navegador.
+
+### 23.5 Pendências
+
+| Pendência | Quando |
+|---|---|
+| Limite por endereço guardado em memória: some ao reiniciar e não vale entre instâncias | Antes de rodar mais de uma instância |
+| O link continua mostrando tudo nas primeiras 12 h a quem o receber repassado | Login do cliente (depois, decisão de 25/11/2026) |
+| ~~Mensagens com falha no console e site instalável no celular~~ | ✅ §24 |
+| ~~Tela de editar o cardápio com fotos~~ | ✅ §25 |
+| ~~A implantação~~ | ✅ Preparada e testada (§26); a subida segue o artefato 21 |
+
+## 24. Antes do piloto, parte 3 — mensagens com falha e o site instalável (27/11/2026)
+
+Dois itens que dão segurança ao piloto, sem decisão do dono do produto além do padrão comum:
+- **mensagens com falha:** o evento entre módulos que esgota as 10 tentativas aparece no console do provedor, com o último erro, e volta a ser distribuído com um toque;
+- **site instalável:** a loja do cliente, o painel e a cozinha instalam no celular como apps à parte, e a tela abre sem internet, com o aviso, em vez da página de erro do navegador.
+
+### 24.1 O que roda
+
+| Onde | O que faz |
+|---|---|
+| CP · Mensagens com falha (`console.<domínio>/mensagens`) | A lista das mensagens paradas de todas as lojas: o tipo, a loja, o módulo de origem, quando, o último erro e "Tentar de novo". A lista de lojas avisa em vermelho quando há alguma parada |
+| Distribuidor de eventos | Grava o último erro de cada tentativa que falha |
+| Loja do cliente | Instala com o nome e o ícone da loja (Forneria: o logo branco sobre o vermelho da marca); abre no cardápio |
+| Painel e cozinha | Instalam como "Painel · Forneria Guadalupe" e "Cozinha · Forneria Guadalupe", com a marca Comanda; abrem na fila e no KDS |
+| Todas as telas da loja | Sem internet, abrem do aparelho (a última versão guardada) com a faixa "Sem internet…", que some quando a conexão volta. A loja do cliente avisa que o pedido só vai com a conexão; o link do entregador, que a saída e a baixa só vão com ela |
+
+### 24.2 Regras e testes
+
+| Regra | Onde | Teste |
+|---|---|---|
+| Lista as mensagens que esgotaram as tentativas, com o último erro; "tentar de novo" zera as tentativas só da mensagem parada e acorda o laço; módulo inexistente é recusado | `DistribuidorDeEventos.mensagensComFalha`, `tentarDeNovo` | `fluxo-do-pedido.integracao.test.ts` |
+| Manifesto de cada app: nome, nome curto, início, escopo, cores do tema e ícones; a loja sem ícone usa o do Comanda | `manifestoDoApp` | `manifesto.test.ts` |
+| O ícone do app é parte da identidade da loja, com a mesma regra de endereço da capa e do logo | `Loja.definirIdentidade` | `pedido.test.ts` |
+| O service worker nunca guarda a API; a tela sai da rede e, sem ela, da última versão guardada; os arquivos do build ficam guardados para sempre (têm o hash no nome) | `public/sw.js` | `instalavel.e2e.ts` |
+
+### 24.3 Decisões técnicas
+
+| # | Decisão | Motivo |
+|---|---|---|
+| CO-T84 | Migração `0016`: `ultimo_erro` em cada outbox, que o distribuidor grava; índice das mensagens paradas | O console mostra o motivo sem abrir o log do servidor |
+| CO-T85 | Rotas do console `GET /api/console/mensagens-com-falha` e `POST …/:modulo/:id/nova-tentativa`, com a guarda do console. O console usa o distribuidor, que já lê as outbox com o papel `comanda_distribuidor`; nenhum módulo lê a tabela do outro | Regra R1 e o artefato 19, regra 5 |
+| CO-T86 | Migração `0017`: `loja.icone`; a carga inicial põe o ícone da Forneria sem mexer na capa e no logo | O ícone chegou depois da identidade |
+| CO-T87 | O manifesto sai da API (`GET /api/loja/manifesto?app=loja\|painel\|cozinha`), com o nome da loja do contexto da Plataforma | O nome e o ícone mudam de loja para loja no mesmo build |
+| CO-T88 | Ícones do Comanda copiados do design system para `apps/web/public/icones/`; o da Forneria gerado do logo branco em `public/fotos/forneria/icone-512.png` (zona segura do ícone adaptável) | O manifesto pede PNG; o ícone da loja é trocado pela marca da loja (UC21) |
+| CO-T89 | Service worker escrito à mão (`public/sw.js`), sem biblioteca; o aviso de sem internet entra uma vez, no `main.tsx`, acima de qualquer tela | Pouca coisa a guardar; nada a mais no pacote |
+
+### 24.4 Verificado
+
+- **Integração:** a mensagem parada aparece com o tipo, a loja e as tentativas; volta a ser distribuída uma vez só; a nova falha grava o erro.
+- **Navegador:**
+  - `console.e2e.ts`: a seção "Mensagens com falha" abre pela barra do console;
+  - `instalavel.e2e.ts`: o manifesto de cada app, com ícones que existem; a página liga o manifesto certo; a loja passa o próprio ícone ao iPhone; o Chrome não aponta nada que impeça instalar a loja e o painel (fora o modo anônimo do próprio teste); sem internet, o painel abre do aparelho com o aviso, que some quando a conexão volta.
+- A suíte de navegador inteira roda com o service worker ligado.
+
+Total: 277 testes de unidade e 53 de integração na API, mais 53 no web e 24 de navegador.
+
+### 24.5 Pendências
+
+| Pendência | Quando |
+|---|---|
+| Sem internet, a tela abre, mas nada novo chega e o pedido não vai: o lançamento sem internet é outra coisa (curso alternativo do UC06) | Depois do Ciclo 1 |
+| O ícone de cada loja nova é o do Comanda até a marca da loja | UC21, Ciclo 2 |
+| Mensagem parada não avisa ninguém: só aparece quando o provedor abre o console | Aviso por e-mail ou WhatsApp, se fizer falta |
+| Próximas partes: tela de editar o cardápio com fotos e a implantação | §25 em diante |
+
+## 25. Antes do piloto, parte 4 — a tela de editar o cardápio, com fotos (27/11/2026)
+
+A loja passa a mexer no próprio cardápio pelo painel, sem carga pelo terminal: categorias, itens, preços, faixas de tamanho, opções e fotos. A decisão das fotos é do dono do produto (26/11/2026): **ficam numa pasta do próprio servidor, atrás de uma interface (trocar para a nuvem depois é outro adaptador), e a foto é reduzida no navegador antes de enviar.**
+
+### 25.1 O que roda
+
+| Tela | O que faz |
+|---|---|
+| PN-01 · Cardápio | "Nova categoria" embaixo da lista de categorias; "Renomear categoria" (nome e posição) e "+ Novo item" no alto da categoria; "Editar" em cada item |
+| **PN-02 · Item do cardápio** | Nome, descrição, categoria (mudar leva o item junto), faixa de tamanhos ("Tradicionais · P 43 · M 46 · G 49") ou "Sem tamanho" com o preço, foto ("Enviar foto", "Trocar foto", "Tirar foto"), meio a meio, bordas e extras do catálogo. Sem nome ou sem preço, a mensagem diz o que falta e o cursor vai para o campo. No celular, a tela rola até o formulário |
+| Loja do cliente | O item novo, o preço e a foto aparecem na vitrine |
+
+### 25.2 Regras e testes
+
+| Regra | Onde | Teste |
+|---|---|---|
+| Editado com outra categoria, o item muda de categoria e leva o id, o esgotado, as etiquetas e a foto; dado inválido não move nada | `Cardapio.salvarItem`, `CategoriaDeCardapio.retirar` e `receber` | `cardapio.test.ts` |
+| A foto é reconhecida pelo começo do arquivo (JPEG, PNG ou WebP), não pelo nome nem pelo tipo que o navegador diz; SVG fica de fora; até 5 MB; nome novo a cada envio, na pasta da loja | `tipoDaImagem`, `FotosEmPasta` | `fotos-em-pasta.test.ts` |
+| As faixas de tamanho do catálogo, em ordem de preço; o item abre no formulário com a faixa, os adicionais e a foto dele; o que vai ao servidor (com faixa, os tamanhos dela; sem faixa, o preço); o que falta e em que campo | `faixasDeTamanhos`, `formDoItem`, `paraOServidor` | `item-do-cardapio.test.ts` |
+| A foto é reduzida no navegador a no máximo 1600 px, em WebP (JPEG onde o navegador não gera WebP) | `reduzirFoto` (`EditarItem.tsx`) | `cardapio.e2e.ts` |
+
+### 25.3 Decisões técnicas
+
+| # | Decisão | Motivo |
+|---|---|---|
+| CO-T90 | Porta `ArmazemDeFotos` e o adaptador `FotosEmPasta`; a pasta vem de `PASTA_DAS_FOTOS` (no Docker, `/dados/fotos`, um volume) | Decisão de 26/11/2026; trocar pela nuvem é outro adaptador |
+| CO-T91 | `POST /api/cardapio/fotos` recebe o próprio arquivo (`image/jpeg`, `image/png` ou `image/webp`, até 5 MB) e devolve o caminho, que vai no item ao salvar | Sem formulário multipart nem base64 (um terço maior) |
+| CO-T92 | O Caddy serve a pasta em `/fotos-da-loja/` só para leitura, com `X-Content-Type-Options: nosniff`, e foto que não existe é 404 (não cai no `index.html`) | A foto enviada nunca vira página nem script |
+| CO-T93 | A pasta das fotos nasce com o dono `node` na imagem da API | A API roda sem root (DA-04) e precisa gravar no volume |
+
+### 25.4 Erros encontrados e os testes de regressão
+
+| Erro | Como apareceu | Teste que o reproduz | Correção |
+|---|---|---|---|
+| O teste contava as categorias antes de o cardápio carregar e tentava criar uma que já existia | Caiu na suíte inteira, na segunda rodada | `cardapio.e2e.ts` (`garantirCategoria`), rodado duas vezes seguidas | Espera a lista aparecer antes de contar |
+| O formulário ficava dentro de dois cartões, e no celular abria lá embaixo, depois das etiquetas | Capturas de tela no computador e no celular | — (visual) | Um cartão só; a tela rola até o formulário ao abrir |
+
+### 25.5 Verificado
+
+- **Navegador (`cardapio.e2e.ts`):** sem nome e sem preço, a mensagem e o cursor no campo; o item novo com foto, reduzida e guardada na pasta da loja; a vitrine com o preço, a descrição e a foto, que o Caddy serve com o tipo certo e o `nosniff`; editar o preço e mudar de categoria leva o id e a foto junto; um texto que diz ser PNG é recusado; no celular, a tela não rola de lado.
+- **Capturas de tela** da PN-02 no computador e no celular conferidas.
+
+Total: 283 testes de unidade e 53 de integração na API, mais 58 no web e 27 de navegador.
+
+### 25.6 Pendências
+
+| Pendência | Quando |
+|---|---|
+| Tirar um item ou uma categoria do cardápio de vez (hoje, só o "esgotado hoje") | Se a Forneria pedir; vira "arquivar", porque os pedidos antigos apontam para o item |
+| Cadastrar e mudar o catálogo de opções (faixas de tamanho, bordas e extras) pelo painel; hoje vem da carga inicial | Se a Forneria pedir |
+| A foto trocada fica na pasta (o nome é novo a cada envio) | Limpeza das fotos sem uso, de tempos em tempos |
+| ~~A pasta das fotos precisa entrar no backup, junto com o banco~~ | ✅ `scripts/backup.sh` (§26) |
+| Ordem dos itens dentro da categoria: a do cadastro | Se a Forneria pedir |
+| As "Categoria E2E" e os itens dos testes de navegador ficam na Forneria local | Limpeza local quando necessário |
+
+## 26. Antes do piloto, parte 5 — a implantação preparada (27/11/2026)
+
+O último item do bloco: tudo o que o servidor do piloto precisa, pronto e testado na máquina de desenvolvimento. O roteiro de operação (preparar o servidor, primeira subida, backup, atualização) virou o [artefato 21](21-implantacao-do-piloto.md). Falta só o que depende do dono do produto: contratar o servidor e o domínio (21 §2).
+
+### 26.1 O que foi feito
+
+| Peça | O que faz |
+|---|---|
+| `docker-compose.producao.yml` | Por cima do arquivo local: reinício automático, verificação de saúde da API, logs com limite, `AMBIENTE_LOCAL=false` forçado, portas 80 e 443 (e só elas) para a web, volume dos certificados, o Caddyfile de produção |
+| `apps/web/Caddyfile.producao` | HTTPS sob demanda por endereço de loja, cabeçalhos de segurança (HSTS, `nosniff`, `X-Frame-Options`), `/api/interno` fechado para a internet, portas altas sem root |
+| `GET /api/interno/dominio-permitido` | O Caddy pergunta antes de pedir o certificado: só a loja cadastrada e o console ganham |
+| `scripts/backup.sh` e `scripts/restaurar.sh` | Backup diário cifrado (banco, papéis e fotos), com retenção e cópia fora do servidor pelo `rclone`; conferência mensal num banco à parte; restauração de desastre |
+| `.gitattributes` | Scripts e Caddyfiles sempre com a quebra de linha do Linux |
+
+### 26.2 Regras e testes
+
+| Regra | Onde | Teste |
+|---|---|---|
+| Certificado só para a loja cadastrada ou para o console; endereço vazio, desconhecido ou comprido demais é recusado | `podeTerCertificado` | `certificado.test.ts` |
+| O Pix simulado só sobe no ambiente local, mesmo escrito no `.env` | `lerConfiguracao` | `configuracao.test.ts` (regressão, §26.3) |
+| As rotas internas passam sem loja no endereço | `criarResolvedorDeTenant` | Verificado com `curl` (§26.4) |
+
+### 26.3 Erros encontrados e os testes de regressão
+
+| Erro | Como apareceu | Teste que o reproduz | Correção |
+|---|---|---|---|
+| Com `PIX_GATEWAY=simulado` escrito no `.env` de um servidor de verdade, a API subia, e o botão de teste "pagava" o Pix | Revisão da configuração antes da implantação | `configuracao.test.ts` | Fora do ambiente local, o simulado derruba a subida com a explicação |
+
+### 26.4 Verificado
+
+- `docker compose config` com os dois arquivos; `caddy validate` do Caddyfile de produção dentro da imagem.
+- `/api/interno/dominio-permitido`: 200 para `forneria.localhost` e `console.localhost`, 404 para `qualquer.localhost`.
+- Backup e conferência contra o ambiente local: os três arquivos cifrados, e o banco restaurado à parte igual ao em uso (15 lojas, 184 pedidos, 14 itens) e as 4 fotos.
+
+Total: 287 testes de unidade e 53 de integração na API, mais 58 no web e 27 de navegador.
+
+### 26.5 Pendências
+
+| Pendência | Quando |
+|---|---|
+| Contratar o servidor e o domínio e seguir o artefato 21 | Decisão do dono do produto |
+| Certificado de verdade, Pix de produção e webhook do Mercado Pago | Só no servidor (21 §4) |
+| Mercado Pago por loja (hoje uma conta para a plataforma) | Antes da segunda loja |
+
+## 27. MVP antes do piloto — cancelar pedido e fechamento do dia (27 e 28/11/2026)
+
+Conferidos os requisitos MVP contra o código (27/11/2026), faltavam a impressão automática (RF-46), mudar ordem e tempo na fila (RF-71/72), cancelar o pedido (RF-18, UC08) e o acerto com os entregadores (RF-52). O dono do produto escolheu fazer antes do piloto só **cancelar o pedido** e o **fechamento do dia**. Decisões dele:
+- **quem cancela:** o gestor e o balcão, com o motivo obrigatório, e fica registrado quem;
+- **Pix já pago:** na hora de cancelar, o painel pergunta ao lojista o que fazer com o dinheiro: devolver (estorno automático pelo Mercado Pago; recusado, a loja devolve à mão) ou compensar o cliente (crédito, brinde, refazer), escrevendo o que foi combinado. A resposta dele foi em texto livre ("pergunta ao lojista… ele pode dar compensação… ou só enviar o estorno"); esta leitura é da construção, a confirmar se ele estranhar. No Pix pago na chave da loja, as escolhas são devolver à mão ou compensar;
+- **o cliente não cancela pelo link:** liga para a loja, e o pedido mostra o telefone dela;
+- **acerto do entregador:** ele fica com a taxa de entrega de cada corrida e acerta o dinheiro e o cartão que recebeu.
+
+### 27.1 O que roda
+
+| Tela | O que faz |
+|---|---|
+| PN-03 · Fila | "Cancelar pedido" no detalhe, até o pedido sair para entrega: atalhos de motivo ("Cliente desistiu", "Pedido duplicado", "Fora da área de entrega", "Item em falta", "Erro no lançamento") ou o motivo escrito; com o dinheiro dentro, a escolha da devolução e, na compensação, o que foi combinado. O cancelado mostra "Cancelado por Ana às 20:30: Cliente desistiu" e o destino do dinheiro, em vermelho quando a loja ainda precisa devolver à mão |
+| KD-01 · Cozinha | A comanda do pedido cancelado sai das telas na hora |
+| EN-01 · Link do entregador | Entrega aberta de pedido cancelado: "A loja cancelou este pedido. Não precisa entregar; se já saiu, volte com ele para a loja." |
+| LJ-04 · Pedido do cliente | Em andamento: "Precisa mudar ou cancelar? Ligue para a loja: (31) 3333-4444". Cancelado pela loja: "Pedido cancelado", com o que acontece com o dinheiro ("O Pix volta para a sua conta.", "vai devolver o Pix", "Combinado com você: …"); nunca o motivo interno nem quem cancelou |
+| PN-09 · Loja | "Telefone para o cliente" |
+| **PN-10 · Fechamento** (`/painel/fechamento`, só o gestor) | O dia (hoje, ou outro pelo calendário): vendas, pedidos e ticket médio; taxas de entrega pagas pelos clientes; promoções; o que ainda está em aberto; por forma de pagamento; por canal; o **acerto com cada entregador** (entregas, as taxas dele, o dinheiro e o cartão recebidos e quem paga quem); o caixa (dinheiro no balcão, com os entregadores, taxas a pagar, Pix a devolver); os cancelados com o motivo, quem e o dinheiro; os Pix expirados e os que ainda esperam. "Imprimir" sai sem a barra |
+
+### 27.2 Regras e testes
+
+| Regra | Onde | Teste |
+|---|---|---|
+| Cancela até sair para entrega, com o motivo (até 200) e quem; sem dinheiro dentro, sem devolução; com dinheiro, a escolha é obrigatória: Pix pelo app, estornar ou compensar; Pix na chave, devolver à mão ou compensar; a compensação pede o combinado | `Pedido.cancelar`, `devolucoesPossiveis`, `cancelavel` | `pedido.test.ts` |
+| O pagamento: sem dinheiro, "Cancelado"; estorno em dois passos ("EstornoPedido" e "Estornado"); recusado, "ADevolver" com o motivo; "Compensado"; Pix pago depois do cancelamento volta pelo estorno | `Pagamento.cancelar`, `pedirEstorno`, `confirmarEstorno`, `devolverAMao`, `compensar`, `pagoDepoisDeCancelado` | `pagamento.test.ts` |
+| Estorno no Mercado Pago: `POST /v1/orders/{id}/refund` sem corpo, com a chave de idempotência; já estornada conta como feito; recusa definitiva (4xx) vira "devolver à mão"; falha de rede, tentar de novo; a ordem estornada (`processed` com `refunded`) é lida como "Estornada", não como paga; a cobrança não paga é cancelada (`/cancel`), e 409 não quebra nada | `GatewayMercadoPago.estornarPix`, `cancelarCobrancaPix` | `gateway-mercado-pago.test.ts` (contra a documentação conferida em 27/11/2026) |
+| O gateway simulado estorna, recusa quando o teste pede e cancela a cobrança | `GatewaySimulado` | `gateway-pix.test.ts` |
+| A comanda cancelada sai das telas, esteja onde estiver; repetido não muda nada | `FilaDeProducao.cancelar` | `fila-de-producao.test.ts` |
+| A entrega aberta fecha como "Cancelada", sem rota; a fechada não muda | `Entrega.cancelar` | `entrega.test.ts` |
+| O link do cliente nunca leva o motivo interno, quem cancelou nem as escolhas do painel | `paraOLinkDoCliente` | `link-do-cliente.test.ts` |
+| Telefone da loja com DDI; vazio tira; sem DDD é recusado | `Loja.definirTelefone` | `configuracoes-da-loja.test.ts` |
+| Fechamento: vendas só dos confirmados no dia que valem; por forma (o cartão pela modalidade) e por canal; em aberto; cancelados com o destino do dinheiro; o acerto pela taxa do bairro, inclusive o pedido de ontem entregue hoje; o caixa; dia vazio sem dividir por zero | `montarFechamento` | `fechamento.test.ts` (API) |
+| Textos do painel e do cliente; o acerto "Marcos entrega R$ 38,00 à loja"; o dia de hoje no fuso da loja | `textoDoCancelamento`, `destinoDoDinheiro`, `avisoParaOCliente`, `textoDoAcerto`, `diaDeHoje` | `cancelamento.test.ts`, `fechamento.test.ts` (web) |
+| Ações novas: `pedido.cancelar` (gestor e balcão) e `fechamento` (só o gestor) | `permissoes.ts` | `permissoes.test.ts` |
+
+### 27.3 Mudanças em relação ao projeto
+
+| # | Mudança | Motivo |
+|---|---|---|
+| CO-D85 | **O cancelamento é do Pedido**, com o motivo, quem e a escolha da devolução; o evento `PedidoCancelado` leva a escolha: a Cozinha tira a comanda, a Entregas fecha a entrega aberta e o Pagamentos cuida do dinheiro | O Pedidos continua a única fonte do status; cada módulo cuida do seu |
+| CO-D86 | **Status novos do pagamento:** `Cancelado`, `EstornoPedido`, `Estornado`, `ADevolver` e `Compensado` | Decisão de 27/11/2026: o lojista escolhe o destino do dinheiro, e o fechamento mostra o que aconteceu |
+| CO-D87 | **Estorno em dois passos**, fora da transação do banco: se o gateway não responder, a conferência periódica (§22) refaz; a chave de idempotência impede devolver duas vezes | Dinheiro não pode sumir nem sair duas vezes |
+| CO-D88 | **Pix pago depois do cancelamento volta pelo estorno**, sozinho | O cliente pagou o QR antigo: o dinheiro não é da loja |
+| CO-D89 | **A Entregas passa a assinar eventos** (inbox própria) e oferece as entregas do dia pela Fachada | O pedido cancelado fecha a entrega; o fechamento precisa das baixas |
+| CO-D90 | **Relatórios num módulo à parte**, sem tabela, lendo Pedidos, Entregas e Pagamentos pelas Fachadas, na hora. A regra R8 do [artefato 18](18-arquitetura-camadas-implantacao.md) pede tabela própria alimentada por eventos: o fechamento segue o espírito dela (nenhum SQL entre schemas), mas lê sob demanda | Um dia tem poucas centenas de pedidos; a tabela por eventos fica para o dashboard (UC14), com o histórico. No módulo Pedidos daria ciclo, porque a Entregas já depende dele |
+| CO-D91 | **O acerto usa a taxa do bairro**, mesmo quando o cliente ganhou a entrega grátis | Escolha da construção: a corrida existiu, e a promoção é da loja, não do entregador. A confirmar com o dono do produto |
+
+### 27.4 Decisões técnicas
+
+| # | Decisão | Motivo |
+|---|---|---|
+| CO-T94 | Migração `0018`: o cancelamento no pedido (texto, quem, devolução, compensação); os status e as colunas do estorno no pagamento; `comanda_producao.cancelada_em`; o resultado `Cancelada` na entrega; a inbox da Entregas. O telefone da loja usa a coluna que já existia desde a `0001` | — |
+| CO-T95 | Rotas: `POST /api/painel/pedidos/:id/cancelamento` (`@Exige('pedido.cancelar')`), `PUT /api/painel/loja/telefone` e `GET /api/painel/fechamento?dia=AAAA-MM-DD` (`@Exige('fechamento')`) | — |
+| CO-T96 | A fila pede ao Pagamentos, de uma vez e fora da transação, a situação dos pagamentos dos cancelados do dia (`situacoesDosPagamentos`) | O painel avisa quando o estorno foi recusado |
+| CO-T97 | A barra do painel: as abas encolhem e rolam dentro dela em qualquer largura, e o "Sair" fica sempre à vista | §27.5 |
+
+### 27.5 Erros encontrados e os testes de regressão
+
+| Erro | Como apareceu | Teste que o reproduz | Correção |
+|---|---|---|---|
+| Com a aba Fechamento, a barra do gestor passou da tela a 1280 px: o "Sair" ficava cortado e a página rolava de lado | Captura de tela do fechamento | `painel-barra.e2e.ts`, a 1280 e a 1024 px | As abas encolhem e rolam dentro da barra |
+| O teste do ponto pegava dois alertas fora do horário da loja (o do campo e o de loja fechada) | A suíte rodou depois da meia-noite | `ponto.e2e.ts` | O aviso é procurado dentro do campo do ponto |
+| A migração criaria de novo o telefone da loja, que já existia desde a `0001` | O `tsc` acusou o campo repetido no repositório | — (o banco recusaria a migração) | A migração usa a coluna existente |
+
+### 27.6 Verificado
+
+- **Integração:** o pedido em dinheiro cancelado na cozinha grava o motivo e quem, publica `PedidoCancelado` com o pagamento, e o pagamento fica "Cancelado"; o cancelamento repetido é recusado; o Pix pago exige a escolha e, na compensação, o combinado; o estorno pelo gateway devolve, e o recusado vira "devolver à mão" com o motivo; o fechamento traz o cancelado com o motivo e quem.
+- **Navegador (`cancelar.e2e.ts`):** o balcão cancela com o atalho de motivo, a cozinha tira a comanda e a fila mostra "Cancelado por … às …"; no Pix pago, o cliente vê o telefone da loja, cancelar sem escolher é recusado, compensar mostra o campo do combinado, o estorno devolve, o cliente vê "O Pix volta para a sua conta." sem o motivo interno, e o fechamento lista o cancelado com "Pix devolvido pelo estorno"; no celular, o fechamento não rola de lado.
+- **Capturas de tela** do fechamento e do cancelamento conferidas.
+
+Total: 315 testes de unidade e 56 de integração na API, mais 64 no web e 32 de navegador (2 pulados fora do horário da loja).
+
+### 27.7 Pendências
+
+| Pendência | Quando |
+|---|---|
+| O estorno e o cancelamento de verdade no Mercado Pago só rodaram com o gateway simulado e com respostas montadas pela documentação | No servidor do piloto, com um Pix de R$ 1,00 (artefato 21 §4) |
+| Confirmar com o dono do produto a leitura da devolução (CO-D86) e o acerto pela taxa do bairro na entrega grátis (CO-D91) | Próxima conversa |
+| A compensação é um texto: não vira crédito automático no próximo pedido | Fidelidade e cupons, Fase 2 |
+| O fechamento é um relatório: não registra a conferência do caixa nem o pagamento ao entregador | Se a Forneria pedir |
+| Impressão automática (RF-46) e mudar a ordem e o tempo na fila (RF-71/72) | Fora do piloto, por decisão de 27/11/2026 |
+| O acerto usa a taxa atual do bairro | Aceito; muda pouco num dia |

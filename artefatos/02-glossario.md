@@ -35,6 +35,17 @@
 | **Cartão na entrega** | Pagamento com cartão de crédito ou débito na maquininha que o entregador leva ou no balcão. Não usa gateway; o pagamento é dado como recebido na baixa. |
 | **Webhook** | Chamada automática do gateway que confirma o pagamento; fonte da verdade para o Pix automático. |
 | **Pix automático** | Pix cobrado pelo gateway; o pedido é confirmado sozinho quando chega o webhook. |
+| **Pix expirado** | Pix automático que venceu (30 min) sem pagamento. O pedido é cancelado sozinho e o cliente pode fazer o pedido de novo com um toque. |
+| **Pix divergente** | Pix automático pago com valor diferente do pedido. Não vai à cozinha sozinho: o gestor confere no gateway e libera, e fica registrado quem liberou. |
+| **Link do pedido** | Endereço da LJ-04 que o cliente recebe. Não pede login: mostra tudo enquanto o pedido anda e esconde os dados pessoais quando ele termina (ou 12 h depois). |
+| **Mensagem com falha** | Evento entre módulos que falhou 10 vezes seguidas e ficou parado. Aparece no console do provedor, com o último erro, para mandar de novo depois de corrigir a causa. |
+| **App instalável** | A loja, o painel ou a cozinha posto na tela de início do celular, com nome e ícone próprios. Abre sem internet, com o aviso, mas só atualiza com a conexão. |
+| **Certificado sob demanda** | O HTTPS de cada endereço de loja sai na primeira visita, depois de a API confirmar que a loja existe. Loja nova no console já sai com HTTPS. |
+| **Cancelamento pela loja** | O gestor ou o balcão cancela o pedido até ele sair para entrega, com o motivo; fica registrado quem. Com o dinheiro dentro, a loja escolhe devolver (estorno ou à mão) ou compensar o cliente. |
+| **Compensação** | Em vez de devolver o dinheiro do pedido cancelado, a loja combina outra coisa com o cliente (crédito, brinde, refazer); o combinado fica escrito no pedido. |
+| **Fechamento do dia** | Relatório do gestor (PN-10): vendas por forma e por canal, o que está em aberto, o acerto com cada entregador, o caixa e os cancelados. |
+| **Acerto do entregador** | No fechamento: o entregador fica com a taxa do bairro de cada corrida e devolve à loja o dinheiro que recebeu; o saldo diz quem paga quem. |
+| **Conferência dos Pix** | Tarefa do servidor que, de minuto em minuto, pergunta ao gateway pelos Pix pendentes de cada loja. É a rede de segurança do webhook. |
 | **Pix manual (Pix já pago na chave da loja)** | Pix feito direto na chave da loja, sem gateway. No lançamento manual (Ciclo 1), o cliente manda o comprovante pelo WhatsApp e o atendente confere no extrato **antes** de lançar: o pagamento já nasce aprovado e o pedido vai direto à cozinha. No site (depois), o cliente anexa o comprovante e a loja confere antes de liberar a produção. |
 | **Cashback** | Parte do valor da compra devolvida como saldo para usar em pedidos futuros na mesma loja. |
 | **Tokenização** | Substituição dos dados de cartão por um token, evitando armazenar o cartão. |

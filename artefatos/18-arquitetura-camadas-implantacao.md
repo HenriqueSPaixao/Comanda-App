@@ -64,7 +64,7 @@ O livro dá três regras de visibilidade entre pacotes. Aplicadas ao Comanda:
 | R5 | Cada módulo só lê e grava **no próprio schema**; não há JOIN nem chave estrangeira entre schemas | Um usuário do PostgreSQL por módulo, com permissão só no seu schema |
 | R6 | Nenhuma transação de banco abrange dois módulos | Revisão de código; o desenho já não pede isso (por exemplo, `confirmarPedido` chama Pagamentos e depois salva) |
 | R7 | Nada de estado compartilhado na memória do processo entre módulos | Revisão de código. O WebSocket usa um adaptador trocável (Redis quando houver mais de uma cópia) |
-| R8 | Relatórios que juntam dados de vários módulos (UC14) são alimentados por **eventos** numa tabela própria, nunca por SQL entre schemas | A desenhar junto com o UC14 (Ciclo 3) |
+| R8 | Relatórios que juntam dados de vários módulos (UC14) são alimentados por **eventos** numa tabela própria, nunca por SQL entre schemas | A desenhar junto com o UC14 (Ciclo 3). O fechamento do dia (27/11/2026) lê pelas Fachadas, na hora, no módulo `relatorios`, sem SQL entre schemas ([20 §27, CO-D90](20-construcao-dominio.md)) |
 
 ## 4. Estrutura interna de um módulo (§22.5)
 
@@ -133,6 +133,8 @@ O PostgreSQL é relacional, então é preciso um subsistema que mapeie objetos p
 | WhatsApp (`wa.me`) | Leva a mensagem da entrega da loja ao entregador | — |
 | Google Maps | Abre a rota a partir do link | — |
 | Armazenamento externo | Recebe o dump diário do banco | — |
+
+O roteiro de operação desta disposição (servidor, HTTPS sob demanda, backup e atualização) está no [artefato 21](21-implantacao-do-piloto.md).
 
 **Segurança da implantação:**
 - só as portas 80 e 443 ficam abertas para a internet;
