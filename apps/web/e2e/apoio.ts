@@ -29,15 +29,55 @@ export function seletorDoPedido(onde: 'fila__linha' | 'kds__pronto' | 'envio', i
   return onde === 'envio' ? `.envio__pedido input[data-pedido="${id}"]` : `.${onde}[data-pedido="${id}"]`;
 }
 
+interface PedidoConfirmado {
+  numero: number;
+  totalCentavos: number;
+  cobranca?: { idPagamento: string };
+}
+
 /**
- * Pedido de entrega no Centro, confirmado e levado a "Pronto" pela API da cozinha, como os
- * tablets fariam. Usa o primeiro item disponível do cardápio local (com o 1º tamanho, se tiver).
+ * Confirma pelo site. Com a loja fora do horário, o site recusa; aí o pedido entra pelo balcão,
+ * por telefone, com o aviso confirmado, como a regra deixa (UC06). Assim os testes não dependem
+ * do relógio (regressão de 27/11/2026: a suíte caiu rodando depois da meia-noite).
  */
-export async function pedidoProntoDeEntrega(
+async function confirmar(request: APIRequestContext, id: string): Promise<PedidoConfirmado> {
+  let r = await request.post(`/api/pedidos/${id}/confirmacao`, { headers: json, data: {} });
+  if (!r.ok() && ((await r.json()) as { codigo?: string }).codigo === 'LOJA_FECHADA') {
+    const canal = await request.put(`/api/pedidos/${id}/canal`, { headers: json, data: { canal: 'Telefone' } });
+    expect(canal.ok(), await canal.text()).toBe(true);
+    r = await request.post(`/api/pedidos/${id}/confirmacao`, { headers: json, data: { autorizarForaDoHorario: true } });
+  }
+  expect(r.ok(), await r.text()).toBe(true);
+  return (await r.json()) as PedidoConfirmado;
+}
+
+/**
+ * Pix pelo gateway simulado (26/11/2026): pedido de entrega no Centro, confirmado e esperando o
+ * pagamento. O teste vence, paga ou paga com outro valor pelas rotas do ambiente local.
+ */
+export async function pedidoComPix(request: APIRequestContext): Promise<{ id: string; numero: number; totalCentavos: number; idPagamento: string }> {
+  const id = await montarPedidoDeEntrega(request, { forma: 'Pix' });
+  const visao = await confirmar(request, id);
+  expect(visao.cobranca?.idPagamento, 'o Pix precisa nascer com a cobrança').toBeDefined();
+  return { id, numero: visao.numero, totalCentavos: visao.totalCentavos, idPagamento: visao.cobranca?.idPagamento ?? '' };
+}
+
+/** Pedido de entrega no Centro, só confirmado (vai para a cozinha ou espera o Pix): para cancelar (UC08, 27/11/2026). */
+export async function pedidoConfirmado(
   request: APIRequestContext,
-  pagamento: { forma: 'Dinheiro' | 'CartaoNaEntrega'; trocoParaCentavos?: number; modalidade?: 'Credito' | 'Debito' },
+  pagamento: { forma: 'Pix' | 'Dinheiro' | 'CartaoNaEntrega'; trocoParaCentavos?: number; modalidade?: 'Credito' | 'Debito' },
+): Promise<{ id: string; numero: number; totalCentavos: number; idPagamento?: string }> {
+  const id = await montarPedidoDeEntrega(request, pagamento);
+  const visao = await confirmar(request, id);
+  return { id, numero: visao.numero, totalCentavos: visao.totalCentavos, ...(visao.cobranca?.idPagamento ? { idPagamento: visao.cobranca.idPagamento } : {}) };
+}
+
+/** Carrinho com o primeiro item disponível do cardápio local (com o 1º tamanho), entrega no Centro e a forma de pagamento. */
+async function montarPedidoDeEntrega(
+  request: APIRequestContext,
+  pagamento: { forma: 'Pix' | 'Dinheiro' | 'CartaoNaEntrega'; trocoParaCentavos?: number; modalidade?: 'Credito' | 'Debito' },
   ponto?: { latitude: number; longitude: number; precisaoM?: number },
-): Promise<{ id: string; numero: number; totalCentavos: number }> {
+): Promise<string> {
   const cardapio = (await (await request.get('/api/cardapio')).json()) as { categorias: { itens: Item[] }[] };
   const item = cardapio.categorias.flatMap((c) => c.itens).find((i) => i.disponivel);
   expect(item, 'o cardápio local precisa de um item disponível').toBeDefined();
@@ -61,9 +101,20 @@ export async function pedidoProntoDeEntrega(
   expect(entrega.ok(), await entrega.text()).toBe(true);
   const forma = await request.put(`/api/pedidos/${id}/pagamento`, { headers: json, data: pagamento });
   expect(forma.ok(), await forma.text()).toBe(true);
-  const confirmado = await request.post(`/api/pedidos/${id}/confirmacao`, { headers: json, data: {} });
-  expect(confirmado.ok(), await confirmado.text()).toBe(true);
-  const visao = (await confirmado.json()) as { numero: number; totalCentavos: number };
+  return id;
+}
+
+/**
+ * Pedido de entrega no Centro, confirmado e levado a "Pronto" pela API da cozinha, como os
+ * tablets fariam. Usa o primeiro item disponível do cardápio local (com o 1º tamanho, se tiver).
+ */
+export async function pedidoProntoDeEntrega(
+  request: APIRequestContext,
+  pagamento: { forma: 'Dinheiro' | 'CartaoNaEntrega'; trocoParaCentavos?: number; modalidade?: 'Credito' | 'Debito' },
+  ponto?: { latitude: number; longitude: number; precisaoM?: number },
+): Promise<{ id: string; numero: number; totalCentavos: number }> {
+  const id = await montarPedidoDeEntrega(request, pagamento, ponto);
+  const visao = await confirmar(request, id);
 
   // A cozinha recebe o pedido pelo distribuidor (1 s) e cada fase leva dois toques.
   await expect

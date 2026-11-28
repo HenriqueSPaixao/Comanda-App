@@ -1,5 +1,6 @@
 import type { EventoDoComanda, FormaDePagamento, TipoDeBaixa } from '@comanda/contratos';
-import type { Generated, Kysely, Selectable, Transaction } from 'kysely';
+import { type Generated, type Kysely, type Selectable, type Transaction, sql } from 'kysely';
+import { FUSO_DA_LOJA } from '../../../comum/dominio/data';
 import { ErroDeDominio } from '../../../comum/dominio/erro-de-dominio';
 import { Quantia } from '../../../comum/dominio/quantia';
 import { emTransacaoDoTenant, tenantAtual } from '../../../comum/infra/contexto-do-tenant';
@@ -65,11 +66,18 @@ interface TabelaOutbox {
   tentativas: Generated<number>;
 }
 
+interface TabelaInbox {
+  evento_id: string;
+  consumidor: string;
+  processado_em: Generated<Date>;
+}
+
 export interface BancoDeEntregas {
   'entregas.entregador': TabelaEntregador;
   'entregas.entrega': TabelaEntrega;
   'entregas.baixa_pagamento': TabelaBaixa;
   'entregas.outbox': TabelaOutbox;
+  'entregas.inbox': TabelaInbox;
 }
 
 export interface SessaoDeEntregas {
@@ -88,6 +96,10 @@ export interface SessaoDeEntregas {
   salvarEntrega(entrega: Entrega): Promise<void>;
   /** Outbox na mesma transação da mudança (artefato 19, DF-08). */
   publicar(evento: EventoDoComanda, idAgregado: string): Promise<void>;
+  /** Inbox (27/11/2026, o Entregas passa a assinar PedidoCancelado): falso se o evento já foi processado. */
+  registrarNaInbox(idEvento: string, consumidor: string): Promise<boolean>;
+  /** Fechamento do dia: as entregas concluídas com sucesso no dia da loja (AAAA-MM-DD). */
+  entregasConcluidasNoDia(dia: string): Promise<Entrega[]>;
 }
 
 /** Restrição única do banco violada (código do PostgreSQL). */
@@ -120,6 +132,24 @@ export class RepositorioDeEntregas {
             .where('resultado', 'is', null)
             .executeTakeFirst();
           return linha ? (await this.montar(trx, [linha]))[0] : undefined;
+        },
+        registrarNaInbox: async (idEvento, consumidor) => {
+          const r = await trx
+            .insertInto('entregas.inbox')
+            .values({ evento_id: idEvento, consumidor })
+            .onConflict((oc) => oc.doNothing())
+            .executeTakeFirst();
+          return (r.numInsertedOrUpdatedRows ?? 0n) > 0n;
+        },
+        entregasConcluidasNoDia: async (dia) => {
+          const linhas = await trx
+            .selectFrom('entregas.entrega')
+            .selectAll()
+            .where('resultado', '=', 'Sucesso')
+            .where(sql<string>`(entregue_em at time zone ${FUSO_DA_LOJA})::date`, '=', dia)
+            .orderBy('entregue_em')
+            .execute();
+          return this.montar(trx, linhas);
         },
         entregasDesde: async (desde) => {
           const linhas = await trx

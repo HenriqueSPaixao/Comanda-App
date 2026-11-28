@@ -9,6 +9,12 @@ let sequencia = 0;
  * os 12 bits seguintes são um contador (método 1 da RFC 9562), então a ordem dos ids
  * é a ordem de criação: o cardápio volta do banco na ordem em que foi cadastrado.
  */
+/** O instante (ms) gravado num UUID v7; outro formato devolve indefinido. */
+export function instanteDoId(id: string): number | undefined {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) return undefined;
+  return Number.parseInt(id.replace('-', '').slice(0, 12), 16);
+}
+
 export function novoId(agora: number = Date.now()): string {
   let instante = agora;
   if (instante <= ultimoInstante) {

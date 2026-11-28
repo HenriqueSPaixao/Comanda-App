@@ -68,6 +68,16 @@ export class CategoriaDeCardapio {
     return item;
   }
 
+  /** O item sai desta categoria para entrar noutra (o Cardápio é quem move). */
+  retirar(idItem: string): void {
+    const i = this.itens.findIndex((item) => item.id === idItem);
+    if (i >= 0) this.itens.splice(i, 1);
+  }
+
+  receber(item: ItemDeCardapio): void {
+    this.itens.push(item);
+  }
+
   buscar(idItem: string): ItemDeCardapio | undefined {
     return this.itens.find((i) => i.id === idItem);
   }

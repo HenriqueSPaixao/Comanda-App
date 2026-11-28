@@ -1,12 +1,13 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import { ServicoExternoIndisponivel } from '../../../comum/infra/erros';
-import type {
-  AdaptadorDoGateway,
-  CobrancaPixNoGateway,
-  LeituraDaNotificacao,
-  NotificacaoRecebida,
-  SituacaoNoGateway,
+import {
+  type AdaptadorDoGateway,
+  type CobrancaPixNoGateway,
+  EstornoRecusado,
+  type LeituraDaNotificacao,
+  type NotificacaoRecebida,
+  type SituacaoNoGateway,
 } from './gateway-pix';
 
 const API = 'https://api.mercadopago.com';
@@ -44,6 +45,11 @@ interface OrdemDoMercadoPago {
 }
 
 const STATUS_ENCERRADOS = new Set(['canceled', 'cancelled', 'failed', 'expired']);
+/** Depois do estorno, a ordem fica "processed" com status_detail "refunded" (documentação, 27/11/2026). */
+const DETALHES_DE_ESTORNO = new Set(['refunded', 'partially_refunded']);
+
+/** O que fazer com uma resposta de erro: tratar como feito, lançar outro erro ou o erro de sempre. */
+type SeRecusar = (status: number, detalhe: string) => 'feito' | Error | undefined;
 
 function centavos(valor: string | undefined): number {
   return valor ? Math.round(Number(valor) * 100) : 0;
@@ -136,6 +142,29 @@ export class GatewayMercadoPago implements AdaptadorDoGateway {
     return { assinaturaValida: true, ...(tipo === 'order' && idDoDado ? { idTransacao: idDoDado } : {}) };
   }
 
+  /**
+   * Estorno total (UC08): POST /v1/orders/{id}/refund com o corpo vazio e a chave de
+   * idempotência. Já estornada (ou em andamento) conta como feito; recusa definitiva (4xx)
+   * vira EstornoRecusado, para a loja devolver à mão; falha de rede ou 5xx, tentar de novo.
+   */
+  async estornarPix(idTransacao: string, chaveDeIdempotencia: string): Promise<void> {
+    await this.chamar('POST', `/v1/orders/${encodeURIComponent(idTransacao)}/refund`, undefined, chaveDeIdempotencia, (status, detalhe) => {
+      if (/order_already_refunded|order_refund_already_in_process/.test(detalhe)) return 'feito';
+      if (status >= 400 && status < 500 && status !== 408 && status !== 429) {
+        const codigo = /"code"\s*:\s*"([^"]+)"/.exec(detalhe)?.[1] ?? `HTTP ${status}`;
+        return new EstornoRecusado(`O Mercado Pago recusou o estorno (${codigo}).`);
+      }
+      return undefined;
+    });
+  }
+
+  /** Cancela a ordem ainda não paga (POST /v1/orders/{id}/cancel). 409 (paga ou já cancelada) não muda nada. */
+  async cancelarCobrancaPix(idTransacao: string, chaveDeIdempotencia: string): Promise<void> {
+    await this.chamar('POST', `/v1/orders/${encodeURIComponent(idTransacao)}/cancel`, undefined, chaveDeIdempotencia, (status) =>
+      status === 409 ? 'feito' : undefined,
+    );
+  }
+
   private temCodigo(ordem: OrdemDoMercadoPago): boolean {
     return Boolean(ordem.transactions?.payments?.[0]?.payment_method?.qr_code);
   }
@@ -143,7 +172,8 @@ export class GatewayMercadoPago implements AdaptadorDoGateway {
   private converter(ordem: OrdemDoMercadoPago): CobrancaPixNoGateway {
     const metodo = ordem.transactions?.payments?.[0]?.payment_method ?? {};
     let situacao: SituacaoNoGateway = 'Pendente';
-    if (ordem.status === 'processed') situacao = 'Paga';
+    if (ordem.status === 'refunded' || DETALHES_DE_ESTORNO.has(ordem.status_detail ?? '')) situacao = 'Estornada';
+    else if (ordem.status === 'processed') situacao = 'Paga';
     else if (STATUS_ENCERRADOS.has(ordem.status) || ordem.status_detail === 'expired') situacao = 'Expirada';
     return {
       idTransacao: ordem.id,
@@ -155,7 +185,13 @@ export class GatewayMercadoPago implements AdaptadorDoGateway {
     };
   }
 
-  private async chamar<T>(metodo: 'GET' | 'POST', caminho: string, corpo?: unknown, chaveDeIdempotencia?: string): Promise<T> {
+  private async chamar<T>(
+    metodo: 'GET' | 'POST',
+    caminho: string,
+    corpo?: unknown,
+    chaveDeIdempotencia?: string,
+    seRecusar?: SeRecusar,
+  ): Promise<T> {
     let resposta: Response;
     try {
       resposta = await this.buscar(`${API}${caminho}`, {
@@ -175,7 +211,10 @@ export class GatewayMercadoPago implements AdaptadorDoGateway {
     }
     if (!resposta.ok) {
       const detalhe = (await resposta.text().catch(() => '')).slice(0, 300);
+      const tratado = seRecusar?.(resposta.status, detalhe);
+      if (tratado === 'feito') return undefined as T;
       this.registro.error(`${metodo} ${caminho}: HTTP ${resposta.status} ${detalhe}`);
+      if (tratado instanceof Error) throw tratado;
       throw new ServicoExternoIndisponivel('Não foi possível falar com o Mercado Pago agora. Tente de novo em instantes.');
     }
     return (await resposta.json()) as T;

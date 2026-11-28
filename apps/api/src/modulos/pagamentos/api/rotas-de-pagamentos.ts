@@ -1,6 +1,6 @@
-import { Controller, HttpCode, Inject, Param, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, HttpCode, Inject, Param, Post, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import { idDoCaminho } from '../../../comum/api/entrada';
+import { idDoCaminho, inteiroOpcional, objeto } from '../../../comum/api/entrada';
 import { ControladorDePagamentos, type ResultadoDoWebhook } from '../aplicacao/controlador-de-pagamentos';
 
 function cabecalho(req: Request, nome: string): string | undefined {
@@ -30,10 +30,21 @@ export class RotasDePagamentos {
     return { resultado };
   }
 
-  /** LJ-04 no ambiente local: "Simular pagamento" (só com o gateway simulado). */
+  /**
+   * LJ-04 no ambiente local: "Simular pagamento" (só com o gateway simulado). O teste do Pix
+   * divergente manda outro valor em `valorCentavos`.
+   */
   @Post('pagamentos/:id/pix-simulado')
   @HttpCode(204)
-  async simular(@Param('id') id: string): Promise<void> {
-    await this.controlador.simularPagamentoPix(idDoCaminho(id));
+  async simular(@Param('id') id: string, @Body() corpo: unknown): Promise<void> {
+    const valor = corpo === undefined || corpo === null ? undefined : inteiroOpcional(objeto(corpo), 'valorCentavos');
+    await this.controlador.simularPagamentoPix(idDoCaminho(id, 'Pagamento'), valor);
+  }
+
+  /** Ambiente local: vence o Pix na hora, sem esperar os 30 min (testes do Pix expirado). */
+  @Post('pagamentos/:id/pix-simulado/expiracao')
+  @HttpCode(204)
+  async simularExpiracao(@Param('id') id: string): Promise<void> {
+    await this.controlador.simularExpiracaoPix(idDoCaminho(id, 'Pagamento'));
   }
 }

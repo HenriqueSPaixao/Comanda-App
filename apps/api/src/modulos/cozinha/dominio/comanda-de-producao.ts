@@ -45,6 +45,8 @@ export interface EstadoDaComanda {
   prontaEm?: Date;
   /** Saiu da faixa de prontos: entregador saiu ou cliente retirou (decisão de 16/11/2026). */
   despachadaEm?: Date;
+  /** A loja cancelou o pedido (UC08, 27/11/2026): sai das telas, pronto ou não. */
+  canceladaEm?: Date;
 }
 
 /** O pedido do ponto de vista da cozinha: cópia dos dados, roteiro de fases e o tempo de cada uma. */
@@ -95,6 +97,20 @@ export class ComandaDeProducao {
   }
   get despachada(): boolean {
     return this.estado.despachadaEm !== undefined;
+  }
+  get cancelada(): boolean {
+    return this.estado.canceladaEm !== undefined;
+  }
+  get canceladaEm(): Date | undefined {
+    return this.estado.canceladaEm;
+  }
+
+  /** UC08: a loja cancelou. As fases abertas fecham, e a comanda sai das telas. Repetido devolve falso. */
+  cancelar(agora: Date): boolean {
+    if (this.cancelada) return false;
+    for (const etapa of this.estado.etapas) if (etapa.aberta()) etapa.concluir(agora);
+    this.estado.canceladaEm = agora;
+    return true;
   }
 
   /**

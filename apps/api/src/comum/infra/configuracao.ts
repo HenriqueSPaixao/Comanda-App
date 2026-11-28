@@ -35,6 +35,8 @@ export interface Configuracao {
    * console do provedor em console.<domínio>. No ambiente local, localhost.
    */
   dominioDaPlataforma: string;
+  /** Pasta das fotos do cardápio enviadas pelo painel (PN-02); o Caddy serve em /fotos-da-loja. */
+  pastaDasFotos: string;
   /** Chave (32 bytes em base64) que cifra o segredo do app autenticador; sem ela, o console fica desligado. */
   chaveDoConsole?: string;
 }
@@ -64,7 +66,11 @@ export const CONFIGURACAO = Symbol('Configuracao');
 function lerPix(env: NodeJS.ProcessEnv): ConfiguracaoDoPix {
   const gateway = env.PIX_GATEWAY ?? (ehAmbienteLocal(env) ? 'simulado' : undefined);
   if (!gateway) throw new Error('Defina PIX_GATEWAY=mercado-pago (o Pix simulado só vale no ambiente local).');
-  if (gateway === 'simulado') return { gateway };
+  if (gateway === 'simulado') {
+    // Regressão de 27/11/2026: escrito no .env de um servidor de verdade, o simulado passava.
+    if (!ehAmbienteLocal(env)) throw new Error('PIX_GATEWAY=simulado só vale no ambiente local (AMBIENTE_LOCAL=true).');
+    return { gateway };
+  }
   if (gateway !== 'mercado-pago') throw new Error(`PIX_GATEWAY inválido: use "simulado" ou "mercado-pago".`);
   const exigida = (nome: string): string => {
     const valor = env[nome]?.trim();
@@ -103,6 +109,7 @@ export function lerConfiguracao(env: NodeJS.ProcessEnv = process.env): Configura
     ambienteLocal: ehAmbienteLocal(env),
     pix: lerPix(env),
     dominioDaPlataforma: (env.DOMINIO_DA_PLATAFORMA ?? 'localhost').trim().toLowerCase(),
+    pastaDasFotos: env.PASTA_DAS_FOTOS?.trim() || '/dados/fotos',
     ...(env.CHAVE_DO_CONSOLE?.trim() ? { chaveDoConsole: env.CHAVE_DO_CONSOLE.trim() } : {}),
   };
 }

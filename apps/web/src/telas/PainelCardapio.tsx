@@ -1,6 +1,8 @@
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { ErroDaApi, type Etiqueta, type ItemDoCardapio, type VisaoDoCardapio, api, tamanhosDe } from '../api';
+import type { OpcaoDoCatalogo } from '../regras/item-do-cardapio';
 import { BarraDoPainel } from './BarraDoPainel';
+import { EditarItem } from './EditarItem';
 
 const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -9,7 +11,10 @@ function precoExibido(item: ItemDoCardapio): string {
   return tamanhosDe(item).length > 0 ? `a partir de ${preco}` : preco;
 }
 
-/** PN-01 · Cardápio do painel da loja (UC09, linhas 1–2 e 5–6) e etiquetas (RF-83). Tema Comanda (papel). */
+/**
+ * PN-01 · Cardápio do painel da loja (UC09, linhas 1–2 e 5–6) e etiquetas (RF-83). Tema Comanda
+ * (papel). Desde 27/11/2026, cria e edita categorias e itens (PN-02, com foto).
+ */
 export function PainelCardapio() {
   const P = window.ComandaPainel;
   const [nomeDaLoja, setNomeDaLoja] = useState<string>();
@@ -19,12 +24,18 @@ export function PainelCardapio() {
   const [salvando, setSalvando] = useState<string>();
   const [novaEtiqueta, setNovaEtiqueta] = useState('');
   const [editando, setEditando] = useState<Etiqueta>();
+  const [catalogo, setCatalogo] = useState<OpcaoDoCatalogo[]>([]);
+  /** PN-02 aberta: o item (ausente = novo) e a categoria em que ele está. */
+  const [editandoItem, setEditandoItem] = useState<{ item?: ItemDoCardapio; idCategoria: string }>();
+  const [novaCategoria, setNovaCategoria] = useState('');
+  const [editandoCategoria, setEditandoCategoria] = useState<{ id: string; nome: string; posicao: string }>();
 
   const carregar = useCallback(async () => {
     try {
-      const [loja, visao] = await Promise.all([api.loja(), api.cardapio()]);
+      const [loja, visao, opcoes] = await Promise.all([api.loja(), api.cardapio(), api.opcoesDoCatalogo()]);
       setNomeDaLoja(loja.nome);
       setCardapio(visao);
+      setCatalogo(opcoes);
       document.title = `Cardápio · ${loja.nome} · Comanda`;
     } catch (e) {
       setMensagem({ texto: e instanceof ErroDaApi ? e.message : 'Não foi possível carregar o cardápio.', erro: true });
@@ -128,6 +139,36 @@ export function PainelCardapio() {
     }
   }
 
+  async function criarCategoria(evento: FormEvent) {
+    evento.preventDefault();
+    const nome = novaCategoria.trim();
+    if (!nome) return;
+    const ultima = Math.max(0, ...(cardapio?.categorias ?? []).map((c) => c.ordemExibicao));
+    try {
+      const { id } = await api.criarCategoria(nome, ultima + 1);
+      setNovaCategoria('');
+      setMensagem({ texto: `Categoria ${nome} criada. Agora é só pôr os itens.`, erro: false });
+      await carregar();
+      setIdCategoria(id);
+    } catch (e) {
+      setMensagem({ texto: erroDe(e), erro: true });
+    }
+  }
+
+  async function salvarCategoria(evento: FormEvent) {
+    evento.preventDefault();
+    if (!editandoCategoria) return;
+    const posicao = Number.parseInt(editandoCategoria.posicao, 10);
+    try {
+      await api.editarCategoria(editandoCategoria.id, editandoCategoria.nome.trim(), Number.isNaN(posicao) ? 0 : posicao);
+      setMensagem({ texto: `Categoria ${editandoCategoria.nome.trim()} salva.`, erro: false });
+      setEditandoCategoria(undefined);
+      await carregar();
+    } catch (e) {
+      setMensagem({ texto: erroDe(e), erro: true });
+    }
+  }
+
   const etiquetas = cardapio?.etiquetas ?? [];
   const itensCom = (idEtiqueta: string) =>
     (cardapio?.categorias ?? []).reduce((total, c) => total + c.itens.filter((i) => i.etiquetas.includes(idEtiqueta)).length, 0);
@@ -172,6 +213,22 @@ export function PainelCardapio() {
                   </li>
                 ))}
               </ul>
+              <form className="painel__nova-etiqueta" onSubmit={(ev) => void criarCategoria(ev)}>
+                <label htmlFor="nova-categoria" className="legenda">
+                  Nova categoria
+                </label>
+                <input
+                  id="nova-categoria"
+                  className="painel__campo corpo"
+                  placeholder="Ex.: Pizzas doces"
+                  maxLength={60}
+                  value={novaCategoria}
+                  onChange={(ev) => setNovaCategoria(ev.target.value)}
+                />
+                <P.Botao type="submit" variante="secundario" disabled={!novaCategoria.trim()}>
+                  Criar categoria
+                </P.Botao>
+              </form>
             </nav>
 
             <section className="painel__etiquetas" aria-labelledby="titulo-etiquetas">
@@ -236,10 +293,71 @@ export function PainelCardapio() {
             </section>
             </div>
 
+            {editandoItem ? (
+              <section className="painel__itens">
+                <EditarItem
+                  {...(editandoItem.item ? { item: editandoItem.item } : {})}
+                  idCategoria={editandoItem.idCategoria}
+                  categorias={categorias}
+                  catalogo={catalogo}
+                  aoSalvar={(texto) => {
+                    setEditandoItem(undefined);
+                    setMensagem({ texto, erro: false });
+                    void carregar();
+                  }}
+                  aoCancelar={() => setEditandoItem(undefined)}
+                />
+              </section>
+            ) : (
             <section className="painel__itens" aria-labelledby="titulo-itens">
-              <h2 id="titulo-itens" className="titulo-secao">
-                {selecionada?.nome}
-              </h2>
+              {editandoCategoria ? (
+                <form className="item-form__categoria" onSubmit={(ev) => void salvarCategoria(ev)} aria-label="Editar categoria">
+                  <label className="promo-form__campo">
+                    <span className="legenda">Nome da categoria</span>
+                    <input
+                      className="painel__campo corpo"
+                      maxLength={60}
+                      value={editandoCategoria.nome}
+                      onChange={(ev) => setEditandoCategoria({ ...editandoCategoria, nome: ev.target.value })}
+                    />
+                  </label>
+                  <label className="promo-form__campo promo-form__campo--curto">
+                    <span className="legenda">Posição</span>
+                    <input
+                      className="painel__campo corpo"
+                      inputMode="numeric"
+                      value={editandoCategoria.posicao}
+                      onChange={(ev) => setEditandoCategoria({ ...editandoCategoria, posicao: ev.target.value })}
+                    />
+                  </label>
+                  <P.Botao type="submit" variante="secundario">
+                    Salvar categoria
+                  </P.Botao>
+                  <P.Botao type="button" variante="fantasma" onClick={() => setEditandoCategoria(undefined)}>
+                    Cancelar
+                  </P.Botao>
+                </form>
+              ) : (
+                <div className="item-form__titulo">
+                  <h2 id="titulo-itens" className="titulo-secao">
+                    {selecionada?.nome}
+                  </h2>
+                  {selecionada ? (
+                    <>
+                      <button
+                        type="button"
+                        className="painel__link legenda"
+                        onClick={() => setEditandoCategoria({ id: selecionada.id, nome: selecionada.nome, posicao: String(selecionada.ordemExibicao) })}
+                      >
+                        Renomear categoria
+                      </button>
+                      <P.Botao type="button" onClick={() => setEditandoItem({ idCategoria: selecionada.id })}>
+                        + Novo item
+                      </P.Botao>
+                    </>
+                  ) : null}
+                </div>
+              )}
               <table className="painel__tabela">
                 <thead>
                   <tr className="rotulo">
@@ -253,7 +371,17 @@ export function PainelCardapio() {
                   {selecionada?.itens.map((item) => (
                     <tr key={item.id} className="corpo" data-esgotado={!item.disponivel || undefined}>
                       <th scope="row" className="corpo-forte">
-                        {item.nome}
+                        <span className="item-form__nome">
+                          {item.nome}
+                          <button
+                            type="button"
+                            className="painel__link legenda"
+                            aria-label={`Editar ${item.nome}`}
+                            onClick={() => selecionada && setEditandoItem({ item, idCategoria: selecionada.id })}
+                          >
+                            Editar
+                          </button>
+                        </span>
                       </th>
                       <td className="painel__preco">{precoExibido(item)}</td>
                       <td>
@@ -293,6 +421,7 @@ export function PainelCardapio() {
                 </tbody>
               </table>
             </section>
+            )}
           </div>
         )}
       </main>

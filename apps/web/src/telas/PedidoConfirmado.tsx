@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ErroDaApi, type VisaoDoPedido, api, reais } from '../api';
+import { avisoParaOCliente } from '../regras/cancelamento';
+import { telefone } from '../regras/formatos';
 import { textoDoTempo } from '../regras/loja';
-import { mostraEstimativa, situacaoParaOCliente } from '../regras/situacao-do-pedido';
+import { mostraEstimativa, ondeEntrega, situacaoParaOCliente } from '../regras/situacao-do-pedido';
 import { acompanhar } from '../tempo-real';
 
 
@@ -9,15 +11,20 @@ interface Props {
   idPedido: string;
   inicial?: VisaoDoPedido;
   onNovoPedido: () => void;
+  /** Pix expirado: o carrinho novo, com os mesmos itens e dados, vai para a sacola. */
+  onRefazer: (novo: VisaoDoPedido) => void;
+  /** UC08 (27/11/2026): o cliente não cancela pelo site; liga para a loja. Só dígitos, com DDI. */
+  telefoneDaLoja?: string;
 }
 
 /** LJ-04 · Pedido confirmado (UC01 linha 14 e UC04): o Pix aprovado pelo webhook leva o pedido à cozinha. */
-export function PedidoConfirmado({ idPedido, inicial, onNovoPedido }: Props) {
+export function PedidoConfirmado({ idPedido, inicial, onNovoPedido, onRefazer, telefoneDaLoja }: Props) {
   const C = window.Comanda;
   const [pedido, setPedido] = useState<VisaoDoPedido | undefined>(inicial);
   const [erro, setErro] = useState<string>();
   const [copiado, setCopiado] = useState(false);
   const [simulando, setSimulando] = useState(false);
+  const [refazendo, setRefazendo] = useState(false);
   const aguardandoPix = pedido?.status === 'AguardandoPagamento';
 
   const carregar = useCallback(async () => {
@@ -56,7 +63,21 @@ export function PedidoConfirmado({ idPedido, inicial, onNovoPedido }: Props) {
   }
 
   const situacao = situacaoParaOCliente(pedido);
-  const pix = pedido.status === 'AguardandoPagamento' ? pedido.cobranca : undefined;
+  const divergente = pedido.status === 'AguardandoPagamento' && pedido.pixDivergente !== undefined;
+  const pix = pedido.status === 'AguardandoPagamento' && !divergente ? pedido.cobranca : undefined;
+  const expirou = pedido.status === 'Cancelado' && pedido.cancelamento?.motivo === 'PixExpirado';
+  const canceladoPelaLoja = pedido.status === 'Cancelado' && pedido.cancelamento?.motivo === 'PelaLoja';
+  const emAndamento = pedido.status === 'AguardandoPagamento' || pedido.status === 'EmProducao' || pedido.status === 'Pronto';
+
+  async function refazer() {
+    setRefazendo(true);
+    try {
+      onRefazer(await api.refazerPedido(idPedido));
+    } catch (e) {
+      setErro(e instanceof ErroDaApi ? e.message : 'Não foi possível montar a sacola de novo.');
+      setRefazendo(false);
+    }
+  }
 
   async function simularPagamento() {
     if (!pix) return;
@@ -95,7 +116,39 @@ export function PedidoConfirmado({ idPedido, inicial, onNovoPedido }: Props) {
           ) : null}
         </section>
 
-        {pix ? (
+        {canceladoPelaLoja ? (
+          <section className="confirmado__pix" aria-labelledby="cancelado-titulo">
+            <h2 id="cancelado-titulo" className="titulo-3">
+              Pedido cancelado
+            </h2>
+            <p className="corpo">{avisoParaOCliente(pedido)}</p>
+            {telefoneDaLoja ? (
+              <p className="corpo">
+                Dúvidas? Fale com a loja: <a href={`tel:+${telefoneDaLoja}`}>{telefone(telefoneDaLoja)}</a>
+              </p>
+            ) : null}
+          </section>
+        ) : null}
+
+        {expirou ? (
+          <section className="confirmado__pix" aria-labelledby="expirou-titulo">
+            <h2 id="expirou-titulo" className="titulo-3">
+              O Pix expirou
+            </h2>
+            <p className="corpo">O pagamento não chegou em 30 minutos, e o pedido foi cancelado. A cozinha não começou nada.</p>
+            <C.Botao bloco disabled={refazendo} onClick={() => void refazer()}>
+              {refazendo ? 'Montando a sacola…' : 'Fazer o pedido de novo'}
+            </C.Botao>
+            <p className="legenda texto-suave">A sacola volta com os mesmos itens e dados. Confira e pague com um Pix novo.</p>
+          </section>
+        ) : divergente ? (
+          <section className="confirmado__pix" aria-labelledby="divergente-titulo">
+            <h2 id="divergente-titulo" className="titulo-3">
+              Recebemos um Pix com valor diferente
+            </h2>
+            <p className="corpo">A loja vai conferir o pagamento e falar com você pelo telefone do pedido. Esta tela atualiza sozinha.</p>
+          </section>
+        ) : pix ? (
           <section className="confirmado__pix" aria-labelledby="pix-titulo">
             <h2 id="pix-titulo" className="titulo-3">
               Pague com Pix
@@ -126,6 +179,12 @@ export function PedidoConfirmado({ idPedido, inicial, onNovoPedido }: Props) {
           <p className="corpo confirmado__pagamento">
             Pagamento em dinheiro {pedido.tipo === 'Retirada' ? 'no balcão' : 'na entrega'}
             {pedido.trocoParaCentavos ? `, com troco para ${reais(pedido.trocoParaCentavos)}` : ''}.
+          </p>
+        ) : null}
+
+        {emAndamento && telefoneDaLoja ? (
+          <p className="corpo confirmado__contato">
+            Precisa mudar ou cancelar? Ligue para a loja: <a href={`tel:+${telefoneDaLoja}`}>{telefone(telefoneDaLoja)}</a>
           </p>
         ) : null}
 
@@ -170,9 +229,7 @@ export function PedidoConfirmado({ idPedido, inicial, onNovoPedido }: Props) {
             </div>
           </dl>
           <p className="corpo texto-suave">
-            {pedido.tipo === 'Retirada' || !pedido.endereco
-              ? 'Retirada no balcão da loja.'
-              : `Entrega em ${pedido.endereco.logradouro}, ${pedido.endereco.numero}${pedido.endereco.complemento ? `, ${pedido.endereco.complemento}` : ''} · ${pedido.endereco.bairro}.`}
+            {ondeEntrega(pedido)}
           </p>
         </section>
 

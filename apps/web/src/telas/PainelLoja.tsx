@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { type BairroDaLoja, type ConfiguracoesDaLoja, type DadosDoBairro, ErroDaApi, api, reais } from '../api';
-import { centavosDe, horaComData } from '../regras/formatos';
+import { centavosDe, horaComData, telefone } from '../regras/formatos';
 import {
   type DiaComTurnos,
   type DiaDaSemana,
@@ -29,6 +29,8 @@ export function PainelLoja() {
   const [config, setConfig] = useState<ConfiguracoesDaLoja>();
   const [horario, setHorario] = useState<DiaComTurnos[]>([]);
   const [minimo, setMinimo] = useState('');
+  /** UC08 (27/11/2026): o telefone que o cliente vê no pedido para mudar ou desistir. */
+  const [telefoneDaLoja, setTelefoneDaLoja] = useState('');
   const [preparo, setPreparo] = useState('');
   const [editando, setEditando] = useState<string>();
   const [mensagem, setMensagem] = useState<Aviso>();
@@ -46,6 +48,7 @@ export function PainelLoja() {
         setHorario(horarioParaATela(c.horario));
         setMinimo(reaisNoCampo(c.pedidoMinimoCentavos));
         setPreparo(String(c.tempoPreparoMin));
+        setTelefoneDaLoja(c.telefone ? telefone(c.telefone) : '');
       })
       .catch((e: unknown) => setMensagem({ texto: e instanceof ErroDaApi ? e.message : 'Não foi possível carregar a loja.', erro: true }));
   }, []);
@@ -70,6 +73,13 @@ export function PainelLoja() {
   function salvarHorario(e: React.FormEvent) {
     e.preventDefault();
     void mudar(() => api.definirHorario(horarioParaOServidor(horario)), 'Horário salvo.', (c) => setHorario(horarioParaATela(c.horario)));
+  }
+
+  function salvarTelefone(e: React.FormEvent) {
+    e.preventDefault();
+    void mudar(() => api.definirTelefoneDaLoja(telefoneDaLoja), telefoneDaLoja.trim() ? 'Telefone da loja salvo.' : 'Telefone da loja retirado.', (c) =>
+      setTelefoneDaLoja(c.telefone ? telefone(c.telefone) : ''),
+    );
   }
 
   function salvarRegras(e: React.FormEvent) {
@@ -245,6 +255,28 @@ export function PainelLoja() {
                     <p className="legenda texto-suave">
                       O mínimo vale para entrega; 0 é sem mínimo. O cliente vê o preparo mais o tempo do bairro (ex.: {preparoNum} + 15 = {preparoNum + 15} min).
                     </p>
+                    <div className="promo-form__acoes">
+                      <P.Botao type="submit">Salvar</P.Botao>
+                    </div>
+                  </form>
+                </section>
+
+                <section className="equipe__bloco" aria-labelledby="loja-telefone">
+                  <h2 id="loja-telefone" className="titulo-3">
+                    Telefone para o cliente
+                  </h2>
+                  <form className="promo-form" aria-label="Telefone para o cliente" onSubmit={salvarTelefone}>
+                    <label className="promo-form__campo">
+                      <span className="legenda">Telefone ou WhatsApp da loja</span>
+                      <input
+                        className="painel__campo corpo"
+                        inputMode="tel"
+                        placeholder="(31) 3333-4444"
+                        value={telefoneDaLoja}
+                        onChange={(e) => setTelefoneDaLoja(e.target.value)}
+                      />
+                    </label>
+                    <p className="legenda texto-suave">O cliente vê no pedido, para mudar ou desistir: o site não cancela sozinho.</p>
                     <div className="promo-form__acoes">
                       <P.Botao type="submit">Salvar</P.Botao>
                     </div>

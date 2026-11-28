@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { novoId } from './id';
+import { instanteDoId, novoId } from './id';
+
+describe('instanteDoId', () => {
+  it('devolve o instante em que o id foi criado; id que não é v7 não tem instante', () => {
+    const instante = Date.parse('2026-11-26T20:00:00-03:00');
+    expect(instanteDoId(novoId(instante))).toBe(instante);
+    expect(instanteDoId('5b0c3f1e-8a2b-4c1d-9e0f-123456789abc')).toBeUndefined();
+    expect(instanteDoId('qualquer coisa')).toBeUndefined();
+  });
+});
 
 describe('novoId (UUID v7)', () => {
   it('tem o formato de UUID versão 7, variante RFC 9562', () => {

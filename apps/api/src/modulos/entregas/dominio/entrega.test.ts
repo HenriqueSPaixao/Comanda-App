@@ -137,3 +137,23 @@ describe('Rota até o ponto de entrega (RF-80)', () => {
     expect(v.endereco).toBe('Av. Brasil, 455 · Funcionários');
   });
 });
+
+describe('Pedido cancelado pela loja (UC08, 27/11/2026)', () => {
+  it('a entrega aberta fecha como cancelada: o link fica só de leitura, sem rota, e o toque repetido não muda nada', () => {
+    const { entrega } = Entrega.criar(resumo('Dinheiro'), marcos, agora);
+    entrega.iniciar(agora);
+    expect(entrega.cancelar(agora)).toBe(true);
+    expect(entrega.cancelar(agora)).toBe(false);
+    expect(entrega.visao()).toMatchObject({ fechada: true, resultado: 'Cancelada' });
+    expect(entrega.visao().linkRota).toBeUndefined();
+    expect(() => entrega.concluir(reais(100), reais(20), agora)).toThrow(/fechada/);
+  });
+
+  it('a entrega já fechada não muda', () => {
+    const { entrega } = Entrega.criar(resumo('Pix'), marcos, agora);
+    entrega.iniciar(agora);
+    entrega.concluir(Quantia.ZERO, Quantia.ZERO, agora);
+    expect(entrega.cancelar(agora)).toBe(false);
+    expect(entrega.resultado).toBe('Sucesso');
+  });
+});

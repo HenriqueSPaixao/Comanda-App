@@ -10,7 +10,7 @@ import { ControladorDaCozinha } from '../aplicacao/controlador-da-cozinha';
 @Injectable()
 export class AssinanteDeEventosDaCozinha implements AssinanteDeEventos, OnModuleInit {
   readonly nome = 'cozinha';
-  readonly tipos = ['PedidoAptoParaProducao', 'EntregaIniciada', 'PedidoRetirado'] as const;
+  readonly tipos = ['PedidoAptoParaProducao', 'EntregaIniciada', 'PedidoRetirado', 'PedidoCancelado'] as const;
 
   constructor(
     @Inject(DistribuidorDeEventos) private readonly distribuidor: DistribuidorDeEventos,
@@ -24,5 +24,6 @@ export class AssinanteDeEventosDaCozinha implements AssinanteDeEventos, OnModule
   async receber(evento: EventoDoComanda): Promise<void> {
     if (evento.tipo === 'PedidoAptoParaProducao') await this.controlador.aoReceberPedidoApto(evento);
     else if (evento.tipo === 'EntregaIniciada' || evento.tipo === 'PedidoRetirado') await this.controlador.aoReceberSaida(evento);
+    else if (evento.tipo === 'PedidoCancelado') await this.controlador.aoReceberPedidoCancelado(evento);
   }
 }

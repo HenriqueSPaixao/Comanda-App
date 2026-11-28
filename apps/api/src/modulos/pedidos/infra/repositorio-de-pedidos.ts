@@ -1,5 +1,6 @@
 import type {
   ComponenteDoCombo,
+  DevolucaoDoPagamento,
   EventoDoComanda,
   FormaDePagamento,
   PromocaoAplicada,
@@ -18,7 +19,7 @@ import { EnderecoDeEntrega } from '../dominio/endereco-de-entrega';
 import { HorarioDeFuncionamento } from '../dominio/horario-de-funcionamento';
 import { LinhaDeItem } from '../dominio/linha-de-item';
 import { Loja } from '../dominio/loja';
-import { type CanalDoPedido, type ModalidadeDoCartao, Pedido, type StatusDoPedido } from '../dominio/pedido';
+import { type CanalDoPedido, type ModalidadeDoCartao, type MotivoDoCancelamento, Pedido, type StatusDoPedido } from '../dominio/pedido';
 import type { DadosDoEndereco } from '../dominio/endereco-de-entrega';
 import { ZonaDeEntrega } from '../dominio/zona-de-entrega';
 
@@ -32,6 +33,7 @@ interface TabelaLoja {
   horario_funcionamento: string | null;
   capa: string | null;
   logo: string | null;
+  icone: string | null;
   ultimo_numero_dia: number;
   data_ultimo_numero: string;
   /** UC10: até quando os pedidos ficam pausados. */
@@ -105,6 +107,15 @@ interface TabelaPedido {
   entrega_nao_feita_id: string | null;
   entrega_nao_feita_motivo: string | null;
   entrega_nao_feita_em: Date | null;
+  cancelado_motivo: MotivoDoCancelamento | null;
+  cancelado_em: Date | null;
+  cancelado_texto: string | null;
+  cancelado_por_conta: string | null;
+  cancelado_por_nome: string | null;
+  cancelado_devolucao: DevolucaoDoPagamento | null;
+  cancelado_compensacao: string | null;
+  pix_divergente_valor: string | null;
+  pix_divergente_em: Date | null;
   versao: number;
 }
 interface TabelaLinha {
@@ -139,6 +150,8 @@ interface TabelaOutbox {
   criado_em: Generated<Date>;
   publicado_em: Date | null;
   tentativas: Generated<number>;
+  /** Gravado pelo distribuidor quando um assinante falha (migração 0016). */
+  ultimo_erro: Generated<string | null>;
 }
 
 interface TabelaInbox {
@@ -170,6 +183,8 @@ export interface SessaoDePedidos {
   clientePorTelefone(digitos: string): Promise<ClienteConhecido | undefined>;
   /** PN-03: pedidos em andamento e os do dia, do mais novo para o mais antigo. */
   pedidosDoPainel(dia: string): Promise<Pedido[]>;
+  /** Fechamento do dia: os confirmados no dia e, à parte, os de outros dias entregues hoje (acerto). */
+  pedidosDoFechamento(dia: string, idsExtras: readonly string[]): Promise<Pedido[]>;
   /** Outbox na mesma transação da mudança (artefato 19, DF-08). */
   publicar(evento: EventoDoComanda, idAgregado: string): Promise<void>;
   /**
@@ -244,6 +259,18 @@ export class RepositorioDePedidos {
           for (const { id } of linhas) lista.push(await this.obterPedido(trx, id));
           return lista;
         },
+        pedidosDoFechamento: async (dia, idsExtras) => {
+          const linhas = await trx
+            .selectFrom('pedidos.pedido')
+            .select('id')
+            .where('status', '!=', 'EmMontagem')
+            .where((eb) => (idsExtras.length > 0 ? eb.or([eb('data_numero', '=', dia), eb('id', 'in', [...idsExtras])]) : eb('data_numero', '=', dia)))
+            .orderBy('confirmado_em')
+            .execute();
+          const lista: Pedido[] = [];
+          for (const { id } of linhas) lista.push(await this.obterPedido(trx, id));
+          return lista;
+        },
         publicar: (evento, idAgregado) => this.publicar(trx, evento, idAgregado),
         registrarNaInbox: async (idEvento, consumidor) => {
           const r = await trx
@@ -275,6 +302,8 @@ export class RepositorioDePedidos {
       ...(l.horario_funcionamento ? { horario: HorarioDeFuncionamento.deTexto(l.horario_funcionamento) } : {}),
       ...(l.capa ? { capa: l.capa } : {}),
       ...(l.logo ? { logo: l.logo } : {}),
+      ...(l.icone ? { icone: l.icone } : {}),
+      ...(l.telefone ? { telefone: l.telefone } : {}),
       ...(l.pausada_ate ? { pausadaAte: l.pausada_ate } : {}),
     });
     this.versoesDeLoja.set(loja, l.versao);
@@ -291,6 +320,8 @@ export class RepositorioDePedidos {
       horario_funcionamento: e.horario?.emTexto() ?? null,
       capa: e.capa ?? null,
       logo: e.logo ?? null,
+      icone: e.icone ?? null,
+      telefone: e.telefone ?? null,
       ultimo_numero_dia: e.ultimoNumeroDoDia,
       data_ultimo_numero: e.dataUltimoNumero,
       pausada_ate: e.pausadaAte ?? null,
@@ -299,7 +330,7 @@ export class RepositorioDePedidos {
     if (versao === undefined) {
       await trx
         .insertInto('pedidos.loja')
-        .values({ id: e.id, tenant_id: idTenant, telefone: null, versao: 1, ...colunas })
+        .values({ id: e.id, tenant_id: idTenant, versao: 1, ...colunas })
         .execute();
       this.versoesDeLoja.set(loja, 1);
     } else {
@@ -397,6 +428,21 @@ export class RepositorioDePedidos {
       ...(p.fora_do_horario ? { foraDoHorario: true } : {}),
       ...(p.entrega_nao_feita_id && p.entrega_nao_feita_motivo && p.entrega_nao_feita_em
         ? { entregaNaoFeita: { idEntrega: p.entrega_nao_feita_id, motivo: p.entrega_nao_feita_motivo, em: p.entrega_nao_feita_em } }
+        : {}),
+      ...(p.cancelado_motivo && p.cancelado_em
+        ? {
+            cancelamento: {
+              motivo: p.cancelado_motivo,
+              em: p.cancelado_em,
+              ...(p.cancelado_texto ? { texto: p.cancelado_texto } : {}),
+              ...(p.cancelado_por_conta && p.cancelado_por_nome ? { quem: { id: p.cancelado_por_conta, nome: p.cancelado_por_nome } } : {}),
+              ...(p.cancelado_devolucao ? { devolucao: p.cancelado_devolucao } : {}),
+              ...(p.cancelado_compensacao ? { compensacao: p.cancelado_compensacao } : {}),
+            },
+          }
+        : {}),
+      ...(p.pix_divergente_valor !== null && p.pix_divergente_em
+        ? { pixDivergente: { valorPago: quantiaDoBanco(p.pix_divergente_valor), em: p.pix_divergente_em } }
         : {}),
       linhas: linhas.map((l) =>
         LinhaDeItem.reconstituir({
@@ -510,6 +556,15 @@ export class RepositorioDePedidos {
       entrega_nao_feita_id: e.entregaNaoFeita?.idEntrega ?? null,
       entrega_nao_feita_motivo: e.entregaNaoFeita?.motivo ?? null,
       entrega_nao_feita_em: e.entregaNaoFeita?.em ?? null,
+      cancelado_motivo: e.cancelamento?.motivo ?? null,
+      cancelado_em: e.cancelamento?.em ?? null,
+      cancelado_texto: e.cancelamento?.texto ?? null,
+      cancelado_por_conta: e.cancelamento?.quem?.id ?? null,
+      cancelado_por_nome: e.cancelamento?.quem?.nome ?? null,
+      cancelado_devolucao: e.cancelamento?.devolucao ?? null,
+      cancelado_compensacao: e.cancelamento?.compensacao ?? null,
+      pix_divergente_valor: e.pixDivergente ? quantiaParaBanco(e.pixDivergente.valorPago) : null,
+      pix_divergente_em: e.pixDivergente?.em ?? null,
     };
 
     const versao = this.versoesDePedido.get(pedido);

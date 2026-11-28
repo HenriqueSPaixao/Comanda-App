@@ -8,13 +8,14 @@ import { ModuloPagamentos } from './modulos/pagamentos/modulo-pagamentos';
 import { ModuloPedidos } from './modulos/pedidos/modulo-pedidos';
 import { RepositorioDeTenants } from './modulos/plataforma/infra/repositorio-de-tenants';
 import { ModuloPlataforma } from './modulos/plataforma/modulo-plataforma';
+import { ModuloRelatorios } from './modulos/relatorios/modulo-relatorios';
 
 /**
  * Monólito modular (DA-02): os módulos do Ciclo 1 entram aqui conforme as rodadas avançam.
  * O gateway de tempo real acha o restaurante pela Plataforma, como o resolvedor do HTTP.
  */
 @Module({
-  imports: [ModuloComum, ModuloPlataforma, ModuloCardapio, ModuloPagamentos, ModuloPedidos, ModuloCozinha, ModuloEntregas],
+  imports: [ModuloComum, ModuloPlataforma, ModuloCardapio, ModuloPagamentos, ModuloPedidos, ModuloCozinha, ModuloEntregas, ModuloRelatorios],
   providers: [{ provide: BUSCA_DE_TENANT, useExisting: RepositorioDeTenants }, GatewayTempoReal],
 })
 export class ModuloRaiz {}

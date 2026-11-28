@@ -7,7 +7,8 @@ import { Quantia } from '../../../comum/dominio/quantia';
 import { BaixaDePagamento } from './baixa-de-pagamento';
 import type { Entregador } from './entregador';
 
-export type ResultadoDaEntrega = 'Sucesso' | 'Insucesso';
+/** Cancelada: a loja cancelou o pedido com a entrega aberta (UC08, 27/11/2026). */
+export type ResultadoDaEntrega = 'Sucesso' | 'Insucesso' | 'Cancelada';
 
 export interface EstadoDaEntrega {
   id: string;
@@ -224,6 +225,17 @@ export class Entrega {
     this.estado.resultado = 'Insucesso';
     this.estado.motivoInsucesso = limpo;
     this.estado.entregueEm = agora;
+  }
+
+  /**
+   * UC08 (27/11/2026): a loja cancelou o pedido. A entrega aberta fecha; o link fica só de
+   * leitura, avisando o entregador. Fechada antes, não muda: devolve falso.
+   */
+  cancelar(agora: Date): boolean {
+    if (this.fechada()) return false;
+    this.estado.resultado = 'Cancelada';
+    this.estado.entregueEm = agora;
+    return true;
   }
 
   private exigirAberta(): void {

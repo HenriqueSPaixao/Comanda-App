@@ -23,6 +23,8 @@ export interface ConfiguracoesDaLoja {
   pedidoMinimoCentavos: number;
   tempoPreparoMin: number;
   bairros: BairroDaLoja[];
+  /** Telefone que o cliente vê no pedido para mudar ou desistir (só dígitos, com DDI; 27/11/2026). */
+  telefone?: string;
 }
 
 export type PedidoDePausa = { minutos: number } | { ateOProximoTurno: true };
@@ -48,6 +50,11 @@ export class ControladorDaLoja {
 
   definirRegras(pedidoMinimoCentavos: number, tempoPreparoMin: number): Promise<ConfiguracoesDaLoja> {
     return this.mudar((loja) => loja.definirRegrasDeEntrega(Quantia.deCentavos(pedidoMinimoCentavos), tempoPreparoMin));
+  }
+
+  /** O cliente não cancela pelo site: liga para a loja (decisão de 27/11/2026). Vazio tira. */
+  definirTelefone(texto: string): Promise<ConfiguracoesDaLoja> {
+    return this.mudar((loja) => loja.definirTelefone(texto));
   }
 
   cadastrarBairro(nome: string, taxaCentavos: number, tempoMin: number): Promise<ConfiguracoesDaLoja> {
@@ -94,6 +101,7 @@ export class ControladorDaLoja {
       pedidoMinimoCentavos: loja.pedidoMinimo.centavos,
       tempoPreparoMin: loja.tempoPreparoPadraoMin,
       bairros: loja.zonas.map((z) => ({ id: z.id, nome: z.nome, taxaCentavos: z.taxa.centavos, tempoMin: z.tempoMin, ativo: z.ativa })),
+      ...(loja.telefone ? { telefone: loja.telefone } : {}),
     };
   }
 }

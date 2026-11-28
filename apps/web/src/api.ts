@@ -1,5 +1,6 @@
 // Chamadas à API do Comanda. O restaurante vem do endereço da página (forneria.localhost).
 import { type PapelNaLoja, destinoDoLogin } from './regras/acesso';
+import type { ItemParaOServidor, OpcaoDoCatalogo } from './regras/item-do-cardapio';
 import type { DiaComTurnos, PedidoDePausa } from './regras/loja';
 
 export type TipoDeOpcao = 'Tamanho' | 'Borda' | 'Extra';
@@ -156,6 +157,10 @@ export interface VisaoDaLoja {
   /** Foto de capa e logo do cabeçalho; ausentes, o cabeçalho mostra só o nome. */
   capa?: string;
   logo?: string;
+  /** Ícone do app instalável; ausente, vale o do Comanda (27/11/2026). */
+  icone?: string;
+  /** Telefone da loja (só dígitos, com DDI): o cliente liga para mudar ou desistir (27/11/2026). */
+  telefone?: string;
 }
 
 export interface DadosDoBairro {
@@ -182,9 +187,27 @@ export interface ConfiguracoesDaLoja {
   pedidoMinimoCentavos: number;
   tempoPreparoMin: number;
   bairros: BairroDaLoja[];
+  /** Telefone que o cliente vê no pedido (só dígitos, com DDI). */
+  telefone?: string;
 }
 
 export type TipoDePedido = 'Entrega' | 'Retirada';
+/** O que a loja faz com o dinheiro que já entrou, ao cancelar (UC08, 27/11/2026). */
+export type DevolucaoDoPagamento = 'Estornar' | 'DevolverAMao' | 'Compensar';
+
+/** PN-10 · Fechamento do dia (RF-52, 27/11/2026). */
+export interface FechamentoDoDia {
+  dia: string;
+  vendas: { pedidos: number; totalCentavos: number; taxasDeEntregaCentavos: number; descontosCentavos: number; ticketMedioCentavos: number };
+  porForma: { forma: string; nome: string; pedidos: number; totalCentavos: number }[];
+  porCanal: { canal: string; pedidos: number; totalCentavos: number }[];
+  emAberto: { pedidos: number; totalCentavos: number };
+  esperandoPix: number;
+  pixExpirados: number;
+  cancelados: { numero: number; confirmadoEm: string; totalCentavos: number; forma: string; motivo: string; quem?: string; dinheiro: string }[];
+  entregadores: { nome: string; telefone: string; entregas: number; taxasCentavos: number; dinheiroCentavos: number; cartaoCentavos: number; saldoCentavos: number }[];
+  caixa: { dinheiroNoBalcaoCentavos: number; dinheiroDosEntregadoresCentavos: number; taxasAPagarCentavos: number; aDevolverCentavos: number };
+}
 /** PixManual = já pago na chave da loja, conferido pelo balcão; CartaoNaEntrega = maquininha. */
 export type FormaDePagamento = 'Pix' | 'Dinheiro' | 'PixManual' | 'CartaoNaEntrega';
 export type ModalidadeDoCartao = 'Credito' | 'Debito';
@@ -264,6 +287,25 @@ export interface VisaoDoPedido {
   foraDoHorario?: boolean;
   /** A última entrega voltou sem sucesso: o pedido está de novo na fila (UC17). */
   entregaNaoFeita?: { motivo: string; em: string };
+  /** Cancelado sozinho: hoje, só pelo Pix que venceu sem pagamento (26/11/2026). */
+  /** Pix vencido (26/11/2026) ou cancelado pela loja (UC08, 27/11/2026); o link do cliente não traz o texto nem quem. */
+  cancelamento?: {
+    motivo: 'PixExpirado' | 'PelaLoja';
+    em: string;
+    texto?: string;
+    quem?: string;
+    devolucao?: DevolucaoDoPagamento;
+    compensacao?: string;
+  };
+  /** Só no painel: o pedido ainda pode ser cancelado e, com o dinheiro dentro, como devolver. */
+  cancelavel?: boolean;
+  devolucoesPossiveis?: DevolucaoDoPagamento[];
+  /** Cancelado com o dinheiro a devolver à mão: por quê (ex.: o gateway recusou o estorno). */
+  motivoDaDevolucao?: string;
+  /** O Pix entrou com outro valor: o painel avisa e o gestor libera (26/11/2026). */
+  pixDivergente?: { valorPagoCentavos: number; em: string };
+  /** Link do cliente com o pedido terminado: sem a rua nem o ponto, só o bairro (27/11/2026). */
+  dadosOcultos?: { bairro?: string };
   /** Ponto de entrega marcado pelo cliente (RF-80). */
   ponto?: PontoNoMapa & { aproximado: boolean; linkDoMaps: string };
   cobranca?: { idPagamento: string; status: string; qrCode?: string; copiaECola?: string; simulada?: boolean };
@@ -274,6 +316,8 @@ export interface VisaoDoPedido {
 export interface Sessao {
   quem: { tipo: 'Pessoa' | 'Tablet'; id: string; nome: string; papel: PapelNaLoja };
   trocarSenha: boolean;
+  /** Só no GET da sessão: a aba Testes existe só no ambiente local. */
+  ambienteLocal?: boolean;
 }
 
 /** Uma pessoa na tela Equipe (PN-08). */
@@ -313,7 +357,7 @@ export interface VisaoDaEntrega {
   cobrar: string;
   saiu: boolean;
   fechada: boolean;
-  resultado?: 'Sucesso' | 'Insucesso';
+  resultado?: 'Sucesso' | 'Insucesso' | 'Cancelada';
 }
 
 /** Entregador guardado pela loja: vira botão no envio. */
@@ -341,7 +385,7 @@ export interface EntregaNoPainel {
   entregador: string;
   enviadaEm: string;
   saiuEm?: string;
-  resultado?: 'Sucesso' | 'Insucesso';
+  resultado?: 'Sucesso' | 'Insucesso' | 'Cancelada';
   motivo?: string;
 }
 
@@ -438,6 +482,19 @@ export const api = {
   cardapio: () => pedir<VisaoDoCardapio>('/api/cardapio'),
   marcarEsgotado: (idItem: string) => pedir<void>(`/api/cardapio/itens/${idItem}/esgotado`, { method: 'PUT' }),
   marcarDisponivel: (idItem: string) => pedir<void>(`/api/cardapio/itens/${idItem}/esgotado`, { method: 'DELETE' }),
+  /** PN-02 (27/11/2026): o catálogo de tamanhos, bordas e extras, as categorias e o item. */
+  opcoesDoCatalogo: () => pedir<OpcaoDoCatalogo[]>('/api/cardapio/opcoes'),
+  criarCategoria: (nome: string, ordemExibicao: number) =>
+    pedir<{ id: string }>('/api/cardapio/categorias', { method: 'POST', body: JSON.stringify({ nome, ordemExibicao }) }),
+  editarCategoria: (id: string, nome: string, ordemExibicao: number) =>
+    pedir<{ id: string }>(`/api/cardapio/categorias/${id}`, { method: 'PUT', body: JSON.stringify({ nome, ordemExibicao }) }),
+  salvarItem: (idCategoria: string, idItem: string | undefined, dados: ItemParaOServidor) =>
+    pedir<{ id: string }>(`/api/cardapio/categorias/${idCategoria}/itens${idItem ? `/${idItem}` : ''}`, {
+      method: idItem ? 'PUT' : 'POST',
+      body: JSON.stringify(dados),
+    }),
+  /** A foto já reduzida no navegador vai como o próprio arquivo; volta o caminho para o item. */
+  enviarFoto: (foto: Blob) => pedir<{ foto: string }>('/api/cardapio/fotos', { method: 'POST', body: foto, headers: { 'Content-Type': foto.type } }),
 
   // Etiquetas da loja (PN-01, RF-83).
   criarEtiqueta: (nome: string) => pedir<Etiqueta>('/api/cardapio/etiquetas', { method: 'POST', body: JSON.stringify({ nome }) }),
@@ -564,6 +621,18 @@ export const api = {
 
   /** Só no ambiente local (gateway simulado): faz o papel do banco pagando o Pix. */
   simularPix: (idPagamento: string) => pedir<void>(`/api/pagamentos/${idPagamento}/pix-simulado`, { method: 'POST' }),
+  /** LJ-04, depois do Pix expirado: um carrinho novo com os mesmos itens e dados (26/11/2026). */
+  refazerPedido: (idPedido: string) => pedir<VisaoDoPedido>(`/api/pedidos/${idPedido}/refazer`, { method: 'POST' }),
+  /** PN-03, UC08: gestor ou balcão cancela, com o motivo e, com o dinheiro dentro, a devolução. */
+  cancelarPedido: (idPedido: string, dados: { motivo: string; devolucao?: DevolucaoDoPagamento; compensacao?: string }) =>
+    pedir<VisaoDoPedido>(`/api/painel/pedidos/${idPedido}/cancelamento`, { method: 'POST', body: JSON.stringify(dados) }),
+  /** PN-10, só o gestor: o fechamento do dia (padrão: hoje). */
+  fechamento: (dia?: string) => pedir<FechamentoDoDia>(`/api/painel/fechamento${dia ? `?dia=${dia}` : ''}`),
+  /** PN-09: o telefone que o cliente vê no pedido; vazio tira. */
+  definirTelefoneDaLoja: (telefone: string) =>
+    pedir<ConfiguracoesDaLoja>('/api/painel/loja/telefone', { method: 'PUT', body: JSON.stringify({ telefone }) }),
+  /** PN-03, só o gestor: libera para a cozinha o Pix pago com outro valor, depois de conferir no gateway. */
+  liberarPix: (idPedido: string) => pedir<void>(`/api/painel/pedidos/${idPedido}/liberar-pix`, { method: 'POST' }),
 };
 
 export const reais = (centavos: number) => window.Comanda.formatarPreco(centavos / 100);

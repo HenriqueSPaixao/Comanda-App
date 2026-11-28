@@ -212,7 +212,10 @@ export class Cardapio {
     return opcao;
   }
 
-  /** DC-06: cria ou edita um item, ligando as opções admitidas do catálogo. */
+  /**
+   * DC-06: cria ou edita um item, ligando as opções admitidas do catálogo. Editado com outra
+   * categoria, o item muda de categoria e leva o id, o esgotado e as etiquetas (PN-02, 27/11/2026).
+   */
   salvarItem(
     idCategoria: string,
     idItem: string | undefined,
@@ -220,7 +223,12 @@ export class Cardapio {
   ): ItemDeCardapio {
     const categoria = this.categoria(idCategoria);
     const admitidas = [...new Set(dados.idsOpcoes)].map((id) => this.opcaoDoCatalogo(id));
-    return categoria.salvarItem(idItem, dados, admitidas);
+    const origem = idItem === undefined ? undefined : this.categorias.find((c) => c.id !== categoria.id && c.buscar(idItem));
+    if (!origem || idItem === undefined) return categoria.salvarItem(idItem, dados, admitidas);
+    const item = origem.salvarItem(idItem, dados, admitidas); // valida antes de mover
+    origem.retirar(idItem);
+    categoria.receber(item);
+    return item;
   }
 
   /** RF-83: a loja cria a etiqueta; o nome não se repete (sem diferenciar acento nem maiúscula). */

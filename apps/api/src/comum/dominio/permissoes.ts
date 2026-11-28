@@ -17,12 +17,15 @@ export const ACOES = [
   'cozinha.operar', // fila da cozinha e os toques de cada fase
   'loja', // configurações da loja: horário, mínimo, preparo e bairros (UC10)
   'loja.pausar', // pausar e reabrir os pedidos na correria (UC10)
+  'pagamento.liberar', // liberar o Pix pago com valor diferente, depois de conferir no gateway (26/11/2026)
+  'pedido.cancelar', // cancelar o pedido, com o motivo (UC08, 27/11/2026)
+  'fechamento', // fechamento do dia: vendas, cancelados e o acerto dos entregadores (27/11/2026)
 ] as const;
 export type Acao = (typeof ACOES)[number];
 
 const DO_PAPEL: Record<PapelDeAcesso, readonly Acao[]> = {
   Gestor: ACOES,
-  Balcao: ['fila', 'lancamento', 'retirada', 'entregas', 'cozinha.operar', 'loja.pausar'],
+  Balcao: ['fila', 'lancamento', 'retirada', 'entregas', 'cozinha.operar', 'loja.pausar', 'pedido.cancelar'],
   Cozinha: ['cozinha.operar', 'entregas'],
 };
 

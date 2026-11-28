@@ -297,6 +297,156 @@ describe('Loja — identidade do cabeçalho (LJ-01)', () => {
     for (const capa of ['http://exemplo.com/a.jpg', '//exemplo.com/a.jpg', 'javascript:alert(1)', 'fotos/a.jpg']) {
       expect(() => loja.definirIdentidade({ capa })).toThrow(/caminho do site/);
     }
+    expect(() => loja.definirIdentidade({ icone: 'javascript:alert(1)' })).toThrow(/caminho do site/);
+  });
+
+  it('o ícone do app instalável (27/11/2026) é parte da identidade', () => {
+    const loja = lojaDaForneria();
+    loja.definirIdentidade({ capa: '/fotos/forneria/capa-forno.jpg', icone: '/fotos/forneria/icone-512.png' });
+    expect(loja.icone).toBe('/fotos/forneria/icone-512.png');
+    loja.definirIdentidade({ capa: '/fotos/forneria/capa-forno.jpg' });
+    expect(loja.icone).toBeUndefined();
+  });
+});
+
+describe('Pedido — Pix que expira ou chega com outro valor (antes do piloto, 26/11/2026)', () => {
+  const dez = new Date('2026-11-20T20:40:00-03:00');
+
+  function aguardandoPix() {
+    const { loja, pedido } = pedidoPronto('Pix');
+    loja.confirmar(pedido, sexta20h);
+    pedido.registrarCobranca({ idPagamento: 'pag-1', status: 'Pendente' });
+    return { loja, pedido };
+  }
+
+  it('Pix expirado cancela só o pedido que espera o pagamento, uma vez', () => {
+    const { pedido } = aguardandoPix();
+    expect(pedido.cancelarPorPixExpirado(dez)).toBe(true);
+    expect(pedido.status).toBe('Cancelado');
+    expect(pedido.cancelamento).toEqual({ motivo: 'PixExpirado', em: dez });
+    expect(pedido.cancelarPorPixExpirado(dez)).toBe(false);
+    // Aviso de pagamento atrasado não ressuscita o pedido cancelado.
+    expect(pedido.registrarPagamentoAprovado()).toBe(false);
+  });
+
+  it('pedido já pago não é cancelado pelo Pix expirado', () => {
+    const { pedido } = aguardandoPix();
+    pedido.registrarPagamentoAprovado();
+    expect(pedido.cancelarPorPixExpirado(dez)).toBe(false);
+    expect(pedido.status).toBe('EmProducao');
+  });
+
+  it('Pix com outro valor deixa o aviso no pedido, que espera; liberado, vai à cozinha e o aviso some', () => {
+    const { pedido } = aguardandoPix();
+    expect(pedido.registrarPixDivergente(reais(6.4), dez)).toBe(true);
+    expect(pedido.status).toBe('AguardandoPagamento');
+    expect(pedido.pixDivergente?.valorPago.centavos).toBe(640);
+    expect(pedido.registrarPixDivergente(reais(6.4), dez)).toBe(false);
+    expect(pedido.registrarPagamentoAprovado()).toBe(true);
+    expect(pedido.status).toBe('EmProducao');
+    expect(pedido.pixDivergente).toBeUndefined();
+  });
+
+  it('"Fazer o pedido de novo": carrinho novo com os mesmos itens, entrega e pagamento', () => {
+    const { loja, pedido } = aguardandoPix();
+    pedido.cancelarPorPixExpirado(dez);
+    const novo = loja.refazerPedido(pedido, dez);
+    expect(novo.id).not.toBe(pedido.id);
+    expect(novo.status).toBe('EmMontagem');
+    expect(novo.numero).toBeUndefined();
+    expect(novo.linhas.map((l) => [l.nomeExibido, l.quantidade, l.observacao])).toEqual([
+      ['Calabresa', 1, 'sem cebola'],
+      ['Coca-Cola 2 L', 1, undefined],
+    ]);
+    expect(novo.linhas[0]?.id).not.toBe(pedido.linhas[0]?.id);
+    expect(novo.tipo).toBe('Entrega');
+    expect(novo.cliente?.nome).toBe('Carla M.');
+    expect(novo.endereco?.dados.bairro).toBe('Centro');
+    expect(novo.forma).toBe('Pix');
+    expect(novo.total().centavos).toBe(pedido.total().centavos);
+  });
+
+  it('refazer com o bairro parado volta os itens, mas pede a entrega de novo', () => {
+    const { loja, pedido } = aguardandoPix();
+    pedido.cancelarPorPixExpirado(dez);
+    const centro = loja.zonas.find((z) => z.nome === 'Centro');
+    loja.pararDeAtender(centro?.id ?? '');
+    const novo = loja.refazerPedido(pedido, dez);
+    expect(novo.linhas).toHaveLength(2);
+    expect(novo.tipo).toBeUndefined();
+    expect(novo.forma).toBe('Pix');
+  });
+
+  it('só refaz o pedido cancelado pelo Pix expirado', () => {
+    const { loja, pedido } = aguardandoPix();
+    expect(() => loja.refazerPedido(pedido, dez)).toThrow(/Pix expirou/);
+  });
+});
+
+describe('Pedido — cancelar pela loja, UC08 (antes do piloto, 27/11/2026)', () => {
+  const ana = { id: 'conta-ana', nome: 'Ana' };
+  const agora = new Date('2026-11-20T20:30:00-03:00');
+
+  function confirmado(forma: 'Pix' | 'Dinheiro' | 'PixManual', status: 'Pendente' | 'Aprovado' | 'PendenteRecebimento') {
+    const loja = lojaDaForneria();
+    const pedido = loja.novoPedido(sexta20h);
+    pedido.adicionarLinha(calabresaMedia, 1);
+    if (forma === 'PixManual') pedido.definirCanal('Telefone');
+    pedido.definirEntrega('Entrega', contato, endereco, loja.zonaQueAtende('centro'));
+    pedido.definirPagamento(forma);
+    loja.confirmar(pedido, sexta20h);
+    pedido.registrarCobranca({ idPagamento: 'pag-1', status });
+    return pedido;
+  }
+
+  it('cancela com o motivo e quem cancelou; sem dinheiro dentro, não pede devolução', () => {
+    const pedido = confirmado('Dinheiro', 'PendenteRecebimento');
+    expect(pedido.devolucoesPossiveis()).toEqual([]);
+    expect(() => pedido.cancelar({ motivo: '  ', quem: ana }, agora)).toThrow(/motivo/);
+    pedido.cancelar({ motivo: ' Cliente desistiu ', quem: ana }, agora);
+    expect(pedido.status).toBe('Cancelado');
+    expect(pedido.cancelamento).toEqual({ motivo: 'PelaLoja', em: agora, texto: 'Cliente desistiu', quem: ana });
+    expect(() => pedido.cancelar({ motivo: 'De novo', quem: ana }, agora)).toThrow(/já foi cancelado/);
+  });
+
+  it('Pix ainda esperando o pagamento: cancela sem devolução', () => {
+    const pedido = confirmado('Pix', 'Pendente');
+    expect(pedido.devolucoesPossiveis()).toEqual([]);
+    pedido.cancelar({ motivo: 'Pedido duplicado', quem: ana }, agora);
+    expect(pedido.cancelamento?.devolucao).toBeUndefined();
+  });
+
+  it('Pix já pago: a loja escolhe estornar ou compensar, e a compensação diz o que foi combinado', () => {
+    const pedido = confirmado('Pix', 'Aprovado');
+    expect(pedido.devolucoesPossiveis()).toEqual(['Estornar', 'Compensar']);
+    expect(() => pedido.cancelar({ motivo: 'Cliente desistiu', quem: ana }, agora)).toThrow(/dinheiro/);
+    expect(() => pedido.cancelar({ motivo: 'Cliente desistiu', quem: ana, devolucao: 'DevolverAMao' }, agora)).toThrow(/estorno/);
+    expect(() => pedido.cancelar({ motivo: 'Cliente desistiu', quem: ana, devolucao: 'Compensar' }, agora)).toThrow(/combinado/);
+    pedido.cancelar({ motivo: 'Sabor errado', quem: ana, devolucao: 'Compensar', compensacao: ' Crédito no próximo pedido ' }, agora);
+    expect(pedido.cancelamento).toMatchObject({ devolucao: 'Compensar', compensacao: 'Crédito no próximo pedido' });
+  });
+
+  it('Pix na chave da loja: devolver à mão ou compensar (não há estorno pelo gateway)', () => {
+    const pedido = confirmado('PixManual', 'Aprovado');
+    expect(pedido.devolucoesPossiveis()).toEqual(['DevolverAMao', 'Compensar']);
+    expect(() => pedido.cancelar({ motivo: 'Cliente desistiu', quem: ana, devolucao: 'Estornar' }, agora)).toThrow(/chave da loja/);
+    pedido.cancelar({ motivo: 'Cliente desistiu', quem: ana, devolucao: 'DevolverAMao' }, agora);
+    expect(pedido.cancelamento?.devolucao).toBe('DevolverAMao');
+  });
+
+  it('Pix pago com outro valor também tem dinheiro dentro', () => {
+    const pedido = confirmado('Pix', 'Pendente');
+    pedido.registrarPixDivergente(reais(6.4), agora);
+    expect(pedido.devolucoesPossiveis()).toEqual(['Estornar', 'Compensar']);
+  });
+
+  it('não cancela o pedido que já saiu para entrega ou foi entregue', () => {
+    const pedido = confirmado('Dinheiro', 'PendenteRecebimento');
+    pedido.registrarPronto();
+    expect(pedido.cancelavel).toBe(true);
+    pedido.registrarSaida();
+    expect(pedido.cancelavel).toBe(false);
+    expect(() => pedido.cancelar({ motivo: 'Cliente desistiu', quem: ana }, agora)).toThrow(/saiu para entrega/);
   });
 });
 

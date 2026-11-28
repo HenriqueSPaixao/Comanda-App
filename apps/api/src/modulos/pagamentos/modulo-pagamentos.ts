@@ -3,6 +3,7 @@ import { FACHADA_DE_PAGAMENTOS } from '../../comum/fachadas';
 import { criarBanco } from '../../comum/infra/banco';
 import { CONFIGURACAO, type Configuracao } from '../../comum/infra/configuracao';
 import { AssinanteDeEventosDePagamentos } from './api/assinante-de-eventos';
+import { ConferenciaDosPix } from './api/conferencia-dos-pix';
 import { RotasDePagamentos } from './api/rotas-de-pagamentos';
 import { ControladorDePagamentos } from './aplicacao/controlador-de-pagamentos';
 import { GatewayMercadoPago } from './infra/gateway-mercado-pago';
@@ -39,6 +40,8 @@ function criarGateway(config: Configuracao): AdaptadorDoGateway {
     },
     { provide: FACHADA_DE_PAGAMENTOS, useExisting: ControladorDePagamentos },
     AssinanteDeEventosDePagamentos,
+    // Rede de segurança do webhook (26/11/2026); o main.ts liga o laço.
+    ConferenciaDosPix,
   ],
   exports: [FACHADA_DE_PAGAMENTOS],
 })

@@ -1,17 +1,19 @@
 // Regras de tela do login (rodada 6). Funções puras, com teste (acesso.test.ts).
 
 export type PapelNaLoja = 'Gestor' | 'Balcao' | 'Cozinha';
-export type SecaoDoPainel = 'fila' | 'novo' | 'cardapio' | 'promocoes' | 'combos' | 'cozinha' | 'loja' | 'equipe' | 'testes';
+export type SecaoDoPainel = 'fila' | 'novo' | 'cardapio' | 'promocoes' | 'combos' | 'cozinha' | 'loja' | 'fechamento' | 'equipe' | 'testes';
 
-const TODAS: SecaoDoPainel[] = ['fila', 'novo', 'cardapio', 'promocoes', 'combos', 'cozinha', 'loja', 'equipe', 'testes'];
+/** O fechamento do dia (27/11/2026) é só do gestor. */
+const TODAS: SecaoDoPainel[] = ['fila', 'novo', 'cardapio', 'promocoes', 'combos', 'cozinha', 'loja', 'fechamento', 'equipe', 'testes'];
 /**
  * O balcão opera a loja: fila e novo pedido (o resto é do gestor, decisão de 25/11/2026). Na
  * Loja, o balcão só pausa e reabre os pedidos (UC10).
  */
 const DO_BALCAO: SecaoDoPainel[] = ['fila', 'novo', 'loja'];
 
-export function secoesDoPapel(papel: PapelNaLoja): SecaoDoPainel[] {
-  if (papel === 'Gestor') return TODAS;
+/** A aba Testes gera pedidos de mentira: só existe no ambiente local (a API responde 404 fora dele). */
+export function secoesDoPapel(papel: PapelNaLoja, ambienteLocal = false): SecaoDoPainel[] {
+  if (papel === 'Gestor') return ambienteLocal ? TODAS : TODAS.filter((s) => s !== 'testes');
   if (papel === 'Balcao') return DO_BALCAO;
   return [];
 }

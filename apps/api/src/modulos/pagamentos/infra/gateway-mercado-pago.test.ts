@@ -2,6 +2,7 @@ import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { ServicoExternoIndisponivel } from '../../../comum/infra/erros';
 import { GatewayMercadoPago } from './gateway-mercado-pago';
+import { EstornoRecusado } from './gateway-pix';
 
 const SEGREDO = 'segredo-de-teste';
 const QR_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB';
@@ -150,5 +151,40 @@ describe('GatewayMercadoPago — assinatura do webhook', () => {
     const m = `id:123;request-id:${idDaRequisicao};ts:${ts};`;
     outro.cabecalhos['x-signature'] = `ts=${ts},v1=${assinar(m)}`;
     expect(g.lerNotificacao(outro)).toEqual({ assinaturaValida: true });
+  });
+});
+
+describe('GatewayMercadoPago — estorno e cancelamento (UC08, 27/11/2026)', () => {
+  const pagaEstornada = { ...ordemPendente, status: 'processed', status_detail: 'refunded', total_paid_amount: '58.00' };
+
+  it('estorno total: POST /refund sem corpo, com a chave de idempotência', async () => {
+    const { buscar, chamadas } = falso({ status: 201, json: pagaEstornada });
+    await gateway(buscar).estornarPix(ordemPendente.id, 'pag-1-estorno');
+    expect(chamadas[0]).toMatchObject({
+      url: `https://api.mercadopago.com/v1/orders/${ordemPendente.id}/refund`,
+      metodo: 'POST',
+      cabecalhos: { 'X-Idempotency-Key': 'pag-1-estorno' },
+    });
+    expect(chamadas[0]?.corpo).toBeUndefined();
+  });
+
+  it('já estornada conta como feito; recusa definitiva vira EstornoRecusado; falha de rede é "tente de novo"', async () => {
+    await expect(gateway(falso({ status: 409, json: { errors: [{ code: 'order_already_refunded' }] } }).buscar).estornarPix('ORD', 'k')).resolves.toBeUndefined();
+    await expect(gateway(falso({ status: 409, json: { errors: [{ code: 'cannot_refund_order' }] } }).buscar).estornarPix('ORD', 'k')).rejects.toThrow(EstornoRecusado);
+    await expect(gateway(falso({ status: 409, json: { errors: [{ code: 'cannot_refund_order' }] } }).buscar).estornarPix('ORD', 'k')).rejects.toThrow(/cannot_refund_order/);
+    await expect(gateway(falso({ status: 502, json: {} }).buscar).estornarPix('ORD', 'k')).rejects.toThrow(ServicoExternoIndisponivel);
+  });
+
+  it('a ordem estornada é lida como "Estornada", não como paga', async () => {
+    const { buscar } = falso({ json: pagaEstornada });
+    expect((await gateway(buscar).consultarCobrancaPix(ordemPendente.id)).situacao).toBe('Estornada');
+  });
+
+  it('cancela a cobrança que ninguém pagou; já cancelada ou paga não quebra nada', async () => {
+    const { buscar, chamadas } = falso({ json: { ...ordemPendente, status: 'canceled' } }, { status: 409, json: { errors: [{ code: 'order_already_canceled' }] } });
+    const g = gateway(buscar);
+    await g.cancelarCobrancaPix(ordemPendente.id, 'pag-1-cancelamento');
+    expect(chamadas[0]).toMatchObject({ url: `https://api.mercadopago.com/v1/orders/${ordemPendente.id}/cancel`, metodo: 'POST', cabecalhos: { 'X-Idempotency-Key': 'pag-1-cancelamento' } });
+    await expect(g.cancelarCobrancaPix(ordemPendente.id, 'pag-1-cancelamento')).resolves.toBeUndefined();
   });
 });

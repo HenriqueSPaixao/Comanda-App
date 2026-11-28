@@ -1,5 +1,16 @@
+import { exigir } from '../../../comum/dominio/erro-de-dominio';
+import { instanteDoId } from '../../../comum/dominio/id';
+
 /** Situação da cobrança segundo o gateway: a única fonte de verdade do Pix (DC-17, 2). */
-export type SituacaoNoGateway = 'Pendente' | 'Paga' | 'Expirada';
+export type SituacaoNoGateway = 'Pendente' | 'Paga' | 'Expirada' | 'Estornada';
+
+/** O gateway recusou o estorno de vez (ex.: sem saldo, prazo vencido): a loja devolve à mão. */
+export class EstornoRecusado extends Error {
+  constructor(motivo: string) {
+    super(motivo);
+    this.name = 'EstornoRecusado';
+  }
+}
 
 /** O que o gateway devolve ao criar ou consultar uma cobrança Pix (DC-16, 3). */
 export interface CobrancaPixNoGateway {
@@ -43,9 +54,18 @@ export interface AdaptadorDoGateway {
   criarCobrancaPix(idPagamento: string, valorCentavos: number): Promise<CobrancaPixNoGateway>;
   consultarCobrancaPix(idTransacao: string): Promise<CobrancaPixNoGateway>;
   lerNotificacao(notificacao: NotificacaoRecebida): LeituraDaNotificacao;
+  /**
+   * Estorno total do Pix pago (UC08). Idempotente pela chave. Recusa definitiva: EstornoRecusado;
+   * gateway fora do ar: ServicoExternoIndisponivel (a conferência tenta de novo).
+   */
+  estornarPix(idTransacao: string, chaveDeIdempotencia: string): Promise<void>;
+  /** Cancela a cobrança que ninguém pagou; já paga ou já cancelada não muda nada. */
+  cancelarCobrancaPix(idTransacao: string, chaveDeIdempotencia: string): Promise<void>;
 }
 
 const PREFIXO_SIMULADO = 'simulado-';
+/** Validade do Pix simulado: a mesma do Mercado Pago (30 min, o mínimo que ele aceita). */
+const VALIDADE_DO_PIX_MS = 30 * 60_000;
 
 /**
  * Gateway simulado do ambiente local: deixa o fluxo do Pix acontecer sem cobrar
@@ -57,6 +77,13 @@ export class GatewaySimulado implements AdaptadorDoGateway {
   readonly simulado = true;
   /** Cobranças pagas nesta execução do app (some ao reiniciar; o banco já guardou a aprovação). */
   private readonly pagas = new Map<string, number>();
+  /** Vencidas à mão pelo teste, antes dos 30 min, e as canceladas. */
+  private readonly vencidas = new Set<string>();
+  private readonly estornadas = new Set<string>();
+  /** O teste liga para o "banco" recusar o estorno (sem saldo). */
+  recusarEstornos = false;
+
+  constructor(private readonly relogio: () => Date = () => new Date()) {}
 
   async criarCobrancaPix(idPagamento: string, valorCentavos: number): Promise<CobrancaPixNoGateway> {
     return { ...(await this.consultarCobrancaPix(`${PREFIXO_SIMULADO}${idPagamento}`)), valorCentavos };
@@ -66,7 +93,7 @@ export class GatewaySimulado implements AdaptadorDoGateway {
     const pago = this.pagas.get(idTransacao);
     return {
       idTransacao,
-      situacao: pago === undefined ? 'Pendente' : 'Paga',
+      situacao: this.estornadas.has(idTransacao) ? 'Estornada' : pago !== undefined ? 'Paga' : this.venceu(idTransacao) ? 'Expirada' : 'Pendente',
       valorCentavos: pago ?? 0,
       referencia: idTransacao.slice(PREFIXO_SIMULADO.length),
       copiaECola: `PIX SIMULADO - NAO PAGUE - ${idTransacao.slice(-12).toUpperCase()}`,
@@ -75,7 +102,33 @@ export class GatewaySimulado implements AdaptadorDoGateway {
 
   /** O "banco" do teste: marca a cobrança como paga, como o cliente faria no app do banco. */
   pagar(idTransacao: string, valorCentavos: number): void {
+    exigir(!this.venceu(idTransacao), 'PIX_EXPIRADO', 'Este Pix expirou e não pode mais ser pago.');
     this.pagas.set(idTransacao, valorCentavos);
+  }
+
+  async estornarPix(idTransacao: string, _chaveDeIdempotencia?: string): Promise<void> {
+    if (this.recusarEstornos) throw new EstornoRecusado('O banco recusou o estorno: saldo insuficiente (simulado).');
+    if (!this.pagas.has(idTransacao)) throw new EstornoRecusado('Este Pix não foi pago: não há o que estornar.');
+    this.estornadas.add(idTransacao);
+  }
+
+  async cancelarCobrancaPix(idTransacao: string, _chaveDeIdempotencia?: string): Promise<void> {
+    if (!this.pagas.has(idTransacao)) this.vencidas.add(idTransacao);
+  }
+
+  /** O teste vence o Pix na hora, sem esperar os 30 min. */
+  expirar(idTransacao: string): void {
+    this.vencidas.add(idTransacao);
+  }
+
+  /**
+   * Vencida à mão ou criada há 30 min ou mais. O instante sai do id do pagamento (UUID v7),
+   * então a conta continua certa depois de reiniciar o app.
+   */
+  private venceu(idTransacao: string): boolean {
+    if (this.vencidas.has(idTransacao)) return true;
+    const criada = instanteDoId(idTransacao.slice(PREFIXO_SIMULADO.length));
+    return criada !== undefined && this.relogio().getTime() >= criada + VALIDADE_DO_PIX_MS;
   }
 
   /** Aceita qualquer notificação de cobrança simulada: quem decide é a consulta acima. */

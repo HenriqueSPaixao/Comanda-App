@@ -1,4 +1,4 @@
-import type { EntregaIniciada, PedidoAptoParaProducao, PedidoPronto, PedidoRetirado } from '@comanda/contratos';
+import type { EntregaIniciada, PedidoAptoParaProducao, PedidoCancelado, PedidoPronto, PedidoRetirado } from '@comanda/contratos';
 import { novoId } from '../../../comum/dominio/id';
 import { CanalTempoReal, salaDaFila } from '../../../comum/infra/canal-tempo-real';
 import { tenantAtual } from '../../../comum/infra/contexto-do-tenant';
@@ -74,6 +74,16 @@ export class ControladorDaCozinha {
     return this.mudarPorEvento(evento.id, async (s, agora) => {
       const fila = await s.fila();
       if (!fila.despachar(evento.dados.idPedido, agora)) return false;
+      await s.salvar(fila);
+      return true;
+    });
+  }
+
+  /** UC08 (27/11/2026): a loja cancelou o pedido; a comanda sai das telas na hora. */
+  aoReceberPedidoCancelado(evento: PedidoCancelado): Promise<void> {
+    return this.mudarPorEvento(evento.id, async (s, agora) => {
+      const fila = await s.fila();
+      if (!fila.cancelar(evento.dados.idPedido, agora)) return false;
       await s.salvar(fila);
       return true;
     });

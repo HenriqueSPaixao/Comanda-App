@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { type ComandaNaFila, type EntregaNoPainel, ErroDaApi, type FilaDaCozinha, type VisaoDoPedido, api } from '../api';
+import { type ComandaNaFila, type DevolucaoDoPagamento, type EntregaNoPainel, ErroDaApi, type FilaDaCozinha, type VisaoDoPedido, api } from '../api';
+import { destinoDoDinheiro, MOTIVOS_RAPIDOS, NOMES_DAS_DEVOLUCOES, textoDoCancelamento } from '../regras/cancelamento';
 import { entregaNaFila, podeEnviar } from '../regras/entrega';
 import { horaComData as hora, telefone, tempoDesde } from '../regras/formatos';
 import { descreverPonto, linkParaVer } from '../regras/ponto';
-import { pagamentoNaFila, retiradaNoBalcao } from '../regras/situacao-do-pedido';
+import { avisoDoPixDivergente, pagamentoNaFila, retiradaNoBalcao } from '../regras/situacao-do-pedido';
 import { acompanhar } from '../tempo-real';
 import { BarraDoPainel } from './BarraDoPainel';
 import { type CandidatoAoEnvio, EnviarAoEntregador } from './EnviarAoEntregador';
@@ -33,7 +34,7 @@ function situacao(p: VisaoDoPedido, c: ComandaNaFila | undefined, entregas: Entr
   }
   switch (p.status) {
     case 'AguardandoPagamento':
-      return { texto: 'Esperando o Pix' };
+      return p.pixDivergente ? { texto: 'Pix com valor diferente', status: 'atrasado' } : { texto: 'Esperando o Pix' };
     case 'EmProducao':
       if (!c?.fase) return { texto: 'Indo para a cozinha', status: 'novo' };
       return c.situacao === 'Aguardando'
@@ -45,6 +46,9 @@ function situacao(p: VisaoDoPedido, c: ComandaNaFila | undefined, entregas: Entr
       return { texto: 'Saiu para entrega' };
     case 'Entregue':
       return { texto: p.tipo === 'Retirada' ? 'Retirado' : 'Entregue' };
+    case 'Cancelado':
+      if (p.cancelamento?.motivo === 'PixExpirado') return { texto: 'Cancelado · o Pix expirou' };
+      return destinoDoDinheiro(p)?.alerta ? { texto: 'Cancelado · devolver o Pix à mão', status: 'atrasado' } : { texto: 'Cancelado pela loja' };
     default:
       return { texto: p.status };
   }
@@ -69,6 +73,10 @@ export function PainelFila() {
   const [agora, setAgora] = useState(Date.now());
   const [enviando, setEnviando] = useState(false);
   const [mensagem, setMensagem] = useState<{ texto: string; erro: boolean }>();
+  /** Só o gestor libera o Pix pago com outro valor (decisão de 26/11/2026). */
+  const [gestor, setGestor] = useState(false);
+  /** UC08: o formulário de cancelar aberto no detalhe (27/11/2026). */
+  const [cancelando, setCancelando] = useState<{ motivo: string; devolucao?: DevolucaoDoPagamento; compensacao: string }>();
 
   const carregar = useCallback(async () => {
     try {
@@ -87,6 +95,7 @@ export function PainelFila() {
       setNomeDaLoja(l.nome);
       document.title = `Fila · ${l.nome} · Comanda`;
     });
+    void api.sessao().then((s) => setGestor(s.quem.papel === 'Gestor')).catch(() => undefined);
     void carregar();
     const parar = acompanhar({ fila: true }, () => void carregar());
     const reserva = window.setInterval(() => void carregar(), 30_000);
@@ -166,6 +175,52 @@ export function PainelFila() {
       setEnviando(false);
     }
   }
+
+  async function liberarPix() {
+    if (!escolhido) return;
+    setEnviando(true);
+    try {
+      await api.liberarPix(escolhido.id);
+      setMensagem({ texto: `Pedido nº ${escolhido.numero} liberado para a cozinha.`, erro: false });
+      await carregar();
+    } catch (e) {
+      setMensagem({ texto: e instanceof ErroDaApi ? e.message : 'Não foi possível liberar o Pix.', erro: true });
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  const avisoDoPix = escolhido ? avisoDoPixDivergente(escolhido) : undefined;
+
+  // O formulário de cancelar fecha quando a pessoa escolhe outro pedido.
+  useEffect(() => setCancelando(undefined), [escolhido?.id]);
+
+  async function cancelar() {
+    if (!escolhido || !cancelando) return;
+    setEnviando(true);
+    try {
+      const v = await api.cancelarPedido(escolhido.id, {
+        motivo: cancelando.motivo,
+        ...(cancelando.devolucao ? { devolucao: cancelando.devolucao } : {}),
+        ...(cancelando.devolucao === 'Compensar' ? { compensacao: cancelando.compensacao } : {}),
+      });
+      const dinheiro =
+        v.cancelamento?.devolucao === 'Estornar'
+          ? ' O Pix está sendo devolvido pelo Mercado Pago.'
+          : v.cancelamento?.devolucao === 'DevolverAMao'
+            ? ' Devolva o Pix à mão, pela chave do cliente.'
+            : '';
+      setMensagem({ texto: `Pedido nº ${v.numero} cancelado.${dinheiro}`, erro: false });
+      setCancelando(undefined);
+      await carregar();
+    } catch (e) {
+      setMensagem({ texto: e instanceof ErroDaApi ? e.message : 'Não foi possível cancelar.', erro: true });
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  const destino = escolhido ? destinoDoDinheiro(escolhido) : undefined;
 
   return (
     <div className="painel">
@@ -325,6 +380,111 @@ export function PainelFila() {
                     <dd className="nome-item">{emReais(escolhido.totalCentavos)}</dd>
                   </div>
                 </dl>
+
+                {escolhido.status === 'Cancelado' ? (
+                  <div className="fila__acao">
+                    <p className="corpo">{textoDoCancelamento(escolhido, new Date(agora))}</p>
+                    {destino ? (
+                      <p className={`corpo${destino.alerta ? ' fila__nao-entregue' : ''}`} role={destino.alerta ? 'alert' : undefined}>
+                        {destino.texto}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                {escolhido.cancelavel && !cancelando ? (
+                  <div className="fila__acao">
+                    <P.Botao type="button" variante="fantasma" onClick={() => setCancelando({ motivo: '', compensacao: '' })}>
+                      Cancelar pedido
+                    </P.Botao>
+                  </div>
+                ) : null}
+
+                {escolhido.cancelavel && cancelando ? (
+                  <form
+                    className="fila__acao fila__cancelar"
+                    aria-label={`Cancelar o pedido nº ${escolhido.numero}`}
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void cancelar();
+                    }}
+                  >
+                    <h3 className="rotulo">Cancelar o pedido nº {escolhido.numero}</h3>
+                    <div className="promo-form__marcas" role="group" aria-label="Motivos mais comuns">
+                      {MOTIVOS_RAPIDOS.map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          className="painel__marca-etiqueta legenda"
+                          aria-pressed={cancelando.motivo === m}
+                          onClick={() => setCancelando({ ...cancelando, motivo: m })}
+                        >
+                          {m}
+                        </button>
+                      ))}
+                    </div>
+                    <label className="promo-form__campo">
+                      <span className="legenda">Motivo</span>
+                      <input
+                        className="painel__campo corpo"
+                        maxLength={200}
+                        value={cancelando.motivo}
+                        onChange={(e) => setCancelando({ ...cancelando, motivo: e.target.value })}
+                      />
+                    </label>
+                    {escolhido.devolucoesPossiveis?.length ? (
+                      <fieldset className="promo-form__grupo">
+                        <legend className="corpo">O cliente já pagou {emReais(escolhido.totalCentavos)}. O que fazer com o dinheiro?</legend>
+                        {escolhido.devolucoesPossiveis.map((d) => (
+                          <label key={d} className="promo-form__opcao corpo">
+                            <input
+                              type="radio"
+                              name="devolucao"
+                              checked={cancelando.devolucao === d}
+                              onChange={() => setCancelando({ ...cancelando, devolucao: d })}
+                            />
+                            {NOMES_DAS_DEVOLUCOES[d]}
+                          </label>
+                        ))}
+                        {cancelando.devolucao === 'Compensar' ? (
+                          <label className="promo-form__campo">
+                            <span className="legenda">O que foi combinado com o cliente</span>
+                            <input
+                              className="painel__campo corpo"
+                              maxLength={200}
+                              placeholder="Ex.: crédito no próximo pedido"
+                              value={cancelando.compensacao}
+                              onChange={(e) => setCancelando({ ...cancelando, compensacao: e.target.value })}
+                            />
+                          </label>
+                        ) : null}
+                      </fieldset>
+                    ) : null}
+                    <div className="promo-form__acoes">
+                      <P.Botao type="submit" disabled={enviando || !cancelando.motivo.trim()}>
+                        {enviando ? 'Cancelando…' : `Cancelar o pedido nº ${escolhido.numero}`}
+                      </P.Botao>
+                      <P.Botao type="button" variante="fantasma" onClick={() => setCancelando(undefined)}>
+                        Voltar
+                      </P.Botao>
+                    </div>
+                  </form>
+                ) : null}
+
+                {avisoDoPix ? (
+                  <div className="fila__acao">
+                    <p className="corpo fila__nao-entregue" role="alert">
+                      {avisoDoPix}
+                    </p>
+                    {gestor ? (
+                      <P.Botao type="button" disabled={enviando} onClick={() => void liberarPix()}>
+                        {enviando ? 'Liberando…' : 'Liberar para a cozinha'}
+                      </P.Botao>
+                    ) : (
+                      <p className="legenda texto-suave">Só o gestor libera, depois de conferir no Mercado Pago.</p>
+                    )}
+                  </div>
+                ) : null}
 
                 {comanda?.acao && escolhido.status === 'EmProducao' ? (
                   <div className="fila__acao">

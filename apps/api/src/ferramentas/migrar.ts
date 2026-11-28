@@ -87,7 +87,7 @@ async function migrar(): Promise<void> {
       console.log(resultado === 'carregado' ? `carga inicial da Forneria feita em ${dominio}` : `Forneria já existe em ${dominio}`);
       if (fotosNovas > 0) console.log(`${fotosNovas} fotos de demonstração aplicadas`);
       if (lojaCriada) console.log('loja da Forneria criada com regras de entrega provisórias');
-      else if (identidadeAplicada) console.log('capa e logo aplicados no cabeçalho da loja');
+      else if (identidadeAplicada) console.log('identidade da loja aplicada (capa, logo e ícone do app)');
 
       // Rodada 6: o gestor local, para entrar no painel. A senha nunca vai para o log.
       const emailDoGestor = process.env.GESTOR_INICIAL_EMAIL?.trim();

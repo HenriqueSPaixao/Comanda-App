@@ -31,6 +31,10 @@ services:
       BANCO_PORTA: "5432"
       BANCO_NOME: comanda
       PORTA: "3000"
+      PASTA_DAS_FOTOS: /dados/fotos
+    volumes:
+      # Fotos do cardápio enviadas pelo painel (PN-02); entra no backup junto com o banco.
+      - fotos-da-loja:/dados/fotos
     depends_on:
       banco:
         condition: service_healthy
@@ -46,8 +50,12 @@ services:
       XDG_CONFIG_HOME: /tmp/caddy-config
     ports:
       - "127.0.0.1:8080:8080"
+    volumes:
+      # O Caddy só lê as fotos que a API gravou.
+      - fotos-da-loja:/srv/fotos-da-loja:ro
     depends_on:
       - api
 
 volumes:
   dados-banco:
+  fotos-da-loja:

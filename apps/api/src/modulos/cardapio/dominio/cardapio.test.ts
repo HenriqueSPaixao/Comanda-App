@@ -166,6 +166,42 @@ describe('Cardápio — manutenção (UC09)', () => {
   });
 });
 
+describe('Cardápio — tela de editar o item, PN-02 (antes do piloto, 27/11/2026)', () => {
+  it('editar o item noutra categoria leva o item junto, com o id, o esgotado e a foto', () => {
+    const { c, mT, coca, calabresa } = cardapioDaForneria();
+    const especiais = c.visao().categorias.find((k) => k.nome === 'Especiais do chef');
+    calabresa.marcarEsgotado();
+    const movido = c.salvarItem(especiais?.id ?? '', calabresa.id, {
+      nome: 'Calabresa da casa',
+      admiteMeioAMeio: true,
+      idsOpcoes: [mT.id],
+      foto: '/fotos-da-loja/tenant-forneria/abc.webp',
+    });
+    expect(movido.id).toBe(calabresa.id);
+    expect(movido.disponivel).toBe(false);
+    const visao = c.visao();
+    expect(visao.categorias.find((k) => k.nome === 'Pizzas tradicionais')?.itens.map((i) => i.id)).not.toContain(calabresa.id);
+    expect(visao.categorias.find((k) => k.nome === 'Especiais do chef')?.itens.find((i) => i.id === calabresa.id)).toMatchObject({
+      nome: 'Calabresa da casa',
+      foto: '/fotos-da-loja/tenant-forneria/abc.webp',
+    });
+    // A bebida continua onde estava.
+    expect(c.item(coca.id).nome).toBe('Coca-Cola 2 L');
+  });
+
+  it('dado inválido não move nada', () => {
+    const { c, calabresa } = cardapioDaForneria();
+    const bebidas = c.visao().categorias.find((k) => k.nome === 'Bebidas');
+    expect(() => c.salvarItem(bebidas?.id ?? '', calabresa.id, { nome: '', admiteMeioAMeio: false, idsOpcoes: [] })).toThrow(/nome/);
+    expect(c.visao().categorias.find((k) => k.nome === 'Pizzas tradicionais')?.itens.map((i) => i.id)).toContain(calabresa.id);
+  });
+
+  it('item que não existe em nenhuma categoria é recusado', () => {
+    const { c, tradicionais } = cardapioDaForneria();
+    expect(() => c.salvarItem(tradicionais.id, 'nao-existe', { nome: 'X', preco: reais(1), admiteMeioAMeio: false, idsOpcoes: [] })).toThrow(/não encontrado/);
+  });
+});
+
 describe('Cardápio — etiquetas da loja (RF-83)', () => {
   it('cria, lista em ordem alfabética e marca no item; a visão do item traz os ids', () => {
     const { c, calabresa } = cardapioDaForneria();

@@ -124,7 +124,11 @@ export function Entrega({ token }: { token: string }) {
 
       {entrega.fechada ? (
         <p className="entrega__fim corpo" role="status">
-          {entrega.resultado === 'Sucesso' ? '✓ Entrega concluída. Obrigado!' : 'Entrega não feita. A loja já foi avisada.'}
+          {entrega.resultado === 'Sucesso'
+            ? '✓ Entrega concluída. Obrigado!'
+            : entrega.resultado === 'Cancelada'
+              ? 'A loja cancelou este pedido. Não precisa entregar; se já saiu, volte com ele para a loja.'
+              : 'Entrega não feita. A loja já foi avisada.'}
         </p>
       ) : !entrega.saiu ? (
         <P.Botao type="button" tamanho="cozinha" icone="moto" bloco disabled={enviando} onClick={() => void fazer(() => api.sairParaEntrega(token))}>

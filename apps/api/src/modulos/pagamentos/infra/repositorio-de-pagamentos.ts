@@ -19,6 +19,10 @@ interface TabelaPagamento {
   valor_recebido: string | null;
   troco: string | null;
   recebido_em: Date | null;
+  liberado_por_conta: string | null;
+  liberado_por_nome: string | null;
+  estornado_em: Date | null;
+  motivo_devolucao: string | null;
   criado_em: Generated<Date>;
   versao: number;
 }
@@ -72,6 +76,12 @@ export interface SessaoDePagamentos {
   porId(idPagamento: string): Promise<Pagamento>;
   /** DC-17: o pagamento ligado à transação do gateway (`id_transacao_externa` é único). */
   porTransacao(idTransacao: string): Promise<Pagamento | undefined>;
+  /** Conferência periódica: as transações dos Pix ainda pendentes criados antes do instante. */
+  pixPendentes(criadosAntesDe: Date): Promise<string[]>;
+  /** Estornos pedidos que ainda não tiveram resposta do gateway (UC08): a conferência refaz. */
+  estornosPendentes(): Promise<string[]>;
+  /** Fila e fechamento do dia: a situação de vários pagamentos de uma vez. */
+  porIds(ids: readonly string[]): Promise<Pagamento[]>;
   salvar(pagamento: Pagamento): Promise<void>;
   /** Todo webhook fica registrado, válido ou não (exceção do CO-03). Devolve o id do registro. */
   registrarWebhook(webhook: WebhookParaRegistrar): Promise<string>;
@@ -81,6 +91,9 @@ export interface SessaoDePagamentos {
   /** Inbox: devolve falso se o evento já foi processado por este consumidor. */
   registrarNaInbox(idEvento: string, consumidor: string): Promise<boolean>;
 }
+
+/** Pix pendentes conferidos por loja a cada rodada (o resto fica para a rodada seguinte). */
+const LOTE_DA_CONFERENCIA = 50;
 
 /** RepositorioDePagamentos (CLS-04): um pagamento por pedido no Ciclo 1, com bloqueio otimista. */
 export class RepositorioDePagamentos {
@@ -98,6 +111,33 @@ export class RepositorioDePagamentos {
           return pagamento;
         },
         porTransacao: (id) => this.buscar(trx, 'id_transacao_externa', id),
+        estornosPendentes: async () => {
+          const linhas = await trx.selectFrom('pagamentos.pagamento').select('id').where('status', '=', 'EstornoPedido').limit(LOTE_DA_CONFERENCIA).execute();
+          return linhas.map((l) => l.id);
+        },
+        porIds: async (ids) => {
+          if (ids.length === 0) return [];
+          const linhas = await trx.selectFrom('pagamentos.pagamento').select('id').where('id', 'in', [...ids]).execute();
+          const todos: Pagamento[] = [];
+          for (const l of linhas) {
+            const p = await this.buscar(trx, 'id', l.id);
+            if (p) todos.push(p);
+          }
+          return todos;
+        },
+        pixPendentes: async (antes) => {
+          const linhas = await trx
+            .selectFrom('pagamentos.pagamento')
+            .select('id_transacao_externa')
+            .where('forma', '=', 'Pix')
+            .where('status', '=', 'Pendente')
+            .where('id_transacao_externa', 'is not', null)
+            .where('criado_em', '<', antes)
+            .orderBy('criado_em')
+            .limit(LOTE_DA_CONFERENCIA)
+            .execute();
+          return linhas.flatMap((l) => (l.id_transacao_externa ? [l.id_transacao_externa] : []));
+        },
         registrarNaInbox: async (idEvento, consumidor) => {
           const r = await trx
             .insertInto('pagamentos.inbox')
@@ -166,6 +206,9 @@ export class RepositorioDePagamentos {
       ...(l.valor_recebido ? { valorRecebido: quantiaDoBanco(l.valor_recebido) } : {}),
       ...(l.troco ? { troco: quantiaDoBanco(l.troco) } : {}),
       ...(l.recebido_em ? { recebidoEm: l.recebido_em } : {}),
+      ...(l.liberado_por_conta && l.liberado_por_nome ? { liberadoPor: { id: l.liberado_por_conta, nome: l.liberado_por_nome } } : {}),
+      ...(l.estornado_em ? { estornadoEm: l.estornado_em } : {}),
+      ...(l.motivo_devolucao ? { motivoDevolucao: l.motivo_devolucao } : {}),
     });
     this.versoes.set(pagamento, l.versao);
     return pagamento;
@@ -184,6 +227,10 @@ export class RepositorioDePagamentos {
       valor_recebido: e.valorRecebido ? quantiaParaBanco(e.valorRecebido) : null,
       troco: e.troco ? quantiaParaBanco(e.troco) : null,
       recebido_em: e.recebidoEm ?? null,
+      liberado_por_conta: e.liberadoPor?.id ?? null,
+      liberado_por_nome: e.liberadoPor?.nome ?? null,
+      estornado_em: e.estornadoEm ?? null,
+      motivo_devolucao: e.motivoDevolucao ?? null,
     };
     const versao = this.versoes.get(pagamento);
     if (versao === undefined) {

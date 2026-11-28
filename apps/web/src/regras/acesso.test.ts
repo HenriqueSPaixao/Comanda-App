@@ -21,8 +21,14 @@ describe('Login nas telas (rodada 6)', () => {
     expect(voltaSegura('/entrar')).toBe('/painel/fila');
   });
 
+  it('a aba Testes só aparece no ambiente local (regressão de 25/11/2026: aparecia na internet e dava 404)', () => {
+    expect(secoesDoPapel('Gestor', true)).toContain('testes');
+    expect(secoesDoPapel('Gestor', false)).not.toContain('testes');
+    expect(secoesDoPapel('Gestor')).not.toContain('testes');
+  });
+
   it('a barra mostra só as seções do papel', () => {
-    expect(secoesDoPapel('Gestor')).toEqual(['fila', 'novo', 'cardapio', 'promocoes', 'combos', 'cozinha', 'loja', 'equipe', 'testes']);
+    expect(secoesDoPapel('Gestor', true)).toEqual(['fila', 'novo', 'cardapio', 'promocoes', 'combos', 'cozinha', 'loja', 'fechamento', 'equipe', 'testes']);
     // UC10: o balcão abre a Loja só para pausar e reabrir os pedidos.
     expect(secoesDoPapel('Balcao')).toEqual(['fila', 'novo', 'loja']);
   });

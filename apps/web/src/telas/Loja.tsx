@@ -10,6 +10,7 @@ import {
   type VisaoDoPedido,
   api,
 } from '../api';
+import { usarIconeDaLoja } from '../instalavel';
 import { LojaCardapio } from './LojaCardapio';
 import { MontarCombo } from './MontarCombo';
 import { MontarItem } from './MontarItem';
@@ -79,6 +80,7 @@ export function Loja() {
       setNomeDaLoja(loja.nome);
       setCardapio(visao);
       setFuncionamento(regras);
+      usarIconeDaLoja(regras?.icone);
       setErro(undefined);
     } catch (e) {
       setErro(e instanceof ErroDaApi ? e.message : 'Não foi possível carregar o cardápio.');
@@ -173,6 +175,13 @@ export function Loja() {
         idPedido={rota.id}
         {...(confirmado?.id === rota.id ? { inicial: confirmado } : {})}
         onNovoPedido={() => ir('/')}
+        {...(funcionamento?.telefone ? { telefoneDaLoja: funcionamento.telefone } : {})}
+        onRefazer={(novo) => {
+          // Pix expirado (26/11/2026): o carrinho novo, com os mesmos itens e dados, vira o deste aparelho.
+          guardarId(novo.id);
+          setPedido(novo);
+          ir('/sacola');
+        }}
       />
     );
   }

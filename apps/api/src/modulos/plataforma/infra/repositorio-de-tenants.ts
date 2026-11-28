@@ -1,5 +1,6 @@
 import { type Kysely, sql } from 'kysely';
 import type { BuscaDeTenantPorDominio, TenantResolvido } from '../../../comum/api/resolvedor-de-tenant';
+import type { ListaDeLojas } from '../../../comum/fachadas';
 import type { Tenant } from '../dominio/tenant';
 import { type TabelaContaDeAcesso, gravarContas } from './contas';
 
@@ -19,8 +20,16 @@ export interface BancoDaPlataforma {
 }
 
 /** RepositorioDeTenants (CLS-01). A tabela `tenant` não tem RLS: é ela que resolve o domínio. */
-export class RepositorioDeTenants implements BuscaDeTenantPorDominio {
+export class RepositorioDeTenants implements BuscaDeTenantPorDominio, ListaDeLojas {
   constructor(private readonly db: Kysely<BancoDaPlataforma>) {}
+
+  /**
+   * Todas as lojas, inclusive as suspensas: um Pix pago antes da suspensão ainda precisa
+   * ser conferido (tarefas periódicas, 26/11/2026).
+   */
+  async todas(): Promise<{ id: string; nome: string; dominio: string }[]> {
+    return this.db.selectFrom('plataforma.tenant').select(['id', 'nome', 'dominio']).orderBy('data_cadastro').execute();
+  }
 
   async porDominio(dominio: string): Promise<TenantResolvido | undefined> {
     return this.db

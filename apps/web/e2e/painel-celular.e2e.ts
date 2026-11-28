@@ -57,9 +57,12 @@ test('lançamento manual: a montagem aparece ao tocar num item lá embaixo do ca
   await page.goto('/painel/novo');
   const item = page.locator('.lancamento__item').filter({ has: page.getByText(nome ?? '', { exact: true }) });
   await expect(item).toBeVisible();
-  // Desce até o fim: o topo do cardápio, onde a montagem abre, sai da tela.
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  await expect(page.locator('.lancamento__busca')).not.toBeInViewport();
+  // Desce até o fim: o topo do cardápio, onde a montagem abre, sai da tela. Rola de novo até
+  // sair: a página ainda cresce enquanto o cardápio termina de montar (instável na suíte, 27/11/2026).
+  await expect(async () => {
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(page.locator('.lancamento__busca')).not.toBeInViewport({ timeout: 500 });
+  }).toPass({ timeout: 10_000 });
 
   await item.tap();
   const montagem = page.locator('.lancamento__montagem');

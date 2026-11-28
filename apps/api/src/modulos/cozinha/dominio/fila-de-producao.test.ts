@@ -144,3 +144,19 @@ describe('Gerador de testes (ambiente local)', () => {
     expect(fila.esvaziarParaTeste(minutos(t0, 6))).toBe(0);
   });
 });
+
+describe('Pedido cancelado pela loja (UC08, 27/11/2026)', () => {
+  it('sai das telas da cozinha, na fila, em andamento ou pronto; o aviso repetido não muda nada', () => {
+    const { fila, preparo } = filaDaForneria();
+    fila.incluir(comanda('p-1', 1), t0);
+    fila.incluir(comanda('p-2', 2), t0);
+    fila.avancar('p-2', minutos(t0, 1), { idFase: preparo.id, acao: 'comecar' });
+    expect(fila.cancelar('p-1', minutos(t0, 2))).toBe(true);
+    expect(fila.cancelar('p-2', minutos(t0, 2))).toBe(true);
+    expect(fila.cancelar('p-2', minutos(t0, 3))).toBe(false);
+    expect(fila.cancelar('nao-esta-na-fila', minutos(t0, 3))).toBe(false);
+    const visao = fila.visao(minutos(t0, 4));
+    expect(visao.naFila).toHaveLength(0);
+    expect(visao.prontos).toHaveLength(0);
+  });
+});

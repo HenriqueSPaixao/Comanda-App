@@ -6,7 +6,11 @@ import type {
   EscolhaNoCombo,
   FormaDePagamento,
   PagamentoAprovado,
+  PagamentoDivergente,
+  PagamentoExpirado,
   PedidoAptoParaProducao,
+  PedidoCancelado,
+  DevolucaoDoPagamento,
   PedidoPronto,
   PedidoRetirado,
   PontoNoMapa,
@@ -19,7 +23,7 @@ import { exigir } from '../../../comum/dominio/erro-de-dominio';
 import { novoId } from '../../../comum/dominio/id';
 import { PontoDeEntrega } from '../../../comum/dominio/ponto-de-entrega';
 import { Quantia } from '../../../comum/dominio/quantia';
-import type { FachadaDePagamentos, FachadaDoCardapio } from '../../../comum/fachadas';
+import type { FachadaDePagamentos, FachadaDoCardapio, PedidoDoFechamento } from '../../../comum/fachadas';
 import { CanalTempoReal, salaDaFila, salaDoPedido } from '../../../comum/infra/canal-tempo-real';
 import { tenantAtual } from '../../../comum/infra/contexto-do-tenant';
 import { diaNaLoja } from '../../../comum/dominio/data';
@@ -29,9 +33,10 @@ import type { DadosDoEndereco } from '../dominio/endereco-de-entrega';
 import { lerPontoDoTexto } from '../dominio/leitura-do-ponto';
 import { HorarioDeFuncionamento } from '../dominio/horario-de-funcionamento';
 import { Loja } from '../dominio/loja';
-import type { CanalDoPedido, ModalidadeDoCartao, Pedido, StatusDoPedido } from '../dominio/pedido';
+import type { CanalDoPedido, ModalidadeDoCartao, MotivoDoCancelamento, Pedido, StatusDoPedido } from '../dominio/pedido';
 import { Telefone } from '../../../comum/dominio/telefone';
 import type { ClienteConhecido, RepositorioDePedidos } from '../infra/repositorio-de-pedidos';
+import { paraOLinkDoCliente } from './link-do-cliente';
 
 /** Cabeçalho e regras da loja para as telas LJ-01 e LJ-03. */
 export interface VisaoDaLoja {
@@ -46,6 +51,10 @@ export interface VisaoDaLoja {
   /** Foto de capa e logo do cabeçalho; ausentes, o cabeçalho mostra só o nome. */
   capa?: string;
   logo?: string;
+  /** Ícone do app instalável (512 px); ausente, vale o do Comanda (27/11/2026). */
+  icone?: string;
+  /** Para o cliente mudar ou desistir do pedido: liga para a loja (27/11/2026). */
+  telefone?: string;
 }
 
 export interface LinhaDaVisao {
@@ -100,6 +109,27 @@ export interface VisaoDoPedido {
   foraDoHorario?: boolean;
   /** A última entrega voltou sem sucesso: o painel mostra em destaque (UC17). */
   entregaNaoFeita?: { motivo: string; em: string };
+  /**
+   * Cancelado: sozinho, pelo Pix que venceu (26/11/2026), ou pela loja (UC08, 27/11/2026), com o
+   * motivo, quem cancelou e o que foi feito com o dinheiro. O link do cliente não mostra o motivo nem quem.
+   */
+  cancelamento?: {
+    motivo: MotivoDoCancelamento;
+    em: string;
+    texto?: string;
+    quem?: string;
+    devolucao?: DevolucaoDoPagamento;
+    compensacao?: string;
+  };
+  /** O painel mostra "Cancelar pedido" (até sair para entrega) e, com o dinheiro dentro, as escolhas da devolução. */
+  cancelavel?: boolean;
+  devolucoesPossiveis?: DevolucaoDoPagamento[];
+  /** Cancelado com o dinheiro a devolver à mão (Pix na chave, ou o gateway recusou o estorno): por quê. */
+  motivoDaDevolucao?: string;
+  /** O Pix entrou com outro valor: o painel avisa em vermelho e o gestor libera (26/11/2026). */
+  pixDivergente?: { valorPagoCentavos: number; em: string };
+  /** Link do cliente com o pedido terminado: endereço e ponto saem, e fica só o bairro (27/11/2026). */
+  dadosOcultos?: { bairro?: string };
   /** Ponto de entrega marcado pelo cliente (RF-80): o painel mostra "Ver no mapa". */
   ponto?: PontoNoMapa & { aproximado: boolean; linkDoMaps: string };
   cobranca?: Cobranca;
@@ -173,6 +203,25 @@ export function visaoDoPedido(pedido: Pedido, loja: Loja): VisaoDoPedido {
   if (pedido.modalidadeDoCartao) v.modalidadeDoCartao = pedido.modalidadeDoCartao;
   if (pedido.lancadoForaDoHorario) v.foraDoHorario = true;
   if (pedido.entregaNaoFeita) v.entregaNaoFeita = { motivo: pedido.entregaNaoFeita.motivo, em: pedido.entregaNaoFeita.em.toISOString() };
+  const c = pedido.cancelamento;
+  if (c) {
+    v.cancelamento = {
+      motivo: c.motivo,
+      em: c.em.toISOString(),
+      ...(c.texto ? { texto: c.texto } : {}),
+      ...(c.quem ? { quem: c.quem.nome } : {}),
+      ...(c.devolucao ? { devolucao: c.devolucao } : {}),
+      ...(c.compensacao ? { compensacao: c.compensacao } : {}),
+    };
+  }
+  if (pedido.cancelavel) {
+    v.cancelavel = true;
+    const devolucoes = pedido.devolucoesPossiveis();
+    if (devolucoes.length > 0) v.devolucoesPossiveis = devolucoes;
+  }
+  if (pedido.pixDivergente) {
+    v.pixDivergente = { valorPagoCentavos: pedido.pixDivergente.valorPago.centavos, em: pedido.pixDivergente.em.toISOString() };
+  }
   const ponto = pedido.endereco?.ponto;
   if (ponto) v.ponto = { ...ponto.dados(), aproximado: ponto.aproximado, linkDoMaps: ponto.linkDoMaps };
   return v;
@@ -207,6 +256,8 @@ export class ControladorDePedidos {
         zonas: loja.zonas.filter((z) => z.ativa).map((z) => ({ nome: z.nome, taxaCentavos: z.taxa.centavos, tempoMin: z.tempoMin })),
         ...(loja.capa ? { capa: loja.capa } : {}),
         ...(loja.logo ? { logo: loja.logo } : {}),
+        ...(loja.icone ? { icone: loja.icone } : {}),
+        ...(loja.telefone ? { telefone: loja.telefone } : {}),
       };
     });
   }
@@ -232,6 +283,11 @@ export class ControladorDePedidos {
       if (v.status === 'AguardandoPagamento') v.cobranca = cobranca;
     }
     return v;
+  }
+
+  /** LJ-04, pelo link do cliente: com o pedido terminado, os dados pessoais saem (27/11/2026). */
+  async consultarPeloLink(idPedido: string): Promise<VisaoDoPedido> {
+    return paraOLinkDoCliente(await this.consultarPedido(idPedido), this.relogio());
   }
 
   /** DC-11 (CO-01): o Cardápio cota o preço; a linha guarda a cópia congelada. */
@@ -279,12 +335,51 @@ export class ControladorDePedidos {
     return lido.ponto.dados();
   }
 
-  /** PN-03: a fila do balcão, com cliente, valor e pagamento de cada pedido. */
-  listarPedidosDoPainel(): Promise<VisaoDoPedido[]> {
-    return this.repositorio.emTransacao(async (s) => {
+  /**
+   * PN-03: a fila do balcão, com cliente, valor e pagamento de cada pedido. Dos cancelados pela
+   * loja, a situação do dinheiro vem do Pagamentos, de uma vez e fora da transação (R6): o painel
+   * avisa quando a loja precisa devolver à mão.
+   */
+  async listarPedidosDoPainel(): Promise<VisaoDoPedido[]> {
+    const { visoes, pagamentos } = await this.repositorio.emTransacao(async (s) => {
       const loja = await s.loja();
-      return (await s.pedidosDoPainel(diaNaLoja(this.relogio()))).map((p) => visaoDoPedido(p, loja));
+      const pedidos = await s.pedidosDoPainel(diaNaLoja(this.relogio()));
+      const pagamentos = new Map<string, string>();
+      for (const p of pedidos) if (p.cancelamento?.motivo === 'PelaLoja' && p.idPagamento) pagamentos.set(p.idPagamento, p.id);
+      return { visoes: pedidos.map((p) => visaoDoPedido(p, loja)), pagamentos };
     });
+    if (pagamentos.size > 0) {
+      const porPedido = new Map(visoes.map((v) => [v.id, v]));
+      for (const sp of await this.pagamentos.situacoesDosPagamentos([...pagamentos.keys()])) {
+        const v = porPedido.get(pagamentos.get(sp.idPagamento) ?? '');
+        if (!v) continue;
+        v.situacaoDoPagamento = sp.status;
+        if (sp.status === 'ADevolver' && sp.motivoDevolucao) v.motivoDaDevolucao = sp.motivoDevolucao;
+      }
+    }
+    return visoes;
+  }
+
+  /**
+   * UC08 (decisões de 27/11/2026): gestor ou balcão cancela, com o motivo, e fica registrado quem.
+   * O evento leva a escolha da devolução: a cozinha tira a comanda, a entrega aberta fecha e o
+   * Pagamentos devolve, cancela a cobrança ou registra a compensação.
+   */
+  async cancelarPedido(
+    idPedido: string,
+    dados: { motivo: string; devolucao?: DevolucaoDoPagamento; compensacao?: string },
+    quem: { id: string; nome: string },
+  ): Promise<VisaoDoPedido> {
+    const agora = this.relogio();
+    const v = await this.repositorio.emTransacao(async (s) => {
+      const [loja, pedido] = [await s.loja(), await s.pedido(idPedido)];
+      pedido.cancelar({ ...dados, quem }, agora);
+      await s.salvarPedido(pedido, loja.id);
+      await s.publicar(this.cancelado(pedido, agora), pedido.id);
+      return visaoDoPedido(pedido, loja);
+    });
+    this.avisarPedido(idPedido, 'Cancelado', tenantAtual().idTenant);
+    return v;
   }
 
   /**
@@ -420,6 +515,51 @@ export class ControladorDePedidos {
     if (mudou) this.avisarPedido(evento.dados.idPedido, 'EmProducao', evento.idTenant);
   }
 
+  /**
+   * O Pix venceu sem pagamento (decisão de 26/11/2026): o pedido é cancelado sozinho, e o
+   * cliente vê na hora a opção de fazer o pedido de novo. A cozinha nunca o viu.
+   */
+  async aoReceberPagamentoExpirado(evento: PagamentoExpirado): Promise<void> {
+    await this.mudarPeloEvento(evento.id, evento.dados.idPedido, evento.idTenant, (p) =>
+      p.cancelarPorPixExpirado(new Date(evento.ocorridoEm)),
+    );
+  }
+
+  /** O Pix entrou com outro valor: o pedido continua esperando, com o aviso para o painel. */
+  async aoReceberPagamentoDivergente(evento: PagamentoDivergente): Promise<void> {
+    await this.mudarPeloEvento(evento.id, evento.dados.idPedido, evento.idTenant, (p) =>
+      p.registrarPixDivergente(Quantia.deCentavos(evento.dados.valorPagoCentavos), new Date(evento.ocorridoEm)),
+    );
+  }
+
+  /**
+   * LJ-04, "Fazer o pedido de novo" depois do Pix expirado: um carrinho novo com os mesmos
+   * itens, a entrega e o pagamento. O cliente confere na sacola e confirma de novo.
+   */
+  async refazerPedido(idPedido: string): Promise<VisaoDoPedido> {
+    const promocoes = await this.cardapio.promocoesDoPedido(); // fora da transação (R6)
+    return this.repositorio.emTransacao(async (s) => {
+      const [loja, origem] = [await s.loja(), await s.pedido(idPedido)];
+      const novo = loja.refazerPedido(origem, this.relogio());
+      novo.atualizarPromocoes(promocoes);
+      await s.salvarPedido(novo, loja.id);
+      return visaoDoPedido(novo, loja);
+    });
+  }
+
+  /**
+   * PN-03: o gestor conferiu no gateway o Pix pago com outro valor e libera o pedido para a
+   * cozinha. Quem liberou fica registrado no pagamento; o resto segue pelo evento de sempre.
+   */
+  async liberarPixDivergente(idPedido: string, quem: { id: string; nome: string }): Promise<void> {
+    const idPagamento = await this.repositorio.emTransacao(async (s) => {
+      const pedido = await s.pedido(idPedido);
+      exigir(pedido.pixDivergente && pedido.idPagamento, 'PIX_NAO_DIVERGENTE', 'Só o Pix pago com valor diferente é liberado à mão.');
+      return pedido.idPagamento;
+    });
+    await this.pagamentos.liberarPixDivergente(idPagamento, quem);
+  }
+
   /** CO-05 (caminho 2b): a cozinha terminou; o pedido fica Pronto e o cliente vê na hora. */
   async aoReceberPedidoPronto(evento: PedidoPronto): Promise<void> {
     const mudou = await this.repositorio.emTransacao(async (s) => {
@@ -453,6 +593,49 @@ export class ControladorDePedidos {
     });
   }
 
+  /**
+   * FachadaDePedidos, fechamento do dia (27/11/2026): os pedidos confirmados no dia e os de outros
+   * dias entregues hoje, com a taxa do bairro (o que vai para o entregador) e o cancelamento.
+   */
+  pedidosParaOFechamento(dia: string, idsExtras: readonly string[]): Promise<PedidoDoFechamento[]> {
+    return this.repositorio.emTransacao(async (s) =>
+      (await s.pedidosDoFechamento(dia, idsExtras)).flatMap((p): PedidoDoFechamento[] => {
+        const { numero, dataNumero, confirmadoEm, tipo } = p;
+        if (numero === undefined || !dataNumero || !confirmadoEm || !tipo || !p.forma || p.status === 'EmMontagem') return [];
+        const c = p.cancelamento;
+        return [
+          {
+            idPedido: p.id,
+            numero,
+            dia: dataNumero,
+            confirmadoEm: confirmadoEm.toISOString(),
+            status: p.status,
+            tipo,
+            canal: p.canal,
+            forma: p.forma,
+            ...(p.modalidadeDoCartao ? { modalidadeDoCartao: p.modalidadeDoCartao } : {}),
+            totalCentavos: p.total().centavos,
+            taxaCobradaCentavos: p.taxaDeEntrega().centavos,
+            taxaDoBairroCentavos: p.taxaDaZona().centavos,
+            descontosCentavos: p.economia().centavos,
+            ...(p.idPagamento ? { idPagamento: p.idPagamento } : {}),
+            ...(c
+              ? {
+                  cancelamento: {
+                    motivo: c.motivo,
+                    ...(c.texto ? { texto: c.texto } : {}),
+                    ...(c.quem ? { quem: c.quem.nome } : {}),
+                    ...(c.devolucao ? { devolucao: c.devolucao } : {}),
+                    ...(c.compensacao ? { compensacao: c.compensacao } : {}),
+                  },
+                }
+              : {}),
+          },
+        ];
+      }),
+    );
+  }
+
   /** FachadaDePedidos (DC-22, mensagem 1): o que vai ao entregador. */
   resumoParaEntrega(idPedido: string): Promise<ResumoParaEntrega> {
     return this.repositorio.emTransacao(async (s) => (await s.pedido(idPedido)).resumoParaEntrega());
@@ -460,23 +643,23 @@ export class ControladorDePedidos {
 
   /** DC-15 (2c): o entregador saiu; o cliente vê "Saiu para entrega". */
   aoReceberEntregaIniciada(evento: EntregaIniciada): Promise<void> {
-    return this.mudarPelaEntrega(evento.id, evento.dados.idPedido, evento.idTenant, (p) => p.registrarSaida(evento.dados.idEntrega));
+    return this.mudarPeloEvento(evento.id, evento.dados.idPedido, evento.idTenant, (p) => p.registrarSaida(evento.dados.idEntrega));
   }
 
   /** DC-15 (2d): o entregador deu baixa; o pedido fecha. */
   aoReceberEntregaConcluida(evento: EntregaConcluida): Promise<void> {
-    return this.mudarPelaEntrega(evento.id, evento.dados.idPedido, evento.idTenant, (p) => p.registrarEntrega());
+    return this.mudarPeloEvento(evento.id, evento.dados.idPedido, evento.idTenant, (p) => p.registrarEntrega());
   }
 
   /** "Não consegui entregar" (decisão de 25/11/2026): o pedido volta à fila com o motivo. */
   aoReceberEntregaMalSucedida(evento: EntregaMalSucedida): Promise<void> {
     const { idPedido, idEntrega, motivo } = evento.dados;
-    return this.mudarPelaEntrega(evento.id, idPedido, evento.idTenant, (p) =>
+    return this.mudarPeloEvento(evento.id, idPedido, evento.idTenant, (p) =>
       p.registrarEntregaNaoFeita(idEntrega, motivo, new Date(evento.ocorridoEm)),
     );
   }
 
-  private async mudarPelaEntrega(idEvento: string, idPedido: string, idTenant: string, mudar: (p: Pedido) => boolean): Promise<void> {
+  private async mudarPeloEvento(idEvento: string, idPedido: string, idTenant: string, mudar: (p: Pedido) => boolean): Promise<void> {
     let status: StatusDoPedido | undefined;
     await this.repositorio.emTransacao(async (s) => {
       if (!(await s.registrarNaInbox(idEvento, 'pedidos'))) return;
@@ -486,6 +669,17 @@ export class ControladorDePedidos {
       status = pedido.status;
     });
     if (status) this.avisarPedido(idPedido, status, idTenant);
+  }
+
+  private cancelado(pedido: Pedido, agora: Date): PedidoCancelado {
+    const devolucao = pedido.cancelamento?.devolucao;
+    return {
+      id: novoId(),
+      tipo: 'PedidoCancelado',
+      idTenant: tenantAtual().idTenant,
+      ocorridoEm: agora.toISOString(),
+      dados: { idPedido: pedido.id, ...(pedido.idPagamento ? { idPagamento: pedido.idPagamento } : {}), ...(devolucao ? { devolucao } : {}) },
+    };
   }
 
   /** Avisa o acompanhamento do cliente e a fila do painel (RF-73), depois de gravar. */

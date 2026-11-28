@@ -85,6 +85,8 @@ const LOJA_PROVISORIA = {
 const IDENTIDADE_DA_FORNERIA = {
   capa: '/fotos/forneria/capa-forno.jpg',
   logo: '/fotos/forneria/logo-branco.png',
+  // Ícone do app instalável (27/11/2026): o logo branco sobre o vermelho da marca.
+  icone: '/fotos/forneria/icone-512.png',
 };
 
 /**
@@ -99,7 +101,13 @@ async function garantirLoja(
     pedidos.emTransacao(async (sessao) => {
       if (await sessao.existeLoja()) {
         const loja = await sessao.loja();
-        if (loja.capa || loja.logo) return { lojaCriada: false, identidadeAplicada: false };
+        if (loja.capa || loja.logo) {
+          if (loja.icone) return { lojaCriada: false, identidadeAplicada: false };
+          // O ícone chegou depois da capa e do logo (27/11/2026): entra sem mexer neles.
+          loja.definirIdentidade({ ...(loja.capa ? { capa: loja.capa } : {}), ...(loja.logo ? { logo: loja.logo } : {}), icone: IDENTIDADE_DA_FORNERIA.icone });
+          await sessao.salvarLoja(loja);
+          return { lojaCriada: false, identidadeAplicada: true };
+        }
         loja.definirIdentidade(IDENTIDADE_DA_FORNERIA);
         await sessao.salvarLoja(loja);
         return { lojaCriada: false, identidadeAplicada: true };

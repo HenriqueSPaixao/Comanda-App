@@ -383,15 +383,27 @@ body {
   flex-shrink: 0;
 }
 .painel__loja {
+  min-width: 0;
   padding-left: var(--espaco-4);
   border-left: 1px solid color-mix(in srgb, var(--sobre-barra-marca) 25%, transparent);
   opacity: 0.85;
 }
+/*
+ * Muitas abas não cabem nem no computador (regressão de 28/11/2026, com o Fechamento): a faixa
+ * encolhe e rola de lado dentro da barra, e o "Sair" fica sempre à vista.
+ */
 .painel__nav {
   display: flex;
   align-self: stretch;
   gap: var(--espaco-4);
+  min-width: 0;
   margin-left: auto;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.painel__logo,
+.painel__quem {
+  flex: none;
 }
 .painel__nav-item {
   display: flex;
@@ -2119,9 +2131,35 @@ a.painel__nav-item:focus-visible {
   border-color: var(--ouro);
   box-shadow: inset 4px 0 0 var(--ouro);
 }
+/* Mensagens com falha (antes do piloto, 27/11/2026) */
+.console__alerta {
+  margin: 0 0 var(--espaco-3);
+  padding: var(--espaco-3) var(--espaco-4);
+  border-radius: var(--raio-md);
+  background: var(--fundo-elevado);
+  box-shadow: inset 4px 0 0 var(--status-atrasado-texto, var(--linha));
+  color: var(--status-atrasado-texto, var(--texto));
+}
+.console__mensagem {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto;
+  align-items: center;
+  gap: var(--espaco-3);
+  padding: var(--espaco-3) var(--espaco-4);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio-md);
+  background: var(--fundo-elevado);
+}
+.console__erro {
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono, monospace);
+}
 @media (max-width: 720px) {
   .console__loja {
     grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .console__mensagem {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -2205,5 +2243,156 @@ a.painel__nav-item:focus-visible {
   .ajustes__bairro .equipe__acoes {
     grid-column: 1 / -1;
     justify-content: flex-start;
+  }
+}
+
+/* Sem internet (antes do piloto, 27/11/2026): faixa no alto de qualquer tela, até a conexão voltar. */
+.sem-conexao {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  margin: 0;
+  padding: var(--espaco-2) var(--espaco-4);
+  background: var(--status-atrasado);
+  color: var(--sobre-status-atrasado, #fff);
+  text-align: center;
+}
+
+/* PN-02 · editar o item do cardápio (antes do piloto, 27/11/2026) */
+/* O formulário já está dentro do cartão da coluna de itens: sem um segundo cartão. */
+.painel__itens .item-form {
+  margin-bottom: 0;
+  padding: var(--espaco-2);
+  border: 0;
+  background: none;
+  box-shadow: none;
+  scroll-margin-top: var(--espaco-6);
+}
+.painel__categorias .painel__nova-etiqueta {
+  margin-top: var(--espaco-4);
+}
+.item-form__titulo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-3);
+}
+.item-form__titulo .titulo-secao {
+  margin-right: auto;
+}
+.item-form__nome {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--espaco-2);
+}
+.item-form__categoria {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--espaco-3);
+  margin-bottom: var(--espaco-3);
+}
+.item-form__descricao {
+  resize: vertical;
+  min-height: 4.5em;
+}
+.item-form__foto {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-3);
+}
+.item-form__foto img {
+  width: 120px;
+  height: 120px;
+  object-fit: cover;
+  border-radius: var(--raio-md);
+  border: 1px solid var(--linha);
+}
+.item-form__enviar {
+  position: relative;
+  cursor: pointer;
+}
+/* O campo de arquivo fica escondido atrás do texto, mas segue acessível pelo teclado. */
+.item-form__enviar input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.item-form__enviar:focus-within span {
+  box-shadow: var(--foco);
+  border-radius: var(--raio-sm, 4px);
+}
+
+/* PN-10 · Fechamento do dia (RF-52, 27/11/2026) */
+.fechamento__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--espaco-3);
+}
+.fechamento__resumo {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--espaco-3);
+  margin-bottom: var(--espaco-5);
+}
+.fechamento__resumo > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espaco-1);
+  padding: var(--espaco-4);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio-md);
+  background: var(--fundo-elevado);
+}
+.fechamento [data-alerta] {
+  color: var(--status-atrasado-texto, var(--texto));
+}
+.fechamento .equipe__bloco {
+  margin-top: var(--espaco-5);
+}
+.fechamento__colunas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--espaco-4);
+}
+.fechamento__caixa {
+  display: grid;
+  gap: var(--espaco-2);
+  margin: 0;
+}
+.fechamento__caixa > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--espaco-3);
+  border-bottom: 1px solid var(--linha);
+  padding-bottom: var(--espaco-2);
+}
+.fechamento__caixa dd {
+  margin: 0;
+}
+.fechamento .painel__tabela {
+  overflow-x: auto;
+}
+@media (max-width: 720px) {
+  .fechamento .painel__tabela {
+    display: block;
+  }
+}
+/* Impresso: só o relatório, sem a barra, os botões e o aviso de conexão. */
+@media print {
+  .painel__barra,
+  .fechamento__acoes,
+  .sem-conexao,
+  .painel__mensagem {
+    display: none !important;
+  }
+  .fechamento__resumo > div,
+  .equipe__bloco {
+    break-inside: avoid;
+    box-shadow: none;
   }
 }

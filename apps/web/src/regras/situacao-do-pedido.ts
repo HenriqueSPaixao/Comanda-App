@@ -20,6 +20,8 @@ const DO_CLIENTE: Record<VisaoDoPedido['status'], { texto: string; tom: TomDoSel
 /** LJ-04: o selo do acompanhamento, com o texto certo para retirada e entrega. */
 export function situacaoParaOCliente(p: VisaoDoPedido): { texto: string; tom: TomDoSelo } {
   const base = DO_CLIENTE[p.status];
+  if (p.status === 'Cancelado' && p.cancelamento?.motivo === 'PixExpirado') return { ...base, texto: 'Pix expirado' };
+  if (p.status === 'AguardandoPagamento' && p.pixDivergente) return { ...base, texto: 'Pagamento em conferência' };
   if (p.status === 'Pronto') return { ...base, texto: p.tipo === 'Retirada' ? 'Pronto para retirar' : 'Pronto, esperando o entregador' };
   if (p.status === 'Entregue' && p.tipo === 'Retirada') return { ...base, texto: 'Retirado' };
   return base;
@@ -45,8 +47,19 @@ export function pagamentoNaFila(p: VisaoDoPedido): string {
     if (fechado) return 'Dinheiro · recebido';
     return `Dinheiro · a receber${p.trocoParaCentavos ? ` · troco para ${emReais(p.trocoParaCentavos)}` : ''}`;
   }
+  if (p.pixDivergente && p.status === 'AguardandoPagamento') return 'Pix · valor diferente, conferir';
   if (p.status === 'AguardandoPagamento') return 'Pix · esperando o pagamento';
+  if (p.cancelamento?.motivo === 'PixExpirado') return 'Pix · expirou sem pagamento';
   return p.status === 'Cancelado' ? 'Pix' : 'Pix · pago';
+}
+
+/**
+ * PN-03: o Pix entrou com outro valor (decisão de 26/11/2026). O aviso diz quanto entrou e
+ * quanto devia entrar; só o gestor libera, depois de conferir no gateway.
+ */
+export function avisoDoPixDivergente(p: VisaoDoPedido): string | undefined {
+  if (!p.pixDivergente || p.status !== 'AguardandoPagamento') return undefined;
+  return `Pix pago com valor diferente: entrou ${emReais(p.pixDivergente.valorPagoCentavos)}, e o pedido é de ${emReais(p.totalCentavos)}. Confira no Mercado Pago antes de liberar.`;
 }
 
 /**
@@ -59,4 +72,16 @@ export function retiradaNoBalcao(p: VisaoDoPedido): string | undefined {
   if (p.forma === 'CartaoNaEntrega') return `Passe ${emReais(p.totalCentavos)} no ${p.modalidadeDoCartao === 'Debito' ? 'débito' : 'crédito'} e entregue.`;
   if (p.forma === 'PixManual') return 'Já pago na chave da loja: é só entregar.';
   return 'Pago pelo Pix: é só entregar.';
+}
+
+/**
+ * LJ-04: onde o pedido vai. Com o pedido terminado, o link não traz mais a rua, só o bairro
+ * (decisão de 26/11/2026).
+ */
+export function ondeEntrega(p: VisaoDoPedido): string {
+  if (p.tipo === 'Retirada') return 'Retirada no balcão da loja.';
+  const e = p.endereco;
+  if (e) return `Entrega em ${e.logradouro}, ${e.numero}${e.complemento ? `, ${e.complemento}` : ''} · ${e.bairro}.`;
+  if (p.dadosOcultos?.bairro) return `Entrega no bairro ${p.dadosOcultos.bairro}.`;
+  return 'Retirada no balcão da loja.';
 }

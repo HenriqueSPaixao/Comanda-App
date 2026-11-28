@@ -1,9 +1,11 @@
 import { Global, Module } from '@nestjs/common';
 import { VERIFICADOR_DE_SESSAO } from '../../comum/api/acesso';
+import { LISTA_DE_LOJAS } from '../../comum/fachadas';
 import { criarBanco } from '../../comum/infra/banco';
 import { CONFIGURACAO, type Configuracao } from '../../comum/infra/configuracao';
 import { RotasDaPlataforma } from './api/rotas-da-plataforma';
 import { RotasDeAcesso } from './api/rotas-de-acesso';
+import { RotasInternas } from './api/rotas-internas';
 import { CONSOLE, GuardaDoConsole, RotasDoConsole } from './api/rotas-do-console';
 import { ControladorDeAcesso } from './aplicacao/controlador-de-acesso';
 import { ControladorDoConsole } from './aplicacao/controlador-do-console';
@@ -18,7 +20,7 @@ import { type BancoDaPlataforma, RepositorioDeTenants } from './infra/repositori
  */
 @Global()
 @Module({
-  controllers: [RotasDaPlataforma, RotasDeAcesso, RotasDoConsole],
+  controllers: [RotasDaPlataforma, RotasDeAcesso, RotasDoConsole, RotasInternas],
   providers: [
     {
       provide: RepositorioDeTenants,
@@ -36,6 +38,7 @@ import { type BancoDaPlataforma, RepositorioDeTenants } from './infra/repositori
       inject: [RepositorioDeAcesso],
     },
     { provide: VERIFICADOR_DE_SESSAO, useExisting: ControladorDeAcesso },
+    { provide: LISTA_DE_LOJAS, useExisting: RepositorioDeTenants },
     {
       // Console do provedor: sem a CHAVE_DO_CONSOLE no ambiente, fica desligado (as rotas respondem 503).
       provide: CONSOLE,
@@ -51,6 +54,6 @@ import { type BancoDaPlataforma, RepositorioDeTenants } from './infra/repositori
     },
     GuardaDoConsole,
   ],
-  exports: [RepositorioDeTenants, VERIFICADOR_DE_SESSAO],
+  exports: [RepositorioDeTenants, VERIFICADOR_DE_SESSAO, LISTA_DE_LOJAS],
 })
 export class ModuloPlataforma {}

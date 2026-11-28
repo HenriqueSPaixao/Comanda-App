@@ -18,6 +18,8 @@ import {
 import type { Request, Response } from 'express';
 import { lerCookie, mesmaOrigem } from '../../../comum/api/acesso';
 import { idDoCaminho, objeto, texto, textoOpcional, umDe } from '../../../comum/api/entrada';
+import { LimitePorEndereco } from '../../../comum/api/limite-por-endereco';
+import { DistribuidorDeEventos, MODULOS_COM_OUTBOX } from '../../../comum/infra/distribuidor-de-eventos';
 import { ControladorDoConsole } from '../aplicacao/controlador-do-console';
 
 const COOKIE = 'comanda_console';
@@ -52,10 +54,10 @@ export class GuardaDoConsole implements CanActivate {
 
   async canActivate(contexto: ExecutionContext): Promise<boolean> {
     const req = contexto.switchToHttp().getRequest<Request>();
-    const console = ligado(this.controlador);
+    const doProvedor = ligado(this.controlador);
     if (req.method !== 'GET') exigirMesmaOrigem(req);
     const token = lerCookie(req.headers.cookie, COOKIE);
-    if (!token || !(await console.verificarCompleta(token))) throw naoEntrou();
+    if (!token || !(await doProvedor.verificarCompleta(token))) throw naoEntrou();
     return true;
   }
 }
@@ -63,14 +65,21 @@ export class GuardaDoConsole implements CanActivate {
 /** Rotas do console do provedor (rodada 6, parte 2): só em console.<domínio da plataforma>. */
 @Controller('api/console')
 export class RotasDoConsole {
-  constructor(@Inject(CONSOLE) private readonly controlador: ControladorDoConsole | null) {}
+  constructor(
+    @Inject(CONSOLE) private readonly controlador: ControladorDoConsole | null,
+    @Inject(LimitePorEndereco) private readonly limite: LimitePorEndereco,
+    @Inject(DistribuidorDeEventos) private readonly distribuidor: DistribuidorDeEventos,
+  ) {}
 
   @Post('sessao')
   @HttpCode(200)
   async entrar(@Body() corpo: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     exigirMesmaOrigem(req);
     const c = objeto(corpo);
-    const { token, etapa } = await ligado(this.controlador).entrar(texto(c, 'email'), texto(c, 'senha'), textoOpcional(c, 'codigo'));
+    const doProvedor = ligado(this.controlador);
+    const { token, etapa } = await this.limite.proteger('console', req, () =>
+      doProvedor.entrar(texto(c, 'email'), texto(c, 'senha'), textoOpcional(c, 'codigo')),
+    );
     res.setHeader('Set-Cookie', cookieDoConsole(req, token));
     return { etapa };
   }
@@ -158,5 +167,23 @@ export class RotasDoConsole {
     const status = umDe(objeto(corpo), 'status', ['Ativo', 'Suspenso'] as const);
     const controlador = ligado(this.controlador);
     return status === 'Suspenso' ? controlador.suspender(idDoCaminho(id, 'Loja')) : controlador.reativar(idDoCaminho(id, 'Loja'));
+  }
+
+  /** Mensagens entre módulos que esgotaram as tentativas, de todas as lojas (27/11/2026). */
+  @Get('mensagens-com-falha')
+  @UseGuards(GuardaDoConsole)
+  mensagensComFalha() {
+    return this.distribuidor.mensagensComFalha();
+  }
+
+  /** Depois de corrigir a causa: manda a mensagem de novo. */
+  @Post('mensagens-com-falha/:modulo/:id/nova-tentativa')
+  @UseGuards(GuardaDoConsole)
+  @HttpCode(204)
+  async tentarDeNovo(@Param('modulo') modulo: string, @Param('id') id: string): Promise<void> {
+    const m = umDe({ modulo }, 'modulo', MODULOS_COM_OUTBOX);
+    if (!(await this.distribuidor.tentarDeNovo(m, idDoCaminho(id, 'Mensagem')))) {
+      throw new HttpException({ codigo: 'NAO_ESTA_PARADA', mensagem: 'Essa mensagem não está mais parada. Atualize a lista.' }, 409);
+    }
   }
 }

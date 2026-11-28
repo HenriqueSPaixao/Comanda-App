@@ -84,6 +84,12 @@ export class FilaDeProducao {
     return comanda.despachar(agora);
   }
 
+  /** UC08 (27/11/2026): o pedido cancelado sai das telas. Pedido que não está na fila é ignorado. */
+  cancelar(idPedido: string, agora: Date): boolean {
+    const comanda = this.comandas.find((c) => c.idPedido === idPedido);
+    return comanda ? comanda.cancelar(agora) : false;
+  }
+
   /** Ambiente local (gerador de testes): esvazia as telas da cozinha. Devolve quantos saíram. */
   esvaziarParaTeste(agora: Date): number {
     const naCozinha = this.comandas.filter((c) => !c.despachada);
@@ -94,11 +100,11 @@ export class FilaDeProducao {
   /** DC-20, 2. */
   visao(agora: Date): VisaoDaFila {
     const naFila = this.comandas
-      .filter((c) => !c.pronta)
+      .filter((c) => !c.pronta && !c.cancelada)
       .sort((a, b) => a.posicao - b.posicao)
       .map((c) => c.resumo(agora));
     const prontos = this.comandas
-      .filter((c) => c.pronta && !c.despachada)
+      .filter((c) => c.pronta && !c.despachada && !c.cancelada)
       .sort((a, b) => (a.prontaEm?.getTime() ?? 0) - (b.prontaEm?.getTime() ?? 0))
       .map((c) => c.resumo(agora));
     return { fases: this.fases.map((f) => ({ ...f })), naFila, prontos };

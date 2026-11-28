@@ -31,6 +31,7 @@ interface TabelaComanda {
   pronta: boolean;
   pronta_em: Date | null;
   despachada_em: Date | null;
+  cancelada_em: Date | null;
   roteiro: ColumnType<FaseDeProducao[], string, string>;
 }
 interface TabelaEtapa {
@@ -116,6 +117,7 @@ export class RepositorioDeFilas {
         .selectAll()
         .where('fila_id', '=', f.id)
         .where('despachada_em', 'is', null)
+        .where('cancelada_em', 'is', null)
         .orderBy('posicao')
         .execute(),
       trx
@@ -161,6 +163,7 @@ export class RepositorioDeFilas {
             ),
           ...(c.pronta_em ? { prontaEm: c.pronta_em } : {}),
           ...(c.despachada_em ? { despachadaEm: c.despachada_em } : {}),
+          ...(c.cancelada_em ? { canceladaEm: c.cancelada_em } : {}),
         }),
       ),
     });
@@ -209,6 +212,7 @@ export class RepositorioDeFilas {
           pronta: c.pronta,
           pronta_em: c.prontaEm ?? null,
           despachada_em: c.despachadaEm ?? null,
+          cancelada_em: c.canceladaEm ?? null,
           roteiro: JSON.stringify(c.roteiro),
         })),
       )
@@ -218,6 +222,7 @@ export class RepositorioDeFilas {
           pronta: eb.ref('excluded.pronta'),
           pronta_em: eb.ref('excluded.pronta_em'),
           despachada_em: eb.ref('excluded.despachada_em'),
+          cancelada_em: eb.ref('excluded.cancelada_em'),
         })),
       )
       .returning(['id', 'pedido_id'])

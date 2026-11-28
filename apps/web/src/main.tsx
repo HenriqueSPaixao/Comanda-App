@@ -15,6 +15,9 @@ import { PainelFila } from './telas/PainelFila';
 import { PainelLancamento } from './telas/PainelLancamento';
 import { PainelPromocoes } from './telas/PainelPromocoes';
 import { PainelTestes } from './telas/PainelTestes';
+import { PainelFechamento } from './telas/PainelFechamento';
+import { AvisoSemConexao } from './telas/AvisoSemConexao';
+import { prepararAppInstalavel } from './instalavel';
 
 // Telas internas (/painel, /cozinha e a página do entregador) usam a marca Comanda; as do
 // cliente, o tema do restaurante. A cozinha usa o tema escuro (grafite), que cansa menos a vista.
@@ -26,6 +29,16 @@ const noLogin = window.location.pathname === '/entrar';
 const noConsole = window.location.hostname.startsWith('console.');
 document.documentElement.dataset.ds = noConsole || noPainel || naCozinha || naEntrega || noLogin ? 'comanda' : 'forneria';
 document.documentElement.dataset.tema = naCozinha && !noConsole ? 'grafite' : noConsole || noPainel || naEntrega || noLogin ? 'papel' : 'brasa';
+
+// Site instalável no celular (27/11/2026): a loja do cliente, o painel e a cozinha são apps à parte.
+const app = noConsole || naEntrega ? undefined : naCozinha ? 'cozinha' : noPainel || noLogin ? 'painel' : 'loja';
+if (app) prepararAppInstalavel(app);
+const semConexao =
+  app === 'loja'
+    ? 'Sem internet. O cardápio pode estar desatualizado, e o pedido só vai quando a conexão voltar.'
+    : naEntrega
+      ? 'Sem internet. A saída e a baixa só vão quando a conexão voltar.'
+      : 'Sem internet. Esta tela volta a atualizar quando a conexão voltar.';
 
 const raiz = document.getElementById('raiz');
 if (raiz) {
@@ -51,6 +64,8 @@ if (raiz) {
     <PainelLancamento />
   ) : caminho.startsWith('/painel/cozinha') ? (
     <PainelCozinha />
+  ) : caminho.startsWith('/painel/fechamento') ? (
+    <PainelFechamento />
   ) : caminho.startsWith('/painel/testes') ? (
     <PainelTestes />
   ) : caminho.startsWith('/painel/promocoes') ? (
@@ -60,5 +75,10 @@ if (raiz) {
   ) : (
     <PainelCardapio />
   );
-  createRoot(raiz).render(<StrictMode>{tela}</StrictMode>);
+  createRoot(raiz).render(
+    <StrictMode>
+      <AvisoSemConexao texto={semConexao} />
+      {tela}
+    </StrictMode>,
+  );
 }

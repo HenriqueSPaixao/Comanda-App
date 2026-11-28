@@ -13,6 +13,14 @@
 		reverse_proxy api:3000
 	}
 
+	# Fotos do cardápio enviadas pelo painel (PN-02, volume da API, só leitura). Sem cair no
+	# index.html: foto que não existe é 404. O navegador não adivinha o tipo do arquivo.
+	handle /fotos-da-loja/* {
+		root * /srv
+		header X-Content-Type-Options nosniff
+		file_server
+	}
+
 	# Telas: arquivos do build; qualquer outro caminho cai no index.html (/painel...).
 	handle {
 		root * /srv

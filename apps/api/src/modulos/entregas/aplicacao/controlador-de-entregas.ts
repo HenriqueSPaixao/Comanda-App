@@ -1,9 +1,9 @@
-import type { EntregaConcluida, EntregaIniciada, EntregaMalSucedida, ResumoParaEntrega } from '@comanda/contratos';
+import type { EntregaConcluida, EntregaIniciada, EntregaMalSucedida, PedidoCancelado, ResumoParaEntrega } from '@comanda/contratos';
 import { exigir } from '../../../comum/dominio/erro-de-dominio';
 import { novoId } from '../../../comum/dominio/id';
 import { Quantia } from '../../../comum/dominio/quantia';
 import { Telefone } from '../../../comum/dominio/telefone';
-import type { FachadaDePedidos } from '../../../comum/fachadas';
+import type { EntregaDoFechamento, FachadaDeEntregas, FachadaDePedidos } from '../../../comum/fachadas';
 import { type CanalTempoReal, salaDaFila } from '../../../comum/infra/canal-tempo-real';
 import { tenantAtual } from '../../../comum/infra/contexto-do-tenant';
 import { ConflitoDeVersao } from '../../../comum/infra/erros';
@@ -58,7 +58,7 @@ const visaoDoEntregador = (e: Entregador): VisaoDoEntregador => ({ id: e.id, nom
  * envia; o entregador usa a página do link, sem login. Os eventos saem pela outbox de
  * Entregas e mudam o Pedido e o Pagamento pelo distribuidor.
  */
-export class ControladorDeEntregas {
+export class ControladorDeEntregas implements FachadaDeEntregas {
   constructor(
     private readonly repositorio: RepositorioDeEntregas,
     private readonly pedidos: FachadaDePedidos,
@@ -250,4 +250,35 @@ export class ControladorDeEntregas {
   private avisarFila(): void {
     this.canal?.avisar({ sala: salaDaFila(tenantAtual().idTenant), evento: 'fila', dados: {} });
   }
+
+  /**
+   * UC08 (27/11/2026): a loja cancelou o pedido. A entrega aberta fecha como cancelada, e o link
+   * do entregador passa a avisar. Evento repetido não muda nada (inbox).
+   */
+  async aoReceberPedidoCancelado(evento: PedidoCancelado): Promise<void> {
+    const agora = this.relogio();
+    const fechou = await this.repositorio.emTransacao(async (s) => {
+      if (!(await s.registrarNaInbox(evento.id, 'entregas'))) return false;
+      const entrega = await s.entregaAbertaDoPedido(evento.dados.idPedido);
+      if (!entrega?.cancelar(agora)) return false;
+      await s.salvarEntrega(entrega);
+      return true;
+    });
+    if (fechou) this.canal?.avisar({ sala: salaDaFila(tenantAtual().idTenant), evento: 'fila', dados: {} });
+  }
+
+  /** Fechamento do dia (27/11/2026): as entregas concluídas no dia, com o entregador e a baixa. */
+  entregasConcluidasNoDia(dia: string): Promise<EntregaDoFechamento[]> {
+    return this.repositorio.emTransacao(async (s) =>
+      (await s.entregasConcluidasNoDia(dia)).map((e) => ({
+        idPedido: e.idPedido,
+        numero: e.numeroDoPedido,
+        entregador: { id: e.entregador.id, nome: e.entregador.nome, telefone: e.entregador.telefone.digitos },
+        tipoBaixa: e.baixa?.tipoBaixa ?? 'JaPagoOnline',
+        valorRecebidoCentavos: e.baixa?.valorRecebido.centavos ?? 0,
+        trocoCentavos: e.baixa?.troco.centavos ?? 0,
+      })),
+    );
+  }
+
 }

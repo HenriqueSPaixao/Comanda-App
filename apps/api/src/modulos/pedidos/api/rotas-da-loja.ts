@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, Inject, Param, Post, Put } from '@nestjs/common';
-import { booleano, idDoCaminho, inteiro, objeto, texto } from '../../../comum/api/entrada';
+import { booleano, idDoCaminho, inteiro, objeto, texto, textoOpcional } from '../../../comum/api/entrada';
 import { Exige } from '../../../comum/api/guarda-de-acesso';
 import { ErroDeEntrada } from '../../../comum/infra/erros';
 import { ControladorDaLoja, type PedidoDePausa } from '../aplicacao/controlador-da-loja';
@@ -56,6 +56,13 @@ export class RotasDaLoja {
   definirRegras(@Body() corpo: unknown) {
     const r = objeto(corpo);
     return this.controlador.definirRegras(inteiro(r, 'pedidoMinimoCentavos'), inteiro(r, 'tempoPreparoMin'));
+  }
+
+  /** Telefone da loja para o cliente (27/11/2026). Vazio tira. */
+  @Put('telefone')
+  @Exige('loja')
+  definirTelefone(@Body() corpo: unknown) {
+    return this.controlador.definirTelefone(textoOpcional(objeto(corpo), 'telefone') ?? '');
   }
 
   @Post('bairros')

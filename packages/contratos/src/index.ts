@@ -13,7 +13,22 @@ export type StatusDoPagamento =
   | 'Aprovado'
   | 'PendenteRecebimento'
   | 'Recebido'
-  | 'Expirado';
+  | 'Expirado'
+  /** Pix pago com valor diferente do pedido: espera o gestor conferir e liberar (26/11/2026). */
+  | 'Divergente'
+  // Pedido cancelado pela loja (UC08, 27/11/2026):
+  /** Nenhum dinheiro tinha entrado: o pagamento só deixou de valer. */
+  | 'Cancelado'
+  /** O estorno foi pedido ao gateway e espera a resposta. */
+  | 'EstornoPedido'
+  | 'Estornado'
+  /** A loja precisa devolver à mão (Pix na chave da loja, ou o gateway recusou o estorno). */
+  | 'ADevolver'
+  /** O dinheiro ficou com a loja, e o cliente foi compensado do jeito combinado. */
+  | 'Compensado';
+
+/** O que a loja faz com o dinheiro que já entrou, ao cancelar o pedido (decisão de 27/11/2026). */
+export type DevolucaoDoPagamento = 'Estornar' | 'DevolverAMao' | 'Compensar';
 export type TipoDeBaixa = 'JaPagoOnline' | 'RecebidoDinheiro' | 'RecebidoCartao';
 
 // ---- Cardápio → Pedidos (cotar, DC-08) -------------------------------------
@@ -155,6 +170,15 @@ export type TenantProvisionado = Evento<
 >;
 export type PedidoAptoParaProducao = Evento<'PedidoAptoParaProducao', DadosDaComanda>;
 export type PagamentoAprovado = Evento<'PagamentoAprovado', { idPedido: string }>;
+/** O Pix venceu sem pagamento, segundo o gateway: o pedido é cancelado (decisão de 26/11/2026). */
+export type PagamentoExpirado = Evento<'PagamentoExpirado', { idPedido: string }>;
+/**
+ * A loja cancelou o pedido (UC08, 27/11/2026): a cozinha tira a comanda, a entrega aberta fecha
+ * e o Pagamentos cuida do dinheiro conforme a escolha da loja.
+ */
+export type PedidoCancelado = Evento<'PedidoCancelado', { idPedido: string; idPagamento?: string; devolucao?: DevolucaoDoPagamento }>;
+/** O Pix entrou com valor diferente do pedido: o painel avisa e o gestor confere (decisão de 26/11/2026). */
+export type PagamentoDivergente = Evento<'PagamentoDivergente', { idPedido: string; valorPagoCentavos: number }>;
 export type PedidoPronto = Evento<'PedidoPronto', { idPedido: string }>;
 /** O entregador tocou em "Saí para entrega" (UC17). O id da entrega separa um reenvio do anterior. */
 export type EntregaIniciada = Evento<'EntregaIniciada', { idPedido: string; idEntrega: string }>;
@@ -190,6 +214,9 @@ export type EventoDoComanda =
   | TenantProvisionado
   | PedidoAptoParaProducao
   | PagamentoAprovado
+  | PagamentoExpirado
+  | PagamentoDivergente
+  | PedidoCancelado
   | PedidoPronto
   | EntregaIniciada
   | EntregaConcluida

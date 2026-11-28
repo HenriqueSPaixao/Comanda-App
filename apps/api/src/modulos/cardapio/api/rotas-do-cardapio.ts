@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Put, Req } from '@nestjs/common';
+import type { Request } from 'express';
 import {
   booleano,
   booleanoOpcional,
@@ -12,7 +13,9 @@ import {
   umDe,
 } from '../../../comum/api/entrada';
 import { Exige } from '../../../comum/api/guarda-de-acesso';
+import { tenantAtual } from '../../../comum/infra/contexto-do-tenant';
 import { ErroDeEntrada } from '../../../comum/infra/erros';
+import { ARMAZEM_DE_FOTOS, type ArmazemDeFotos } from '../infra/fotos-em-pasta';
 import { ControladorDoCardapio, type EntradaDoItem } from '../aplicacao/controlador-do-cardapio';
 import type { DadosDoCombo } from '../dominio/combo';
 import type { DadosDaPromocao, Vigencia } from '../dominio/promocao';
@@ -105,7 +108,22 @@ function lerItem(corpo: Record<string, unknown>): EntradaDoItem {
 /** Rotas HTTP do Cardápio (camada api). A leitura é pública; as mudanças são do painel. */
 @Controller('api/cardapio')
 export class RotasDoCardapio {
-  constructor(@Inject(ControladorDoCardapio) private readonly controlador: ControladorDoCardapio) {}
+  constructor(
+    @Inject(ControladorDoCardapio) private readonly controlador: ControladorDoCardapio,
+    @Inject(ARMAZEM_DE_FOTOS) private readonly fotos: ArmazemDeFotos,
+  ) {}
+
+  /**
+   * PN-02, botão E: a foto do item, já reduzida pelo navegador, chega como o próprio arquivo
+   * (corpo em image/jpeg, image/png ou image/webp). Devolve o caminho, que vai no item ao salvar.
+   */
+  @Post('fotos')
+  @Exige('cardapio')
+  async enviarFoto(@Req() req: Request): Promise<{ foto: string }> {
+    const corpo: unknown = req.body;
+    if (!Buffer.isBuffer(corpo) || corpo.length === 0) throw new ErroDeEntrada('foto', 'Envie a foto como arquivo de imagem (JPEG, PNG ou WebP).');
+    return { foto: await this.fotos.guardar(tenantAtual().idTenant, corpo) };
+  }
 
   /** LJ-01 e PN-01. */
   @Get()

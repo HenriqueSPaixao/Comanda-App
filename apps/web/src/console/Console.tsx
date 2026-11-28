@@ -2,7 +2,7 @@ import qrcode from 'qrcode-generator';
 import { useEffect, useState } from 'react';
 import logoComanda from '../../../../design-system/comanda/logo-final/svg/logo-horizontal.svg';
 import { chaveEmBlocos, enderecoDoPainel, subdominioSugerido } from '../regras/console';
-import { ErroDoConsole, type LojaNoConsole, type PessoaNoConsole, type SessaoNoConsole, consoleApi } from './api-do-console';
+import { ErroDoConsole, type LojaNoConsole, type MensagemComFalha, type PessoaNoConsole, type SessaoNoConsole, consoleApi } from './api-do-console';
 
 /** Domínio da plataforma, tirado do endereço do console (console.comanda.app → comanda.app). */
 const DOMINIO = window.location.hostname.replace(/^console\./, '');
@@ -22,6 +22,7 @@ export function Console() {
   if (caminho === '/entrar') return <Entrada />;
   if (caminho === '/configurar') return <Configuracao />;
   if (caminho === '/lojas/nova') return <NovaLoja />;
+  if (caminho === '/mensagens') return <MensagensComFalha />;
   const detalhe = /^\/lojas\/([0-9a-f-]{36})$/i.exec(caminho);
   if (detalhe?.[1]) return <DetalheDaLoja id={detalhe[1]} />;
   return <ListaDeLojas />;
@@ -40,8 +41,11 @@ function Barra() {
       <img className="painel__logo" src={logoComanda} alt="Comanda" width={152} height={36} />
       <span className="painel__loja">Console da plataforma</span>
       <nav className="painel__nav" aria-label="Seções do console">
-        <a className="painel__nav-item" href="/">
+        <a className="painel__nav-item" href="/" aria-current={window.location.pathname === '/mensagens' ? undefined : 'page'}>
           Lojas
+        </a>
+        <a className="painel__nav-item" href="/mensagens" aria-current={window.location.pathname === '/mensagens' ? 'page' : undefined}>
+          Mensagens com falha
         </a>
       </nav>
       {sessao ? (
@@ -232,11 +236,16 @@ function ListaDeLojas() {
   const P = window.ComandaPainel;
   const [lojas, setLojas] = useState<LojaNoConsole[]>();
   const [erro, setErro] = useState<string>();
+  const [comFalha, setComFalha] = useState(0);
   useEffect(() => {
     void consoleApi
       .lojas()
       .then(setLojas)
       .catch((e: unknown) => setErro(mensagemDe(e, 'Não foi possível carregar as lojas.')));
+    void consoleApi
+      .mensagensComFalha()
+      .then((m) => setComFalha(m.length))
+      .catch(() => undefined);
   }, []);
   return (
     <div className="painel">
@@ -251,6 +260,12 @@ function ListaDeLojas() {
         <p className="painel__mensagem corpo" role="status" data-erro={erro ? true : undefined}>
           {erro ?? ' '}
         </p>
+        {comFalha > 0 ? (
+          <p className="corpo console__alerta" role="alert">
+            {comFalha === 1 ? '1 mensagem entre os módulos parou' : `${comFalha} mensagens entre os módulos pararam`} depois de 10 tentativas.{' '}
+            <a href="/mensagens">Ver e mandar de novo</a>
+          </p>
+        ) : null}
         <ul className="equipe__lista" aria-label="Lojas da plataforma">
           {lojas?.length === 0 ? <li className="corpo texto-suave">Nenhuma loja ainda.</li> : null}
           {lojas?.map((l) => (
@@ -266,6 +281,88 @@ function ListaDeLojas() {
                 {l.gestoresAtivos === 0 ? ' · sem gestor' : ''}
               </span>
               <span className="legenda texto-suave">desde {data(l.cadastradaEm)}</span>
+            </li>
+          ))}
+        </ul>
+      </main>
+    </div>
+  );
+}
+
+const NOME_DO_MODULO: Record<MensagemComFalha['modulo'], string> = {
+  plataforma: 'Plataforma',
+  pedidos: 'Pedidos',
+  pagamentos: 'Pagamentos',
+  cozinha: 'Cozinha',
+  entregas: 'Entregas',
+};
+
+/**
+ * Mensagens com falha (antes do piloto, 27/11/2026): o evento entre módulos que esgotou as 10
+ * tentativas fica parado. A tela mostra de que loja, de que módulo, o último erro e manda de
+ * novo depois de corrigir a causa.
+ */
+function MensagensComFalha() {
+  const P = window.ComandaPainel;
+  const [mensagens, setMensagens] = useState<MensagemComFalha[]>();
+  const [lojas, setLojas] = useState<Map<string, string>>(new Map());
+  const [aviso, setAviso] = useState<{ texto: string; erro: boolean }>();
+  const [enviando, setEnviando] = useState<string>();
+
+  async function carregar() {
+    try {
+      const [lista, todas] = await Promise.all([consoleApi.mensagensComFalha(), consoleApi.lojas()]);
+      setMensagens(lista);
+      setLojas(new Map(todas.map((l) => [l.id, l.nome])));
+    } catch (e) {
+      setAviso({ texto: mensagemDe(e, 'Não foi possível carregar as mensagens.'), erro: true });
+    }
+  }
+
+  useEffect(() => {
+    void carregar();
+  }, []);
+
+  async function tentarDeNovo(m: MensagemComFalha) {
+    setEnviando(m.id);
+    try {
+      await consoleApi.tentarDeNovo(m);
+      setAviso({ texto: `${m.tipo} mandada de novo. Se falhar outra vez, volta para cá depois de 10 tentativas.`, erro: false });
+      await carregar();
+    } catch (e) {
+      setAviso({ texto: mensagemDe(e, 'Não foi possível mandar de novo.'), erro: true });
+    } finally {
+      setEnviando(undefined);
+    }
+  }
+
+  return (
+    <div className="painel">
+      <Barra />
+      <main className="painel__conteudo">
+        <div className="painel__titulo">
+          <h1 className="titulo-tela">Mensagens com falha</h1>
+        </div>
+        <p className="corpo texto-suave">
+          Mensagens entre os módulos que falharam 10 vezes seguidas. Corrija a causa (o erro aparece em cada uma) e mande de novo.
+        </p>
+        <p className="painel__mensagem corpo" role="status" data-erro={aviso?.erro || undefined}>
+          {aviso?.texto ?? ' '}
+        </p>
+        <ul className="equipe__lista" aria-label="Mensagens paradas">
+          {mensagens?.length === 0 ? <li className="corpo texto-suave">Nenhuma mensagem parada.</li> : null}
+          {mensagens?.map((m) => (
+            <li key={`${m.modulo}-${m.id}`} className="console__mensagem">
+              <span className="equipe__quem">
+                <span className="corpo">{m.tipo}</span>
+                <span className="legenda texto-suave">
+                  {lojas.get(m.idTenant) ?? 'Loja removida'} · de {NOME_DO_MODULO[m.modulo]} · {new Date(m.criadoEm).toLocaleString('pt-BR')}
+                </span>
+              </span>
+              <span className="legenda console__erro">{m.ultimoErro ?? 'Sem o erro gravado (falhou antes de 27/11/2026).'}</span>
+              <P.Botao type="button" variante="secundario" disabled={enviando === m.id} onClick={() => void tentarDeNovo(m)}>
+                {enviando === m.id ? 'Mandando…' : 'Tentar de novo'}
+              </P.Botao>
             </li>
           ))}
         </ul>

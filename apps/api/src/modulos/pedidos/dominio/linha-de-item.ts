@@ -134,6 +134,11 @@ export class LinhaDeItem {
     return LinhaDeItem.copia(this.estado);
   }
 
+  /** "Fazer o pedido de novo" (26/11/2026): a mesma linha, com preço congelado, noutro carrinho. */
+  copiaParaOutroPedido(): LinhaDeItem {
+    return new LinhaDeItem({ ...LinhaDeItem.copia(this.estado), id: novoId() });
+  }
+
   private static copia(estado: EstadoDaLinha): EstadoDaLinha {
     const copia: EstadoDaLinha = {
       ...estado,

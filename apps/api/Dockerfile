@@ -19,6 +19,8 @@ COPY --from=construcao /saida/package.json ./package.json
 COPY --from=construcao /saida/node_modules ./node_modules
 COPY --from=construcao /repo/apps/api/dist ./dist
 COPY --from=construcao /repo/apps/api/migracoes ./migracoes
+# Pasta das fotos do cardápio (PN-02): o volume nasce com o dono certo a partir daqui.
+RUN mkdir -p /dados/fotos && chown node:node /dados/fotos
 # Sem root (DA-04). As senhas chegam por variável de ambiente, nunca na imagem.
 USER node
 EXPOSE 3000

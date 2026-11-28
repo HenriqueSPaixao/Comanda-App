@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, HttpCode, Inject, Param, Post, Put, Query, Req } from '@nestjs/common';
 import {
   idDoCaminho,
   inteiro,
@@ -10,12 +10,16 @@ import {
   umDe,
 } from '../../../comum/api/entrada';
 import type { EscolhaNoCombo, PontoNoMapa } from '@comanda/contratos';
-import { Exige } from '../../../comum/api/guarda-de-acesso';
+import { Exige, type RequisicaoComQuem } from '../../../comum/api/guarda-de-acesso';
 import { ErroDeEntrada } from '../../../comum/infra/erros';
 import { CANAIS_DO_PEDIDO } from '../dominio/pedido';
 import { booleanoOpcional } from '../../../comum/api/entrada';
 import type { DadosDoEndereco } from '../dominio/endereco-de-entrega';
 import { ControladorDePedidos } from '../aplicacao/controlador-de-pedidos';
+import { tenantAtual } from '../../../comum/infra/contexto-do-tenant';
+import { APPS_INSTALAVEIS, type AppInstalavel, manifestoDoApp } from './manifesto';
+
+const DEVOLUCOES = ['Estornar', 'DevolverAMao', 'Compensar'] as const;
 
 function lerEndereco(corpo: Record<string, unknown>): DadosDoEndereco | undefined {
   if (corpo.endereco === undefined || corpo.endereco === null) return undefined;
@@ -72,6 +76,16 @@ export class RotasDePedidos {
     return this.controlador.consultarLoja();
   }
 
+  /** O manifesto do app instalável: a loja do cliente, o painel ou a cozinha (27/11/2026). */
+  @Get('loja/manifesto')
+  @Header('Content-Type', 'application/manifest+json; charset=utf-8')
+  @Header('Cache-Control', 'no-cache')
+  async manifesto(@Query('app') app?: string) {
+    const qual: AppInstalavel = APPS_INSTALAVEIS.find((a) => a === app) ?? 'loja';
+    const { icone } = await this.controlador.consultarLoja();
+    return manifestoDoApp(qual, { nome: tenantAtual().nome, ...(icone ? { icone } : {}) });
+  }
+
   @Post('pedidos')
   iniciar() {
     return this.controlador.iniciarPedido();
@@ -79,7 +93,43 @@ export class RotasDePedidos {
 
   @Get('pedidos/:id')
   consultar(@Param('id') id: string) {
-    return this.controlador.consultarPedido(idDoCaminho(id));
+    return this.controlador.consultarPeloLink(idDoCaminho(id));
+  }
+
+  /** LJ-04, "Fazer o pedido de novo" depois do Pix expirado: devolve o carrinho novo. */
+  @Post('pedidos/:id/refazer')
+  refazer(@Param('id') id: string) {
+    return this.controlador.refazerPedido(idDoCaminho(id));
+  }
+
+  /**
+   * PN-03, UC08 (27/11/2026): gestor ou balcão cancela o pedido, com o motivo e, com o dinheiro
+   * dentro, a escolha da devolução (Estornar, DevolverAMao ou Compensar, com o combinado).
+   */
+  @Post('painel/pedidos/:id/cancelamento')
+  @Exige('pedido.cancelar')
+  @HttpCode(200)
+  cancelar(@Param('id') id: string, @Body() corpo: unknown, @Req() req: RequisicaoComQuem) {
+    const quem = req.quem;
+    if (!quem) throw new ErroDeEntrada('sessao', 'Entre de novo para cancelar o pedido.');
+    const c = objeto(corpo);
+    const devolucao = c.devolucao === undefined || c.devolucao === null ? undefined : umDe(c, 'devolucao', DEVOLUCOES);
+    const compensacao = textoOpcional(c, 'compensacao');
+    return this.controlador.cancelarPedido(
+      idDoCaminho(id),
+      { motivo: texto(c, 'motivo'), ...(devolucao ? { devolucao } : {}), ...(compensacao !== undefined ? { compensacao } : {}) },
+      { id: quem.id, nome: quem.nome },
+    );
+  }
+
+  /** PN-03: o gestor conferiu no gateway o Pix pago com outro valor e libera para a cozinha. */
+  @Post('painel/pedidos/:id/liberar-pix')
+  @Exige('pagamento.liberar')
+  @HttpCode(204)
+  async liberarPix(@Param('id') id: string, @Req() req: RequisicaoComQuem): Promise<void> {
+    const quem = req.quem;
+    if (!quem) throw new ErroDeEntrada('sessao', 'Entre de novo para liberar o Pix.');
+    await this.controlador.liberarPixDivergente(idDoCaminho(id), { id: quem.id, nome: quem.nome });
   }
 
   /** LJ-02, botão G (CO-01). */

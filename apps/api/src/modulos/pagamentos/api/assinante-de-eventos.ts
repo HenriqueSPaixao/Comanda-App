@@ -10,7 +10,7 @@ import { ControladorDePagamentos } from '../aplicacao/controlador-de-pagamentos'
 @Injectable()
 export class AssinanteDeEventosDePagamentos implements AssinanteDeEventos, OnModuleInit {
   readonly nome = 'pagamentos';
-  readonly tipos = ['PedidoRetirado', 'EntregaConcluida'] as const;
+  readonly tipos = ['PedidoRetirado', 'EntregaConcluida', 'PedidoCancelado'] as const;
 
   constructor(
     @Inject(DistribuidorDeEventos) private readonly distribuidor: DistribuidorDeEventos,
@@ -24,5 +24,6 @@ export class AssinanteDeEventosDePagamentos implements AssinanteDeEventos, OnMod
   async receber(evento: EventoDoComanda): Promise<void> {
     if (evento.tipo === 'PedidoRetirado') await this.controlador.aoReceberPedidoRetirado(evento);
     else if (evento.tipo === 'EntregaConcluida') await this.controlador.aoReceberEntregaConcluida(evento);
+    else if (evento.tipo === 'PedidoCancelado') await this.controlador.aoReceberPedidoCancelado(evento);
   }
 }

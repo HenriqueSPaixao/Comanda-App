@@ -30,7 +30,8 @@ export function criarResolvedorDeTenant(busca: BuscaDeTenantPorDominio, hostDoCo
   const cache = new Map<string, { tenant: TenantResolvido | undefined; ate: number }>();
 
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    if (!req.path.startsWith('/api/') || req.path === '/api/saude') {
+    // A saúde e as rotas internas (o Caddy pergunta pelo certificado) não são de nenhuma loja.
+    if (!req.path.startsWith('/api/') || req.path === '/api/saude' || req.path.startsWith('/api/interno/')) {
       next();
       return;
     }

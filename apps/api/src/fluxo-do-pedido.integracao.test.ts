@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { type Kysely, sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { diaNaLoja } from './comum/dominio/data';
 import { novoId } from './comum/dominio/id';
 import { Quantia } from './comum/dominio/quantia';
 import { criarBanco } from './comum/infra/banco';
@@ -32,7 +33,11 @@ const bancoPagamentos = criarBanco<BancoDePagamentos>(config, 'mod_pagamentos');
 const cardapios = new RepositorioDeCardapios(bancoCardapio);
 const pedidos = new RepositorioDePedidos(bancoPedidos);
 const cardapio = new ControladorDoCardapio(cardapios);
-const pagamentos = new ControladorDePagamentos(new RepositorioDePagamentos(bancoPagamentos), new GatewaySimulado());
+const gateway = new GatewaySimulado();
+const repositorioDePagamentos = new RepositorioDePagamentos(bancoPagamentos);
+const pagamentos = new ControladorDePagamentos(repositorioDePagamentos, gateway);
+/** A conferência periódica só olha o Pix com mais de 2 min: este relógio está 3 min à frente. */
+const conferencia = new ControladorDePagamentos(repositorioDePagamentos, gateway, () => new Date(Date.now() + 3 * 60_000));
 const controlador = new ControladorDePedidos(pedidos, cardapio, pagamentos);
 const distribuidor = new DistribuidorDeEventos(criarBanco(config, 'comanda_distribuidor'));
 new AssinanteDeEventosDoPedidos(distribuidor, controlador).onModuleInit();
@@ -107,6 +112,181 @@ async function montarPedido(forma: 'Pix' | 'Dinheiro', trocoParaCentavos?: numbe
   await controlador.definirPagamento(id, forma, trocoParaCentavos);
   return id;
 }
+
+/** O dia da loja (AAAA-MM-DD) de um instante ISO, como a numeração dos pedidos. */
+const diaDoPedido = (iso: string) => diaNaLoja(new Date(iso));
+
+/** Distribui os eventos até o pedido chegar onde se espera (a API no Docker também distribui). */
+async function esperarPedido(id: string, chegou: (v: Awaited<ReturnType<typeof controlador.consultarPedido>>) => boolean) {
+  let v = await controlador.consultarPedido(id);
+  for (let tentativa = 0; tentativa < 20 && !chegou(v); tentativa++) {
+    await distribuidor.distribuirPendentes({ idTenant: tenant.idTenant });
+    v = await controlador.consultarPedido(id);
+    if (!chegou(v)) await new Promise((r) => setTimeout(r, 250));
+  }
+  return v;
+}
+
+async function confirmarComPix(): Promise<{ id: string; idPagamento: string; idTransacao: string; totalCentavos: number }> {
+  const id = await montarPedido('Pix');
+  const v = await controlador.confirmarPedido(id);
+  const idPagamento = v.cobranca?.idPagamento ?? '';
+  return { id, idPagamento, idTransacao: `simulado-${idPagamento}`, totalCentavos: v.totalCentavos };
+}
+
+describe('Pix antes do piloto (26/11/2026): expirado, aviso perdido e valor diferente', () => {
+  it('o Pix expira: a conferência cancela o pedido, e "fazer de novo" monta outro carrinho igual', () =>
+    noTenant(async () => {
+      const { id, idTransacao, totalCentavos } = await confirmarComPix();
+      gateway.expirar(idTransacao);
+      expect((await pagamentos.conferirPendentes()).expirados).toBe(0); // ainda não passou o tempo de espera
+      expect((await conferencia.conferirPendentes()).expirados).toBe(1);
+      expect((await conferencia.conferirPendentes()).expirados).toBe(0); // não confere de novo
+
+      const v = await esperarPedido(id, (p) => p.status === 'Cancelado');
+      expect(v).toMatchObject({ status: 'Cancelado', situacaoDoPagamento: 'Expirado', cancelamento: { motivo: 'PixExpirado' } });
+      expect(v.cobranca).toBeUndefined();
+
+      const novo = await controlador.refazerPedido(id);
+      expect(novo).toMatchObject({ status: 'EmMontagem', tipo: 'Entrega', forma: 'Pix', totalCentavos });
+      expect(novo.id).not.toBe(id);
+      expect(novo.linhas.map((l) => l.nome)).toEqual(['Calabresa', 'Coca-Cola 2 L']);
+      expect(novo.numero).toBeUndefined();
+    }));
+
+  it('o cliente pagou, mas o aviso do gateway se perdeu: a conferência aprova e o pedido vai à cozinha', () =>
+    noTenant(async () => {
+      const { id, idTransacao, totalCentavos } = await confirmarComPix();
+      gateway.pagar(idTransacao, totalCentavos);
+      expect((await conferencia.conferirPendentes()).aprovados).toBe(1);
+      expect(await esperarPedido(id, (p) => p.status === 'EmProducao')).toMatchObject({ status: 'EmProducao', situacaoDoPagamento: 'Aprovado' });
+    }));
+
+  it('Pix com outro valor: o pedido espera com o aviso, e só vai à cozinha quando o gestor libera', () =>
+    noTenant(async () => {
+      const { id, idPagamento } = await confirmarComPix();
+      expect(await pagamentos.simularPagamentoPix(idPagamento, 640)).toBe('Divergente');
+      expect(await pagamentos.simularPagamentoPix(idPagamento, 640)).toBe('Divergente'); // aviso repetido
+
+      const v = await esperarPedido(id, (p) => p.pixDivergente !== undefined);
+      expect(v).toMatchObject({ status: 'AguardandoPagamento', situacaoDoPagamento: 'Divergente', pixDivergente: { valorPagoCentavos: 640 } });
+      const naFila = (await controlador.listarPedidosDoPainel()).find((p) => p.id === id);
+      expect(naFila?.pixDivergente?.valorPagoCentavos).toBe(640);
+
+      const ana = { id: novoId(), nome: 'Ana Gestora' };
+      await controlador.liberarPixDivergente(id, ana);
+      const liberado = await esperarPedido(id, (p) => p.status === 'EmProducao');
+      expect(liberado).toMatchObject({ status: 'EmProducao', situacaoDoPagamento: 'Aprovado' });
+      expect(liberado.pixDivergente).toBeUndefined();
+      const gravado = await noTenant(() =>
+        bancoPagamentos.transaction().execute(async (trx) => {
+          await sql`select set_config('app.tenant_id', ${tenant.idTenant}, true)`.execute(trx);
+          return trx.selectFrom('pagamentos.pagamento').select(['liberado_por_nome', 'valor_recebido']).where('id', '=', idPagamento).executeTakeFirst();
+        }),
+      );
+      expect(gravado).toMatchObject({ liberado_por_nome: 'Ana Gestora', valor_recebido: '6.40' });
+    }));
+
+  it('liberar só vale para o Pix com outro valor', () =>
+    noTenant(async () => {
+      const { id } = await confirmarComPix();
+      await expect(controlador.liberarPixDivergente(id, { id: novoId(), nome: 'Ana' })).rejects.toThrow(/valor diferente/);
+      await expect(controlador.refazerPedido(id)).rejects.toThrow(/Pix expirou/);
+    }));
+});
+
+describe('Cancelar pedido (UC08, 27/11/2026)', () => {
+  const ana = { id: novoId(), nome: 'Ana Gestora' };
+  const lerSituacao = async (id: string) => (await esperarPedido(id, (v) => v.situacaoDoPagamento === 'Cancelado')).situacaoDoPagamento;
+
+  it('dinheiro na cozinha: cancela com motivo e quem; o evento leva o pagamento e a cobrança deixa de valer', () =>
+    noTenant(async () => {
+      const id = await montarPedido('Dinheiro');
+      const confirmado = await controlador.confirmarPedido(id);
+      expect(confirmado).toMatchObject({ status: 'EmProducao', cancelavel: true });
+      expect(confirmado.devolucoesPossiveis).toBeUndefined();
+
+      const v = await controlador.cancelarPedido(id, { motivo: 'Cliente desistiu' }, ana);
+      expect(v).toMatchObject({ status: 'Cancelado', cancelamento: { motivo: 'PelaLoja', texto: 'Cliente desistiu', quem: 'Ana Gestora' } });
+      expect(v.cancelavel).toBeUndefined();
+      await expect(controlador.cancelarPedido(id, { motivo: 'De novo' }, ana)).rejects.toThrow(/já foi cancelado/);
+
+      const [evento] = await bancoPedidos.selectFrom('pedidos.outbox').select(['payload']).where('agregado_id', '=', id).where('tipo', '=', 'PedidoCancelado').execute();
+      const dados = (typeof evento?.payload === 'string' ? JSON.parse(evento.payload) : evento?.payload) as { dados: { idPedido: string; idPagamento?: string } };
+      expect(dados.dados).toMatchObject({ idPedido: id, idPagamento: confirmado.cobranca?.idPagamento ?? expect.any(String) });
+      expect(await lerSituacao(id)).toBe('Cancelado');
+
+      // Fechamento do dia: o cancelado vem com o motivo e quem cancelou.
+      const doDia = await controlador.pedidosParaOFechamento(confirmado.confirmadoEm ? diaDoPedido(confirmado.confirmadoEm) : '', []);
+      expect(doDia.find((p) => p.idPedido === id)).toMatchObject({ status: 'Cancelado', cancelamento: { motivo: 'PelaLoja', texto: 'Cliente desistiu', quem: 'Ana Gestora' } });
+    }));
+
+  it('Pix pago: a escolha da devolução é obrigatória, e a compensação diz o combinado', () =>
+    noTenant(async () => {
+      const { id, idPagamento } = await confirmarComPix();
+      await pagamentos.simularPagamentoPix(idPagamento);
+      const pago = await esperarPedido(id, (v) => v.status === 'EmProducao');
+      expect(pago.devolucoesPossiveis).toEqual(['Estornar', 'Compensar']);
+      await expect(controlador.cancelarPedido(id, { motivo: 'Cliente desistiu' }, ana)).rejects.toThrow(/dinheiro já entrou/);
+      await expect(controlador.cancelarPedido(id, { motivo: 'Cliente desistiu', devolucao: 'Compensar' }, ana)).rejects.toThrow(/combinado/);
+    }));
+
+  it('estorno pelo gateway: o Pix volta; recusado, a loja devolve à mão com o motivo', () =>
+    noTenant(async () => {
+      const cancelado = (idPedido: string, idPagamento: string) => {
+        const evento = {
+          id: novoId(),
+          tipo: 'PedidoCancelado' as const,
+          idTenant: tenant.idTenant,
+          ocorridoEm: new Date().toISOString(),
+          dados: { idPedido, idPagamento, devolucao: 'Estornar' as const },
+        };
+        eventosDoTeste.push(evento.id);
+        return evento;
+      };
+      const situacao = async (idPagamento: string) => (await pagamentos.situacoesDosPagamentos([idPagamento]))[0];
+
+      const a = await confirmarComPix();
+      await pagamentos.simularPagamentoPix(a.idPagamento);
+      await pagamentos.aoReceberPedidoCancelado(cancelado(a.id, a.idPagamento));
+      expect((await situacao(a.idPagamento))?.status).toBe('Estornado');
+      expect((await gateway.consultarCobrancaPix(a.idTransacao)).situacao).toBe('Estornada');
+
+      const b = await confirmarComPix();
+      await pagamentos.simularPagamentoPix(b.idPagamento);
+      gateway.recusarEstornos = true;
+      try {
+        await pagamentos.aoReceberPedidoCancelado(cancelado(b.id, b.idPagamento));
+      } finally {
+        gateway.recusarEstornos = false;
+      }
+      expect(await situacao(b.idPagamento)).toMatchObject({ status: 'ADevolver', motivoDevolucao: expect.stringMatching(/recusou o estorno.*Devolva ao cliente à mão/) });
+    }));
+});
+
+describe('Mensagens com falha no console (27/11/2026)', () => {
+  it('a que esgotou as 10 tentativas aparece com o último erro; "tentar de novo" volta a distribuir', async () => {
+    const id = novoId();
+    const evento = { id, tipo: 'PagamentoExpirado', idTenant: tenant.idTenant, ocorridoEm: new Date().toISOString(), dados: { idPedido: novoId() } };
+    await bancoPedidos
+      .insertInto('pedidos.outbox')
+      .values({ id, tenant_id: tenant.idTenant, tipo: evento.tipo, agregado_id: evento.dados.idPedido, payload: JSON.stringify(evento), publicado_em: null, tentativas: 10 })
+      .execute();
+
+    const parada = (await distribuidor.mensagensComFalha()).find((m) => m.id === id);
+    expect(parada).toMatchObject({ modulo: 'pedidos', tipo: 'PagamentoExpirado', idTenant: tenant.idTenant, tentativas: 10 });
+    expect(await distribuidor.tentarDeNovo('pedidos', id)).toBe(true);
+    expect(await distribuidor.tentarDeNovo('pedidos', id)).toBe(false); // já saiu da lista
+    await expect(distribuidor.tentarDeNovo('outro' as 'pedidos', id)).rejects.toThrow(/módulo/);
+
+    // O pedido do evento não existe: a nova tentativa falha de novo e o erro fica gravado.
+    await distribuidor.distribuirPendentes({ idTenant: tenant.idTenant });
+    const linha = await bancoPedidos.selectFrom('pedidos.outbox').select(['tentativas', 'ultimo_erro', 'publicado_em']).where('id', '=', id).executeTakeFirst();
+    expect(linha?.publicado_em).toBeNull();
+    expect(linha?.tentativas).toBeGreaterThanOrEqual(1);
+    expect(linha?.ultimo_erro).toMatch(/Pedido/);
+  });
+});
 
 describe('Fazer Pedido (UC01) de ponta a ponta', () => {
   it('carrinho: cota no Cardápio, soma a taxa da zona e remove item', () =>

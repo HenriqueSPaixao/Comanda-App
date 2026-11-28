@@ -13,6 +13,7 @@ const SECOES: { id: SecaoDoPainel; rotulo: string; caminho: string }[] = [
   { id: 'combos', rotulo: 'Combos', caminho: '/painel/combos' },
   { id: 'cozinha', rotulo: 'Cozinha', caminho: '/painel/cozinha' },
   { id: 'loja', rotulo: 'Loja', caminho: '/painel/loja' },
+  { id: 'fechamento', rotulo: 'Fechamento', caminho: '/painel/fechamento' },
   { id: 'equipe', rotulo: 'Equipe', caminho: '/painel/equipe' },
   // Só existe no ambiente local (a API responde 404 fora dele).
   { id: 'testes', rotulo: 'Testes', caminho: '/painel/testes' },
@@ -31,7 +32,7 @@ export function BarraDoPainel({ ativa, nomeDaLoja }: { ativa: SecaoDoPainel; nom
     void api
       .sessao()
       .then((s) => {
-        if (!secoesDoPapel(s.quem.papel).includes(ativa)) window.location.replace('/painel/fila');
+        if (!secoesDoPapel(s.quem.papel, s.ambienteLocal === true).includes(ativa)) window.location.replace('/painel/fila');
         else setSessao(s);
       })
       .catch(() => undefined);
@@ -51,7 +52,7 @@ export function BarraDoPainel({ ativa, nomeDaLoja }: { ativa: SecaoDoPainel; nom
     window.location.assign('/entrar');
   }
 
-  const permitidas = sessao ? secoesDoPapel(sessao.quem.papel) : [];
+  const permitidas = sessao ? secoesDoPapel(sessao.quem.papel, sessao.ambienteLocal === true) : [];
   return (
     <header className="painel__barra">
       <img className="painel__logo" src={logoComanda} alt="Comanda" width={152} height={36} />

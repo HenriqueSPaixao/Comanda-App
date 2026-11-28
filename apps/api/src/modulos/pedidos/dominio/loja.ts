@@ -1,6 +1,7 @@
 import { exigir } from '../../../comum/dominio/erro-de-dominio';
 import { diaNaLoja, mesmoTexto } from '../../../comum/dominio/data';
 import { novoId } from '../../../comum/dominio/id';
+import { Telefone } from '../../../comum/dominio/telefone';
 import { Quantia } from '../../../comum/dominio/quantia';
 import { quandoNaLoja, type HorarioDeFuncionamento, type SituacaoDaLoja } from './horario-de-funcionamento';
 import { Pedido } from './pedido';
@@ -21,6 +22,10 @@ export interface EstadoDaLoja {
   capa?: string;
   /** Logo para fundo escuro, sobre a capa. */
   logo?: string;
+  /** Ícone quadrado (512 px) do app instalável no celular (27/11/2026). */
+  icone?: string;
+  /** Telefone que o cliente vê no pedido para mudar ou desistir (só dígitos, com DDI; 27/11/2026). */
+  telefone?: string;
   /** Pausa dos pedidos (UC10): até quando a loja fica sem receber. Passado o momento, reabre sozinha. */
   pausadaAte?: Date;
 }
@@ -75,6 +80,21 @@ export class Loja {
   get logo(): string | undefined {
     return this.estado.logo;
   }
+  get icone(): string | undefined {
+    return this.estado.icone;
+  }
+  get telefone(): string | undefined {
+    return this.estado.telefone;
+  }
+
+  /** O cliente não cancela pelo site: liga para a loja (decisão de 27/11/2026). Vazio tira o telefone. */
+  definirTelefone(texto: string): void {
+    if (!texto.trim()) {
+      delete this.estado.telefone;
+      return;
+    }
+    this.estado.telefone = Telefone.de(texto).digitos;
+  }
   get pedidoMinimo(): Quantia {
     return this.estado.pedidoMinimo;
   }
@@ -107,9 +127,9 @@ export class Loja {
     this.estado.horario = horario;
   }
 
-  /** Capa e logo do cabeçalho (carga inicial no Ciclo 1; UC10 no Ciclo 2). Sem valor, o item sai. */
-  definirIdentidade(identidade: { capa?: string; logo?: string }): void {
-    for (const endereco of [identidade.capa, identidade.logo]) {
+  /** Capa e logo do cabeçalho e o ícone do app (carga inicial; a marca da loja é o UC21). Sem valor, o item sai. */
+  definirIdentidade(identidade: { capa?: string; logo?: string; icone?: string }): void {
+    for (const endereco of [identidade.capa, identidade.logo, identidade.icone]) {
       exigir(
         endereco === undefined || ENDERECO_DE_IMAGEM.test(endereco),
         'IMAGEM_INVALIDA',
@@ -118,8 +138,10 @@ export class Loja {
     }
     delete this.estado.capa;
     delete this.estado.logo;
+    delete this.estado.icone;
     if (identidade.capa) this.estado.capa = identidade.capa;
     if (identidade.logo) this.estado.logo = identidade.logo;
+    if (identidade.icone) this.estado.icone = identidade.icone;
   }
 
   /**
@@ -193,6 +215,30 @@ export class Loja {
   /** DC-10. */
   novoPedido(agora: Date): Pedido {
     return Pedido.criar(agora);
+  }
+
+  /**
+   * "Fazer o pedido de novo" depois do Pix expirado (decisão de 26/11/2026): um carrinho novo
+   * com os mesmos itens (preço congelado, como em todo carrinho), a entrega e o pagamento.
+   * O que não vale mais (ex.: o bairro parou de ser atendido) fica para o cliente escolher na sacola.
+   */
+  refazerPedido(origem: Pedido, agora: Date): Pedido {
+    exigir(
+      origem.cancelamento?.motivo === 'PixExpirado',
+      'NAO_DA_PARA_REFAZER',
+      'Só o pedido cancelado porque o Pix expirou pode ser feito de novo.',
+    );
+    const novo = this.novoPedido(agora);
+    novo.copiarLinhasDe(origem);
+    const { tipo, cliente, endereco, forma } = origem;
+    if (tipo && cliente) {
+      const contato = { nome: cliente.nome, telefone: cliente.telefone.digitos };
+      const zona = endereco ? this.zonaQueAtende(endereco.dados.bairro) : undefined;
+      if (tipo === 'Retirada') novo.definirEntrega('Retirada', contato);
+      else if (endereco && zona) novo.definirEntrega('Entrega', contato, { ...endereco.dados }, zona, endereco.ponto);
+    }
+    if (forma) novo.definirPagamento(forma, origem.trocoPara, origem.modalidadeDoCartao);
+    return novo;
   }
 
   /** DC-12, 3: a zona do bairro; ausente (ou parada) = fora da área de cobertura. */

@@ -5,6 +5,7 @@ import { CONFIGURACAO, type Configuracao } from '../../comum/infra/configuracao'
 import { AssinanteDeEventosDoCardapio } from './api/assinante-de-eventos';
 import { RotasDoCardapio } from './api/rotas-do-cardapio';
 import { ControladorDoCardapio } from './aplicacao/controlador-do-cardapio';
+import { ARMAZEM_DE_FOTOS, FotosEmPasta } from './infra/fotos-em-pasta';
 import { type BancoDoCardapio, RepositorioDeCardapios } from './infra/repositorio-de-cardapios';
 
 /** Global: a Fachada fica disponível aos outros módulos pelo token, sem import entre módulos (R1). */
@@ -24,6 +25,8 @@ import { type BancoDoCardapio, RepositorioDeCardapios } from './infra/repositori
       inject: [RepositorioDeCardapios],
     },
     { provide: FACHADA_DO_CARDAPIO, useExisting: ControladorDoCardapio },
+    // Fotos do cardápio numa pasta do servidor (decisão de 26/11/2026).
+    { provide: ARMAZEM_DE_FOTOS, useFactory: (config: Configuracao) => new FotosEmPasta(config.pastaDasFotos), inject: [CONFIGURACAO] },
     AssinanteDeEventosDoCardapio,
   ],
   exports: [ControladorDoCardapio, FACHADA_DO_CARDAPIO],

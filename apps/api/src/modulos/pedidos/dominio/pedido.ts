@@ -1,12 +1,4 @@
-import type {
-  Cobranca,
-  DadosDaComanda,
-  FormaDePagamento,
-  ItemCotado,
-  PromocoesDoPedido,
-  ResumoParaEntrega,
-  TipoDePedido,
-} from '@comanda/contratos';
+import type { Cobranca, DadosDaComanda, DevolucaoDoPagamento, FormaDePagamento, ItemCotado, PromocoesDoPedido, ResumoParaEntrega, TipoDePedido } from '@comanda/contratos';
 import { ErroDeDominio, exigir } from '../../../comum/dominio/erro-de-dominio';
 import { novoId } from '../../../comum/dominio/id';
 import type { PontoDeEntrega } from '../../../comum/dominio/ponto-de-entrega';
@@ -71,6 +63,41 @@ export interface EstadoDoPedido {
   foraDoHorario?: boolean;
   /** A última entrega voltou sem sucesso: o pedido está de novo na fila, com o motivo. */
   entregaNaoFeita?: EntregaNaoFeita;
+  /** Por que e quando o pedido foi cancelado sozinho (o UC08, com o cancelamento à mão, é do Ciclo 2). */
+  cancelamento?: Cancelamento;
+  /** O Pix entrou com outro valor: o pedido espera o gestor conferir (decisão de 26/11/2026). */
+  pixDivergente?: PixDivergente;
+}
+
+export type MotivoDoCancelamento = 'PixExpirado' | 'PelaLoja';
+
+/** A pessoa do painel que cancelou (UC08). */
+export interface QuemCancelou {
+  id: string;
+  nome: string;
+}
+
+export interface Cancelamento {
+  motivo: MotivoDoCancelamento;
+  em: Date;
+  /** Cancelado pela loja: o motivo que a pessoa escreveu, quem foi e o que fazer com o dinheiro. */
+  texto?: string;
+  quem?: QuemCancelou;
+  devolucao?: DevolucaoDoPagamento;
+  /** O que foi combinado com o cliente, quando a loja compensa em vez de devolver. */
+  compensacao?: string;
+}
+
+export interface PedidoDeCancelamento {
+  motivo: string;
+  quem: QuemCancelou;
+  devolucao?: DevolucaoDoPagamento;
+  compensacao?: string;
+}
+
+export interface PixDivergente {
+  valorPago: Quantia;
+  em: Date;
 }
 
 /** "Não consegui entregar" (UC17, decisão de 25/11/2026). */
@@ -126,6 +153,10 @@ export class Pedido {
   get endereco(): EnderecoDeEntrega | undefined {
     return this.estado.endereco;
   }
+  /** O dia da numeração (AAAA-MM-DD): o dia da venda, no fechamento. */
+  get dataNumero(): string | undefined {
+    return this.estado.dataNumero;
+  }
   get canal(): CanalDoPedido {
     return this.estado.canal ?? 'Site';
   }
@@ -137,6 +168,17 @@ export class Pedido {
   }
   get lancadoForaDoHorario(): boolean {
     return this.estado.foraDoHorario ?? false;
+  }
+  get cancelamento(): Cancelamento | undefined {
+    return this.estado.cancelamento;
+  }
+  /** UC08: a loja cancela até o pedido sair para entrega (ou o cliente retirar). */
+  get cancelavel(): boolean {
+    const { status } = this.estado;
+    return status === 'AguardandoPagamento' || status === 'EmProducao' || status === 'Pronto';
+  }
+  get pixDivergente(): PixDivergente | undefined {
+    return this.estado.pixDivergente;
   }
   get entregaNaoFeita(): EntregaNaoFeita | undefined {
     return this.estado.entregaNaoFeita;
@@ -320,9 +362,85 @@ export class Pedido {
 
   // ---- Eventos de outros módulos (DC-15). Devolvem falso se nada mudou. ----
 
-  /** CO-03 (caminho 2a). */
+  /** CO-03 (caminho 2a). O Pix divergente liberado pelo gestor também chega por aqui. */
   registrarPagamentoAprovado(): boolean {
-    return this.transitar('AguardandoPagamento', 'EmProducao');
+    const aprovado = this.transitar('AguardandoPagamento', 'EmProducao');
+    if (aprovado) delete this.estado.pixDivergente;
+    return aprovado;
+  }
+
+  /**
+   * O Pix venceu sem pagamento (decisão de 26/11/2026): o pedido, que a cozinha nunca viu,
+   * é cancelado sozinho. Só o que espera o Pix; o aviso repetido não muda nada.
+   */
+  cancelarPorPixExpirado(agora: Date): boolean {
+    if (this.estado.status !== 'AguardandoPagamento') return false;
+    this.estado.status = 'Cancelado';
+    this.estado.cancelamento = { motivo: 'PixExpirado', em: agora };
+    return true;
+  }
+
+  /** O Pix entrou com outro valor: o pedido continua esperando, com o aviso para o painel. */
+  registrarPixDivergente(valorPago: Quantia, agora: Date): boolean {
+    if (this.estado.status !== 'AguardandoPagamento' || this.estado.pixDivergente) return false;
+    this.estado.pixDivergente = { valorPago, em: agora };
+    return true;
+  }
+
+  /**
+   * O que a loja pode fazer com o dinheiro ao cancelar (decisão de 27/11/2026). Só há escolha
+   * quando o dinheiro já entrou: o Pix pelo app volta pelo estorno do gateway; o Pix na chave
+   * da loja, à mão. Nos dois, a loja pode compensar o cliente em vez de devolver.
+   */
+  devolucoesPossiveis(): DevolucaoDoPagamento[] {
+    if (!this.cancelavel) return [];
+    const { forma, status, pixDivergente } = this.estado;
+    if (forma === 'PixManual') return ['DevolverAMao', 'Compensar'];
+    if (forma === 'Pix' && (status !== 'AguardandoPagamento' || pixDivergente)) return ['Estornar', 'Compensar'];
+    return [];
+  }
+
+  /**
+   * UC08 (decisões de 27/11/2026): gestor ou balcão cancela, com o motivo, e fica registrado
+   * quem. Com o dinheiro dentro, a escolha da devolução é obrigatória; na compensação, o que foi
+   * combinado com o cliente também.
+   */
+  cancelar(dados: PedidoDeCancelamento, agora: Date): void {
+    exigir(this.estado.status !== 'Cancelado', 'PEDIDO_JA_CANCELADO', 'Este pedido já foi cancelado.');
+    exigir(this.estado.status !== 'EmMontagem', 'PEDIDO_NAO_CONFIRMADO', 'O pedido ainda não foi confirmado.');
+    exigir(this.cancelavel, 'NAO_DA_PARA_CANCELAR', 'O pedido que já saiu para entrega ou foi entregue não pode ser cancelado.');
+    const texto = dados.motivo.trim();
+    exigir(texto.length > 0, 'MOTIVO_OBRIGATORIO', 'Informe o motivo do cancelamento.');
+    exigir(texto.length <= 200, 'MOTIVO_LONGO', 'O motivo tem no máximo 200 caracteres.');
+    const cancelamento: Cancelamento = { motivo: 'PelaLoja', em: agora, texto, quem: { id: dados.quem.id, nome: dados.quem.nome } };
+
+    const possiveis = this.devolucoesPossiveis();
+    if (possiveis.length > 0) {
+      const { devolucao } = dados;
+      exigir(devolucao, 'DEVOLUCAO_OBRIGATORIA', 'O dinheiro já entrou: escolha devolver ou compensar o cliente.');
+      exigir(
+        possiveis.includes(devolucao),
+        'DEVOLUCAO_INVALIDA',
+        this.estado.forma === 'PixManual'
+          ? 'O Pix na chave da loja não tem estorno pelo gateway: devolva à mão ou compense.'
+          : 'O Pix pelo app volta pelo estorno do Mercado Pago, ou a loja compensa o cliente.',
+      );
+      cancelamento.devolucao = devolucao;
+      if (devolucao === 'Compensar') {
+        const compensacao = dados.compensacao?.trim() ?? '';
+        exigir(compensacao.length > 0, 'COMPENSACAO_OBRIGATORIA', 'Diga o que foi combinado com o cliente.');
+        exigir(compensacao.length <= 200, 'COMPENSACAO_LONGA', 'O combinado tem no máximo 200 caracteres.');
+        cancelamento.compensacao = compensacao;
+      }
+    }
+    this.estado.status = 'Cancelado';
+    this.estado.cancelamento = cancelamento;
+  }
+
+  /** "Fazer o pedido de novo": as linhas do pedido cancelado entram neste carrinho. Chamado pela Loja. */
+  copiarLinhasDe(origem: Pedido): void {
+    this.exigirEmMontagem();
+    this.estado.linhas.push(...origem.estado.linhas.map((l) => l.copiaParaOutroPedido()));
   }
 
   /** CO-05 (caminho 2b). */

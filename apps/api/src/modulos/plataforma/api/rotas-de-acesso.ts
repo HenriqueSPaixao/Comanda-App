@@ -3,6 +3,8 @@ import type { Request, Response } from 'express';
 import { COOKIE_DA_SESSAO, lerCookie, mesmaOrigem } from '../../../comum/api/acesso';
 import { idDoCaminho, objeto, texto, textoOpcional, umDe } from '../../../comum/api/entrada';
 import { Exige } from '../../../comum/api/guarda-de-acesso';
+import { LimitePorEndereco } from '../../../comum/api/limite-por-endereco';
+import { CONFIGURACAO, type Configuracao } from '../../../comum/infra/configuracao';
 import { ControladorDeAcesso } from '../aplicacao/controlador-de-acesso';
 
 const DIA_EM_SEGUNDOS = 24 * 3600;
@@ -33,14 +35,18 @@ const naoEntrou = () => new HttpException({ codigo: 'LOGIN_NECESSARIO', mensagem
  */
 @Controller('api')
 export class RotasDeAcesso {
-  constructor(@Inject(ControladorDeAcesso) private readonly controlador: ControladorDeAcesso) {}
+  constructor(
+    @Inject(ControladorDeAcesso) private readonly controlador: ControladorDeAcesso,
+    @Inject(CONFIGURACAO) private readonly config: Configuracao,
+    @Inject(LimitePorEndereco) private readonly limite: LimitePorEndereco,
+  ) {}
 
   @Post('sessao')
   @HttpCode(200)
   async entrar(@Body() corpo: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     exigirMesmaOrigem(req);
     const c = objeto(corpo);
-    const entrada = await this.controlador.entrar(texto(c, 'email'), texto(c, 'senha'));
+    const entrada = await this.limite.proteger('loja', req, () => this.controlador.entrar(texto(c, 'email'), texto(c, 'senha')));
     res.setHeader('Set-Cookie', cookieDaSessao(req, entrada.token, 'Pessoa'));
     return entrada.sessao;
   }
@@ -51,7 +57,8 @@ export class RotasDeAcesso {
     const token = lerCookie(req.headers.cookie, COOKIE_DA_SESSAO);
     const sessao = token ? await this.controlador.verificar(token) : undefined;
     if (!sessao) throw naoEntrou();
-    return sessao;
+    // A barra do painel só mostra a aba Testes no ambiente local.
+    return { ...sessao, ambienteLocal: this.config.ambienteLocal };
   }
 
   @Delete('sessao')
@@ -132,7 +139,7 @@ export class RotasDeAcesso {
   async conectar(@Body() corpo: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     exigirMesmaOrigem(req);
     const c = objeto(corpo);
-    const entrada = await this.controlador.conectarTablet(texto(c, 'codigo'), textoOpcional(c, 'nome'));
+    const entrada = await this.limite.proteger('loja', req, () => this.controlador.conectarTablet(texto(c, 'codigo'), textoOpcional(c, 'nome')));
     res.setHeader('Set-Cookie', cookieDaSessao(req, entrada.token, 'Tablet'));
     return entrada.sessao;
   }

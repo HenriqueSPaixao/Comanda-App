@@ -34,6 +34,9 @@ async function preencherEndereco(page: Page) {
 }
 
 test('sacola: "Usar minha localização" marca o ponto, que chega ao painel e volta como "mesmo lugar"', async ({ page, context, request }) => {
+  // O cliente confirma pelo site, que recusa com a loja fechada (regressão de 27/11/2026, rodando à meia-noite).
+  const loja = (await (await request.get('/api/loja/funcionamento')).json()) as { aberta: boolean };
+  test.skip(!loja.aberta, 'a loja local está fora do horário agora: o site não confirma pedido');
   await context.grantPermissions(['geolocation']);
   await context.setGeolocation({ ...PRACA, accuracy: 15 });
   const id = await carrinhoNaSacola(page, request);
@@ -81,12 +84,15 @@ test('sem permissão para a localização: explica e aceita o link do Google Map
   await carrinhoNaSacola(page, request);
   await preencherEndereco(page);
   await page.getByRole('button', { name: /Usar minha localização/ }).tap();
-  await expect(page.getByRole('alert')).toHaveText('Sem permissão para usar a localização. Você pode colar o link do Google Maps.');
+  // Os avisos do campo do ponto; fora do horário, a sacola também mostra o de loja fechada
+  // (regressão de 28/11/2026, rodando depois da meia-noite).
+  const doPonto = page.getByRole('group', { name: 'Localização para o entregador' }).getByRole('alert');
+  await expect(doPonto).toHaveText('Sem permissão para usar a localização. Você pode colar o link do Google Maps.');
 
   const campo = page.getByLabel('ou cole o link do Google Maps');
   await campo.fill('https://www.google.com/maps/place/Pra%C3%A7a+da+Liberdade');
   await page.getByRole('button', { name: 'Usar link' }).tap();
-  await expect(page.getByRole('alert')).toContainText('não traz a localização exata');
+  await expect(doPonto).toContainText('não traz a localização exata');
 
   await campo.fill(`https://maps.google.com/maps?q=${PRACA.latitude}%2C${PRACA.longitude}&z=17`);
   await page.getByRole('button', { name: 'Usar link' }).tap();

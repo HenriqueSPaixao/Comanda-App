@@ -164,3 +164,16 @@ describe('Horário montado pela tela (UC10)', () => {
     expect(HorarioDeFuncionamento.deTexto('').proximaAbertura(ter20h)).toBeUndefined();
   });
 });
+
+describe('Telefone da loja para o cliente (UC08, 27/11/2026)', () => {
+  it('guarda só os dígitos, com DDI; vazio tira; número sem DDD é recusado', () => {
+    const loja = lojaDeTeste();
+    loja.definirTelefone(' (31) 3333-4444 ');
+    expect(loja.telefone).toBe('553133334444');
+    loja.definirTelefone('(31) 99999-0000');
+    expect(loja.telefone).toBe('5531999990000');
+    loja.definirTelefone('');
+    expect(loja.telefone).toBeUndefined();
+    expect(() => loja.definirTelefone('9999-0000')).toThrow(/DDD/);
+  });
+});

@@ -7,8 +7,8 @@ describe('Papéis e permissões (decisão de 25/11/2026)', () => {
   });
 
   it('o balcão opera a loja, mas não mexe no cardápio nem nas configurações', () => {
-    for (const acao of ['fila', 'lancamento', 'retirada', 'entregas', 'cozinha.operar', 'loja.pausar'] as const) expect(pode('Balcao', acao), acao).toBe(true);
-    for (const acao of ['cardapio', 'cozinha.configurar', 'testes', 'equipe', 'loja'] as const) expect(pode('Balcao', acao), acao).toBe(false);
+    for (const acao of ['fila', 'lancamento', 'retirada', 'entregas', 'cozinha.operar', 'loja.pausar', 'pedido.cancelar'] as const) expect(pode('Balcao', acao), acao).toBe(true);
+    for (const acao of ['cardapio', 'cozinha.configurar', 'testes', 'equipe', 'loja', 'pagamento.liberar', 'fechamento'] as const) expect(pode('Balcao', acao), acao).toBe(false);
   });
 
   it('o tablet da cozinha opera a cozinha e envia ao entregador (a estação que envia), e nada mais', () => {

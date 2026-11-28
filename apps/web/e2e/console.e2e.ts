@@ -74,4 +74,14 @@ test('o provedor cadastra a loja e o gestor; o gestor entra no painel da loja no
   await expect(page.locator('.console__loja[data-suspensa]').first()).toBeVisible();
   const inicio = await page.locator('.console__nome').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().left)));
   expect(new Set(inicio).size, `início do nome em cada linha: ${inicio.join(', ')}`).toBe(1);
+
+  // Antes do piloto (27/11/2026): as mensagens entre módulos que pararam, pela barra do console.
+  await page.getByRole('navigation', { name: 'Seções do console' }).getByRole('link', { name: 'Mensagens com falha' }).click();
+  await expect(page).toHaveURL(`${CONSOLE}/mensagens`);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mensagens com falha');
+  const lista = page.getByRole('list', { name: 'Mensagens paradas' });
+  await expect(lista.locator('li').first()).toBeVisible();
+  const paradas = (await (await page.request.get(`${CONSOLE}/api/console/mensagens-com-falha`)).json()) as unknown[];
+  if (paradas.length === 0) await expect(lista).toHaveText('Nenhuma mensagem parada.');
+  else await expect(lista.getByRole('button', { name: 'Tentar de novo' })).toHaveCount(paradas.length);
 });
