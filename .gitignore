@@ -51,3 +51,7 @@ apps/web/playwright-report/
 apps/web/blob-report/
 # Sessão do gestor local que os testes de navegador usam (cookie de login)
 apps/web/e2e/.sessao/
+
+# === Cache de compilação do Node (entrou por engano no commit fb0adc4) ===
+apps/web/SFA9-V7PE/
+node-compile-cache/
