@@ -16,6 +16,7 @@ import { PainelLancamento } from './telas/PainelLancamento';
 import { PainelPromocoes } from './telas/PainelPromocoes';
 import { PainelTestes } from './telas/PainelTestes';
 import { PainelFechamento } from './telas/PainelFechamento';
+import { PainelRegistro } from './telas/PainelRegistro';
 import { AvisoSemConexao } from './telas/AvisoSemConexao';
 import { prepararAppInstalavel } from './instalavel';
 
@@ -56,6 +57,8 @@ if (raiz) {
     <Loja />
   ) : caminho.startsWith('/painel/fila') ? (
     <PainelFila />
+  ) : caminho.startsWith('/painel/registro') ? (
+    <PainelRegistro />
   ) : caminho.startsWith('/painel/equipe') ? (
     <PainelEquipe />
   ) : caminho.startsWith('/painel/loja') ? (

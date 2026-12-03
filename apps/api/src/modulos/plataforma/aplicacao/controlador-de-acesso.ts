@@ -155,24 +155,26 @@ export class ControladorDeAcesso implements VerificadorDeSessao {
   }
 
   /** Esqueceu a senha: o gestor gera outra temporária. As sessões abertas da pessoa caem. */
-  async gerarSenha(idConta: string): Promise<{ senhaTemporaria: string }> {
+  async gerarSenha(idConta: string): Promise<{ senhaTemporaria: string; nome: string }> {
     const agora = this.relogio();
     return this.repositorio.emTransacao(async (s) => {
       const tenant = await s.tenant();
       const senhaTemporaria = tenant.gerarSenhaPara(idConta);
       await s.salvarEquipe(tenant);
       await s.encerrarSessoesDaConta(idConta, agora);
-      return { senhaTemporaria };
+      return { senhaTemporaria, nome: nomeDaConta(tenant, idConta) };
     });
   }
 
-  async desativarPessoa(idConta: string): Promise<void> {
+  /** Devolve o nome, para o registro de quem fez o quê (RF-74). */
+  async desativarPessoa(idConta: string): Promise<{ nome: string }> {
     const agora = this.relogio();
-    await this.repositorio.emTransacao(async (s) => {
+    return this.repositorio.emTransacao(async (s) => {
       const tenant = await s.tenant();
       tenant.desativarAcesso(idConta);
       await s.salvarEquipe(tenant);
       await s.encerrarSessoesDaConta(idConta, agora);
+      return { nome: nomeDaConta(tenant, idConta) };
     });
   }
 
@@ -215,13 +217,18 @@ export class ControladorDeAcesso implements VerificadorDeSessao {
     return this.repositorio.emTransacao(async (s) => (await s.tablets()).map((t) => ({ id: t.id, nome: t.nome, conectado: t.conectado })));
   }
 
-  async desconectarTablet(id: string): Promise<void> {
+  async desconectarTablet(id: string): Promise<{ nome: string }> {
     const agora = this.relogio();
-    await this.repositorio.emTransacao(async (s) => {
+    return this.repositorio.emTransacao(async (s) => {
       const tablet = await s.tablet(id);
       tablet.desconectar(agora);
       await s.salvarTablet(tablet);
       await s.encerrarSessoesDoTablet(id, agora);
+      return { nome: tablet.nome };
     });
   }
+}
+
+function nomeDaConta(tenant: { contasDeAcesso: readonly { id: string; nome: string }[] }, idConta: string): string {
+  return tenant.contasDeAcesso.find((c) => c.id === idConta)?.nome ?? '';
 }

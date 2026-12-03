@@ -185,3 +185,16 @@ describe('Cardápio — preço com promoção (RF-82, regras 1, 3 e 5)', () => {
     expect(c.todasAsPromocoes).toHaveLength(0);
   });
 });
+
+// 02/12/2026: item tirado do cardápio não conta na promoção; a promoção continua editável.
+describe('Promoção — item tirado do cardápio (02/12/2026)', () => {
+  it('a 2ª pizza deixa de contar o item tirado; salvar a promoção que cita o item não é recusado', () => {
+    const { c, calabresa, marguerita, tradicionais } = cardapioDaForneria();
+    const p = c.cadastrarPromocao(
+      promocao({ nome: '2ª pizza', tipo: 'SegundaPizza', forma: 'Percentual', valor: 50, idsCategorias: [tradicionais.id], idsItens: [marguerita.id] }),
+    );
+    c.tirarItem(marguerita.id, new Date('2026-12-02T15:00:00.000Z'));
+    expect(c.promocoesDoPedido(sexta20h).segundaPizza[0]?.idsItens).toEqual([calabresa.id]);
+    expect(() => c.alterarPromocao(p.id, { ...p.estado(), nome: '2ª pizza pela metade' })).not.toThrow();
+  });
+});

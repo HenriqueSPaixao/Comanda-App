@@ -24,6 +24,11 @@ Só as portas 80 e 443 abrem para a internet; o banco escuta só no próprio ser
 | Cópia do backup fora do servidor | Armazenamento de objetos barato (ex.: Backblaze B2 ou Cloudflare R2) pelo `rclone` | Se o servidor sumir, o backup não some junto |
 | Monitoramento | Um serviço gratuito que acessa `/api/saude` de 5 em 5 minutos e avisa por e-mail | Saber da queda antes da loja ligar |
 
+**Escolhas do dono do produto (28/11/2026):**
+- **Servidor:** Hostinger KVM 2 no datacenter de São Paulo (2 vCPU, 8 GB, 100 GB NVMe), Ubuntu 24.04 LTS sem painel. Cerca de US$ 8,79/mês com 24 meses pagos adiante; a renovação fica entre US$ 15 e 29/mês. Os preços vieram de fontes de terceiros e se confirmam no checkout.
+- **Domínio e DNS:** um `.com.br` no Registro.br (cerca de R$ 40/ano), com o DNS na Cloudflare (gratuita): registros `A` de `@` e de `*` para o IP do servidor, em "somente DNS" (nuvem cinza), para o Caddy emitir os certificados.
+- Descartados: Vultr São Paulo (cerca de US$ 30/mês, sem contrato), Magalu Cloud (R$ 153 a 193/mês, mais o tráfego) e a camada grátis da Oracle (sem garantia de vaga e com risco de a conta ser encerrada).
+
 ## 3. Preparar o servidor (uma vez)
 
 1. Criar um usuário com `sudo` e entrar só com chave SSH (`PasswordAuthentication no`, `PermitRootLogin no`).
@@ -54,6 +59,11 @@ Só as portas 80 e 443 abrem para a internet; o banco escuta só no próprio ser
 5. Conta do console, pelo terminal do servidor: `docker compose exec api node dist/ferramentas/provedor.js criar <e-mail> <nome>`. A senha temporária aparece só ali. Em `https://console.<domínio>`, trocar a senha e ligar o app autenticador.
 6. No console, abrir a Forneria e gerar o acesso do gestor. O gestor entra no painel, troca a senha e configura a loja (horário, bairros, mínimo e preparo, PN-09) e o cardápio (PN-02).
 7. Mercado Pago: cadastrar o webhook `https://forneria.<domínio>/api/webhooks/pix/<id da loja>`. O id sai de `docker compose exec banco psql -U <POSTGRES_USER> -d comanda -tAc "select id from plataforma.tenant where dominio = 'forneria.<domínio>'"`. Fazer um Pix de R$ 1,00 de verdade e ver o pedido ir para a cozinha.
+8. **Impressora do balcão** (RF-46, [20 §30](20-construcao-dominio.md)), no computador do balcão, com a térmica já instalada no Windows:
+   1. Em *Configurações › Bluetooth e dispositivos › Impressoras*, desligar "Permitir que o Windows gerencie minha impressora padrão" e deixar a térmica como **padrão**. Nas preferências dela, papel de 80 mm (ou 58 mm) e corte automático, se tiver.
+   2. Atalho do Chrome na área de trabalho com o destino `"C:\Program Files\Google\Chrome\Application\chrome.exe" --kiosk-printing https://forneria.<domínio>/painel/fila`. Com `--kiosk-printing`, o Chrome imprime direto na impressora padrão, sem a janela de impressão. A opção só vale se o Chrome começar pelo atalho: fechar todas as janelas dele antes.
+   3. Entrar com a conta do balcão. Na Fila, abrir "Impressora deste computador", escolher a largura e o formato e tocar em "Imprimir teste": a linha de números tem de sair inteira.
+   4. Marcar "Imprimir sozinho cada pedido que entra na cozinha". O celular do gestor e os tablets da cozinha ficam com a impressão desligada, que é o padrão.
 
 ## 5. Backup e restauração
 

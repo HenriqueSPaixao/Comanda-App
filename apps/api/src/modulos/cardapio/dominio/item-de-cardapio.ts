@@ -52,6 +52,8 @@ export interface EstadoDoItem {
   opcoesAdmitidas: OpcaoDeCustomizacao[];
   /** Ids das etiquetas do Cardápio marcadas no item. Quem confere que existem é o Cardápio. */
   etiquetas: string[];
+  /** Quando saiu do cardápio (02/12/2026): fica guardado, fora da loja, e pode voltar. */
+  tiradoEm?: Date;
 }
 
 /** Especificação de produto do cardápio (Larman §9.9). */
@@ -96,6 +98,22 @@ export class ItemDeCardapio {
   }
   get etiquetas(): readonly string[] {
     return this.estado.etiquetas;
+  }
+  get tiradoEm(): Date | undefined {
+    return this.estado.tiradoEm;
+  }
+  get foraDoCardapio(): boolean {
+    return this.estado.tiradoEm !== undefined;
+  }
+
+  /** Sai do cardápio sem ser apagado: os pedidos guardam a cópia, e ele pode voltar. Tirar de novo guarda a primeira data. */
+  tirar(agora: Date): void {
+    this.estado.tiradoEm ??= agora;
+  }
+
+  /** Volta como estava: com o preço, as opções, as etiquetas e o esgotado. */
+  voltar(): void {
+    delete this.estado.tiradoEm;
   }
 
   /** Chamado pelo Cardápio, que já conferiu as etiquetas. */

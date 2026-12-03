@@ -84,6 +84,25 @@ export class FilaDeProducao {
     return comanda.despachar(agora);
   }
 
+  /**
+   * RF-71 (01/12/2026): o balcão muda a ordem da fila. Só entre os pedidos que ainda esperam ou
+   * estão em preparo; as posições trocam entre si, então o pedido novo continua entrando no fim
+   * sem desfazer a mudança (RF-70). Na ponta, não muda nada: devolve falso.
+   */
+  mover(idPedido: string, para: 'primeiro' | 'subir' | 'descer'): boolean {
+    const naFila = this.comandas.filter((c) => !c.pronta && !c.cancelada).sort((a, b) => a.posicao - b.posicao);
+    const de = naFila.findIndex((c) => c.idPedido === idPedido);
+    exigir(de >= 0, 'COMANDA_FORA_DA_FILA', 'Só o pedido que ainda está na fila da cozinha muda de posição.');
+    const ate = para === 'primeiro' ? 0 : para === 'subir' ? de - 1 : de + 1;
+    if (ate < 0 || ate >= naFila.length || ate === de) return false;
+    const posicoes = naFila.map((c) => c.posicao);
+    const [movida] = naFila.splice(de, 1);
+    if (!movida) return false;
+    naFila.splice(ate, 0, movida);
+    naFila.forEach((c, i) => c.trocarPosicao(posicoes[i] ?? c.posicao));
+    return true;
+  }
+
   /** UC08 (27/11/2026): o pedido cancelado sai das telas. Pedido que não está na fila é ignorado. */
   cancelar(idPedido: string, agora: Date): boolean {
     const comanda = this.comandas.find((c) => c.idPedido === idPedido);

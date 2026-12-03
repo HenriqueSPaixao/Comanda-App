@@ -187,3 +187,20 @@ describe('Combo — cadastro, vitrine e promoção (RF-81, regras 1 e 4; RF-82)'
     expect(c.todosOsCombos).toHaveLength(0);
   });
 });
+
+// 02/12/2026: item tirado do cardápio sai do combo como o esgotado; o combo continua editável.
+describe('Combo — item tirado do cardápio (02/12/2026)', () => {
+  const quando = new Date('2026-12-02T15:00:00.000Z');
+
+  it('o item tirado some do grupo e não é escolhido; sem escolha num grupo, o combo sai da loja', () => {
+    const { c, combo, pizza, refri, escolha, coca, guadalupe } = comComboFamilia();
+    c.tirarItem(guadalupe.id, quando);
+    expect(c.visao(sexta20h).combos[0]?.grupos[0]?.opcoes.map((o) => o.nome)).toEqual(['Calabresa']);
+    expect(() => c.cotarCombo(combo.id, [escolha(pizza.id, guadalupe.id), escolha(refri.id, coca.id)], sexta20h)).toThrow(/Guadalupe saiu do cardápio/);
+    c.tirarItem(coca.id, quando);
+    expect(c.visao(sexta20h).combos).toEqual([]);
+    expect(c.visaoDosCombos(sexta20h)).toMatchObject([{ gruposSemEscolha: ['Refrigerante'] }]);
+    // O combo ainda guarda o item e o acréscimo dele: salvar de novo não é recusado.
+    expect(() => c.alterarCombo(combo.id, combo.copiaDoEstado())).not.toThrow();
+  });
+});

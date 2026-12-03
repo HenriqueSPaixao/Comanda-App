@@ -1,7 +1,8 @@
 /**
  * Papéis e o que cada um pode fazer (rodada 6, decisão de 25/11/2026). Gestor e Balcão são
  * pessoas; Cozinha é o tablet conectado por código. As permissões ação por ação, que o
- * gestor liga e desliga para cada pessoa (RF-74 completo), vêm no Ciclo 2.
+ * gestor liga e desliga para cada pessoa, esperam a Forneria pedir (CO-D101); o registro de
+ * quem fez o quê (a outra metade do RF-74) foi feito em 01/12/2026 (registro-de-acoes.ts).
  */
 export type PapelDeAcesso = 'Gestor' | 'Balcao' | 'Cozinha';
 

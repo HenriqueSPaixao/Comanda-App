@@ -450,6 +450,39 @@ describe('Pedido — cancelar pela loja, UC08 (antes do piloto, 27/11/2026)', ()
   });
 });
 
+describe('Pedido — mudar o tempo prometido, RF-72 (01/12/2026)', () => {
+  const vinteEMeia = new Date('2026-11-20T20:30:00-03:00');
+  function emProducao() {
+    const { loja, pedido } = pedidoPronto('Dinheiro');
+    loja.confirmar(pedido, sexta20h);
+    pedido.registrarCobranca({ idPagamento: 'pag-1', status: 'PendenteRecebimento' });
+    return pedido;
+  }
+
+  it('a loja muda o tempo do pedido em andamento, e fica registrado quando', () => {
+    const pedido = emProducao();
+    expect(pedido.tempoEstimadoMin).toBe(40);
+    pedido.alterarTempoEstimado(60, vinteEMeia);
+    expect(pedido.tempoEstimadoMin).toBe(60);
+    expect(pedido.tempoAlteradoEm).toEqual(vinteEMeia);
+  });
+
+  it('o tempo vai de 5 a 240 minutos', () => {
+    const pedido = emProducao();
+    expect(() => pedido.alterarTempoEstimado(4, vinteEMeia)).toThrow(/5 a 240/);
+    expect(() => pedido.alterarTempoEstimado(241, vinteEMeia)).toThrow(/5 a 240/);
+    expect(() => pedido.alterarTempoEstimado(30.5, vinteEMeia)).toThrow(/5 a 240/);
+  });
+
+  it('depois que saiu para entrega, foi entregue ou cancelado, o tempo não muda', () => {
+    const pedido = emProducao();
+    pedido.registrarPronto();
+    pedido.alterarTempoEstimado(50, vinteEMeia);
+    pedido.registrarSaida();
+    expect(() => pedido.alterarTempoEstimado(70, vinteEMeia)).toThrow(/saiu para entrega/);
+  });
+});
+
 describe('Pedido — aba Testes (ambiente local)', () => {
   it('encerra como Cancelado o pedido de teste no meio do caminho; carrinho e pedido entregue não mudam', () => {
     const { loja, pedido } = pedidoPronto('Dinheiro');

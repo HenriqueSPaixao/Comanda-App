@@ -96,3 +96,12 @@ test('no celular, a tela de editar o item não rola de lado', async ({ page }) =
   const largura = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(largura).toBeLessThanOrEqual(390);
 });
+
+// Erro de 02/12/2026, achado na captura de "Fora do cardápio": no celular, a tabela de itens
+// (nome, preço, etiquetas e esgotado) alargava a página para 486 px, e a tela inteira rolava de lado.
+test('no celular, a lista de itens não alarga a página', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/painel/cardapio');
+  await expect(page.getByRole('table')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});

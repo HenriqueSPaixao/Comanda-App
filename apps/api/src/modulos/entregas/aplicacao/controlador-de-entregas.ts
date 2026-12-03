@@ -178,11 +178,12 @@ export class ControladorDeEntregas implements FachadaDeEntregas {
     });
   }
 
-  async tirarEntregadorDaLista(id: string): Promise<void> {
-    await this.repositorio.emTransacao(async (s) => {
+  async tirarEntregadorDaLista(id: string): Promise<{ nome: string }> {
+    return this.repositorio.emTransacao(async (s) => {
       const entregador = await s.entregador(id);
       entregador.tirarDaLista();
       await s.salvarEntregador(entregador);
+      return { nome: entregador.nome };
     });
   }
 

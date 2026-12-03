@@ -1,7 +1,7 @@
 import type { EscolhaNoCombo, ItemCotado, PromocoesDoPedido, TenantProvisionado } from '@comanda/contratos';
 import { Quantia } from '../../../comum/dominio/quantia';
 import type { FachadaDoCardapio } from '../../../comum/fachadas';
-import { Cardapio, type VisaoDaPromocao, type VisaoDoCardapio, type VisaoDoComboNoPainel } from '../dominio/cardapio';
+import { Cardapio, type ForaDoCardapio, type VisaoDaPromocao, type VisaoDoCardapio, type VisaoDoComboNoPainel } from '../dominio/cardapio';
 import type { DadosDoCombo } from '../dominio/combo';
 import type { DadosDaPromocao } from '../dominio/promocao';
 import type { RepositorioDeCardapios } from '../infra/repositorio-de-cardapios';
@@ -82,19 +82,54 @@ export class ControladorDoCardapio implements FachadaDoCardapio {
   }
 
   /** DC-07 (CO-04). */
-  marcarEsgotado(idItem: string): Promise<void> {
+  marcarEsgotado(idItem: string): Promise<{ nome: string }> {
     return this.repositorio.emTransacao(async (s) => {
       const cardapio = await s.obter();
-      cardapio.item(idItem).marcarEsgotado();
+      const item = cardapio.item(idItem);
+      item.marcarEsgotado();
       await s.salvar(cardapio);
+      return { nome: item.nome };
     });
   }
 
-  marcarDisponivel(idItem: string): Promise<void> {
+  marcarDisponivel(idItem: string): Promise<{ nome: string }> {
     return this.repositorio.emTransacao(async (s) => {
       const cardapio = await s.obter();
-      cardapio.item(idItem).marcarDisponivel();
+      const item = cardapio.item(idItem);
+      item.marcarDisponivel();
       await s.salvar(cardapio);
+      return { nome: item.nome };
+    });
+  }
+
+  /** 02/12/2026: tirar do cardápio sem apagar, e pôr de volta (PN-01 e PN-02). */
+  tirarItem(idItem: string): Promise<{ nome: string }> {
+    return this.mudar((c) => c.tirarItem(idItem, this.relogio()));
+  }
+
+  voltarComItem(idItem: string): Promise<{ nome: string }> {
+    return this.mudar((c) => c.voltarComItem(idItem));
+  }
+
+  tirarCategoria(idCategoria: string): Promise<{ nome: string }> {
+    return this.mudar((c) => c.tirarCategoria(idCategoria, this.relogio()));
+  }
+
+  voltarComCategoria(idCategoria: string): Promise<{ nome: string }> {
+    return this.mudar((c) => c.voltarComCategoria(idCategoria));
+  }
+
+  consultarForaDoCardapio(): Promise<ForaDoCardapio> {
+    return this.repositorio.emTransacao(async (s) => (await s.obter()).foraDoCardapio());
+  }
+
+  /** Obtém, muda, salva e devolve o nome do que mudou (para a frase do registro, RF-74). */
+  private mudar(mudanca: (cardapio: Cardapio) => { nome: string }): Promise<{ nome: string }> {
+    return this.repositorio.emTransacao(async (s) => {
+      const cardapio = await s.obter();
+      const { nome } = mudanca(cardapio);
+      await s.salvar(cardapio);
+      return { nome };
     });
   }
 
@@ -117,19 +152,21 @@ export class ControladorDoCardapio implements FachadaDoCardapio {
     });
   }
 
-  removerEtiqueta(idEtiqueta: string): Promise<void> {
+  removerEtiqueta(idEtiqueta: string): Promise<{ nome: string }> {
     return this.repositorio.emTransacao(async (s) => {
       const cardapio = await s.obter();
-      cardapio.removerEtiqueta(idEtiqueta);
+      const { nome } = cardapio.removerEtiqueta(idEtiqueta);
       await s.salvar(cardapio);
+      return { nome };
     });
   }
 
-  marcarEtiquetas(idItem: string, idsEtiquetas: string[]): Promise<void> {
+  marcarEtiquetas(idItem: string, idsEtiquetas: string[]): Promise<{ nome: string }> {
     return this.repositorio.emTransacao(async (s) => {
       const cardapio = await s.obter();
-      cardapio.marcarEtiquetas(idItem, idsEtiquetas);
+      const { nome } = cardapio.marcarEtiquetas(idItem, idsEtiquetas);
       await s.salvar(cardapio);
+      return { nome };
     });
   }
 
@@ -146,11 +183,12 @@ export class ControladorDoCardapio implements FachadaDoCardapio {
     return this.mudarPromocao((cardapio) => cardapio.alterarPromocao(idPromocao, dados).id);
   }
 
-  removerPromocao(idPromocao: string): Promise<void> {
+  removerPromocao(idPromocao: string): Promise<{ nome: string }> {
     return this.repositorio.emTransacao(async (s) => {
       const cardapio = await s.obter();
-      cardapio.removerPromocao(idPromocao);
+      const { nome } = cardapio.removerPromocao(idPromocao);
       await s.salvar(cardapio);
+      return { nome };
     });
   }
 
@@ -174,11 +212,12 @@ export class ControladorDoCardapio implements FachadaDoCardapio {
     return this.mudarCombo((cardapio) => cardapio.alterarCombo(idCombo, dados).id);
   }
 
-  removerCombo(idCombo: string): Promise<void> {
+  removerCombo(idCombo: string): Promise<{ nome: string }> {
     return this.repositorio.emTransacao(async (s) => {
       const cardapio = await s.obter();
-      cardapio.removerCombo(idCombo);
+      const { nome } = cardapio.removerCombo(idCombo);
       await s.salvar(cardapio);
+      return { nome };
     });
   }
 

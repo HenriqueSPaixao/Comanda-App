@@ -22,6 +22,7 @@ interface TabelaCategoria {
   cardapio_id: string;
   nome: string;
   ordem_exibicao: number;
+  tirada_em: Date | null;
 }
 interface TabelaItem {
   id: string;
@@ -33,6 +34,7 @@ interface TabelaItem {
   foto_url: string | null;
   disponivel: boolean;
   admite_meio_a_meio: boolean;
+  tirado_em: Date | null;
 }
 interface TabelaOpcao {
   id: string;
@@ -218,6 +220,7 @@ export class RepositorioDeCardapios {
           id: cat.id,
           nome: cat.nome,
           ordemExibicao: cat.ordem_exibicao,
+          ...(cat.tirada_em ? { tiradaEm: cat.tirada_em } : {}),
           itens: itens
             .filter((i) => i.categoria_id === cat.id)
             .map((i) =>
@@ -231,6 +234,7 @@ export class RepositorioDeCardapios {
                 etiquetas: etiquetasDoItem.get(i.id) ?? [],
                 ...(i.descricao ? { descricao: i.descricao } : {}),
                 ...(i.foto_url ? { foto: i.foto_url } : {}),
+                ...(i.tirado_em ? { tiradoEm: i.tirado_em } : {}),
               }),
             ),
         }),
@@ -353,12 +357,14 @@ export class RepositorioDeCardapios {
             cardapio_id: cardapio.id,
             nome: cat.nome,
             ordem_exibicao: cat.ordemExibicao,
+            tirada_em: cat.tiradaEm ?? null,
           })),
         )
         .onConflict((oc) =>
           oc.column('id').doUpdateSet((eb) => ({
             nome: eb.ref('excluded.nome'),
             ordem_exibicao: eb.ref('excluded.ordem_exibicao'),
+            tirada_em: eb.ref('excluded.tirada_em'),
           })),
         )
         .execute();
@@ -381,6 +387,7 @@ export class RepositorioDeCardapios {
               foto_url: r.foto ?? null,
               disponivel: item.disponivel,
               admite_meio_a_meio: item.admiteMeioAMeio,
+              tirado_em: item.tiradoEm ?? null,
             };
           }),
         )
@@ -393,6 +400,7 @@ export class RepositorioDeCardapios {
             foto_url: eb.ref('excluded.foto_url'),
             disponivel: eb.ref('excluded.disponivel'),
             admite_meio_a_meio: eb.ref('excluded.admite_meio_a_meio'),
+            tirado_em: eb.ref('excluded.tirado_em'),
           })),
         )
         .execute();

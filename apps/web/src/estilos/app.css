@@ -453,8 +453,14 @@ body {
   align-items: start;
 }
 @media (max-width: 720px) {
+  /* minmax(0, 1fr): a coluna não cresce até a tabela mais larga; a tabela de itens do cardápio
+     rola dentro dela (erro de 02/12/2026: a página ia a 486 px num celular de 390). */
   .painel__colunas {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .painel__itens .painel__tabela {
+    display: block;
+    overflow-x: auto;
   }
   .painel__barra,
   .painel__conteudo {
@@ -836,7 +842,12 @@ a.painel__nav-item:focus-visible {
 }
 .promo-form__acoes {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--espaco-3);
+}
+/* PN-02: "Tirar do cardápio" longe do "Salvar" (02/12/2026). */
+.item-form__tirar {
+  margin-left: auto;
 }
 .promos {
   display: grid;
@@ -1418,6 +1429,27 @@ a.painel__nav-item:focus-visible {
 }
 .fila__acao p {
   margin: 0;
+}
+/* RF-46 (01/12/2026): a impressora deste computador, recolhida até alguém abrir. */
+.fila__impressora {
+  margin: 0 0 var(--espaco-3);
+}
+.fila__impressora summary {
+  cursor: pointer;
+  width: fit-content;
+}
+.fila__impressora-campos {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--espaco-2);
+  padding: var(--espaco-3) 0 0;
+  max-width: 60ch;
+}
+.fila__impressora-ligar {
+  display: flex;
+  align-items: center;
+  gap: var(--espaco-2);
 }
 .fila__retirada {
   padding: var(--espaco-4);
@@ -2380,6 +2412,44 @@ a.painel__nav-item:focus-visible {
 @media (max-width: 720px) {
   .fechamento .painel__tabela {
     display: block;
+  }
+}
+/* PN-11 · Registro do dia (RF-74, 01/12/2026) */
+.registro__lista {
+  list-style: none;
+  margin: var(--espaco-3) 0 0;
+  padding: 0;
+  border-top: 1px solid var(--linha);
+}
+.registro__linha {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr);
+  gap: var(--espaco-3);
+  align-items: baseline;
+  padding: var(--espaco-2) 0;
+  border-bottom: 1px solid var(--linha);
+  overflow-wrap: anywhere;
+}
+.registro__hora {
+  font-variant-numeric: tabular-nums;
+  color: var(--texto-suave, var(--texto));
+}
+/* Celular: o título fica em cima e o resto embaixo, sem espremer (erros de 01/12/2026: a data
+   cortada no fechamento e no registro, e os filtros da fila em três linhas). */
+@media (max-width: 720px) {
+  .painel__titulo {
+    flex-wrap: wrap;
+  }
+  .painel__titulo .painel__marca-etiqueta {
+    flex: none;
+    white-space: nowrap;
+  }
+  .fechamento__acoes {
+    width: 100%;
+  }
+  .fechamento__acoes .promo-form__campo {
+    flex: 1 1 150px;
+    width: auto;
   }
 }
 /* Impresso: só o relatório, sem a barra, os botões e o aviso de conexão. */

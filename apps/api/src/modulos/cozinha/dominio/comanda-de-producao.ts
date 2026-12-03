@@ -77,6 +77,11 @@ export class ComandaDeProducao {
   get posicao(): number {
     return this.estado.posicao;
   }
+
+  /** RF-71: a fila troca as posições quando alguém muda a ordem (a Fila confere quem pode mudar). */
+  trocarPosicao(posicao: number): void {
+    this.estado.posicao = posicao;
+  }
   get entrouEm(): Date {
     return this.estado.entrouEm;
   }

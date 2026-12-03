@@ -131,6 +131,7 @@ Formato do §16.4: cabeçalho, figura das telas e sequência típica dos eventos
 - *Linha 7:* o operador pressiona I → descarta as mudanças e volta para PN-01.
 - *Linha 10:* desligar C → o item volta para a vitrine (`marcarDisponivel`, mesmo desenho do DC-07).
 - *Linha 10:* pedidos já confirmados com o item não mudam, porque o preço está congelado na linha do pedido.
+- *Linha 6:* para tirar o item de vez, o operador pressiona *Tirar do cardápio* em PN-02 e confirma → o item some da loja, das promoções e dos combos, sem ser apagado; os pedidos feitos não mudam. Pela categoria, *Tirar a categoria do cardápio* em PN-01 tira a categoria com os itens dela. Em PN-01, *Fora do cardápio* lista o que saiu, com *Pôr de volta*. *(Acrescentado na construção, 02/12/2026, [20 §31](20-construcao-dominio.md).)*
 
 ### 4.3 UC01 — Fazer Pedido (versão 1)
 
@@ -223,8 +224,8 @@ Telas: LJ-03 e LJ-04, na seção 4.3.
 
 **Sequências alternativas**
 - *Linhas 5 e 7:* a etapa passa do tempo previsto → o cabeçalho B fica âmbar perto do limite e vermelho quando atrasa.
-- *Linha 2:* KDS fora do ar → comanda impressa, opcional. A impressão automática (RF-46) não está no Ciclo 1.
-- *Linha 3:* mudar a posição ou o tempo de um pedido (RF-71, RF-72) → Ciclo 2 (§2, decisão 3).
+- *Linha 2:* KDS fora do ar → comanda impressa, opcional. A impressão automática (RF-46) não estava no Ciclo 1; feita em 01/12/2026 na PN-03: com a impressão ligada, a comanda sai sozinha no balcão quando o pedido entra na fila ([20 §30](20-construcao-dominio.md)).
+- *Linha 3:* mudar a posição ou o tempo de um pedido (RF-71, RF-72) → Ciclo 2 (§2, decisão 3). Feito em 01/12/2026 na PN-03 ([20 §28](20-construcao-dominio.md)).
 - *Linha 10:* pedido de retirada → o cliente chega ao balcão, o operador escolhe o pedido em B de PN-03 e toca em E *Marcar como retirado*; o pedido passa a Entregue (`registrarRetirada`). No dinheiro, antes de E o operador informa o valor recebido em F, o troco é calculado sozinho e o pagamento passa a Recebido. *(Acrescentado na construção, 16 e 17/11.)*
 
 ### 4.6 UC17 — Realizar Entrega (versão 1: link no WhatsApp)
@@ -385,6 +386,15 @@ Decisões do dono do produto em 26/11/2026 (SRS §3.2.1.9): pausar com volta soz
 | PN-10 | Tela nova "Fechamento" (`/painel/fechamento`, só o gestor): vendas por forma e por canal, em aberto, acerto com cada entregador, caixa, cancelados e Pix expirados; imprimível ([20 §27](20-construcao-dominio.md)) | ✅ 27/11 |
 | LJ-04 | Telefone da loja para mudar ou desistir; cancelado pela loja, o aviso com o destino do dinheiro | ✅ 27/11 |
 | EN-01 | Entrega de pedido cancelado: aviso para não entregar | ✅ 27/11 |
+| PN-03 | Ordem e tempo (RF-71, RF-72): "Na cozinha: 3º de 5" com "Passar para o primeiro", "Subir" e "Descer"; "Tempo prometido" com −10, +10 e +20 min e o horário previsto ([20 §28](20-construcao-dominio.md)) | ✅ 01/12 |
+| LJ-04 | "A loja atualizou o tempo às 20:47." quando o balcão muda o tempo prometido | ✅ 01/12 |
+| PN-11 | Tela nova "Registro do dia" (`/painel/registro`, só o gestor, pela Equipe): a hora, quem e o que fez, da ação mais nova para a mais antiga; filtros de dia e de quem (RF-74, [20 §29](20-construcao-dominio.md)) | ✅ 01/12 |
+| PN-08 | Link "Registro do dia: o que cada um fez" | ✅ 01/12 |
+| PN-10 | No celular, o título em cima e o campo do dia com a data inteira | ✅ 01/12 |
+| PN-03 | "Impressora deste computador" (RF-46): imprimir sozinho cada pedido que entra na cozinha, papel de 80 ou 58 mm, comanda completa ou reduzida, "Imprimir teste"; no detalhe, "Imprimir comanda" ([20 §30](20-construcao-dominio.md)) | ✅ 01/12 |
+| PN-03 | No celular, o título em cima, cada filtro numa linha e o "+ Novo pedido" inteiro | ✅ 02/12 |
+| PN-02 | "Tirar do cardápio", com confirmação: o item some da loja sem ser apagado ([20 §31](20-construcao-dominio.md)) | ✅ 02/12 |
+| PN-01 | "Tirar a categoria do cardápio" e a seção "Fora do cardápio", com "Pôr de volta"; no celular, a página não alarga e a tabela rola dentro do cartão | ✅ 02/12 |
 | LJ-01 | Cabeçalho com a faixa de tempo pelos bairros ("50–65 min"); pausada, "Fechado" com "Pausada · volta às 20:30" | ✅ 26/11 |
 | LJ-03 | "Chega em cerca de 55 min." com o bairro escolhido; só os bairros atendidos | ✅ 26/11 |
 | LJ-04 | O tempo do pedido com o caminho, quando o bairro tem tempo | ✅ 26/11 |

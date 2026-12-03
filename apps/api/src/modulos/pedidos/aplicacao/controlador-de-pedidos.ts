@@ -121,6 +121,8 @@ export interface VisaoDoPedido {
     devolucao?: DevolucaoDoPagamento;
     compensacao?: string;
   };
+  /** RF-72: a loja mudou o tempo prometido (o cliente vê "a loja atualizou o tempo"). */
+  tempoAlteradoEm?: string;
   /** O painel mostra "Cancelar pedido" (até sair para entrega) e, com o dinheiro dentro, as escolhas da devolução. */
   cancelavel?: boolean;
   devolucoesPossiveis?: DevolucaoDoPagamento[];
@@ -195,6 +197,7 @@ export function visaoDoPedido(pedido: Pedido, loja: Loja): VisaoDoPedido {
   if (pedido.confirmadoEm) v.confirmadoEm = pedido.confirmadoEm.toISOString();
   if (pedido.tipo) v.tipo = pedido.tipo;
   if (pedido.tempoEstimadoMin !== undefined) v.tempoEstimadoMin = pedido.tempoEstimadoMin;
+  if (pedido.tempoAlteradoEm) v.tempoAlteradoEm = pedido.tempoAlteradoEm.toISOString();
   if (pedido.tipo === 'Entrega' && (pedido.endereco?.zona.tempoMin ?? 0) > 0) v.tempoIncluiCaminho = true;
   if (pedido.cliente) v.cliente = { nome: pedido.cliente.nome, telefone: pedido.cliente.telefone.digitos };
   if (pedido.endereco) v.endereco = { ...pedido.endereco.dados };
@@ -358,6 +361,22 @@ export class ControladorDePedidos {
       }
     }
     return visoes;
+  }
+
+  /** RF-72 (01/12/2026): o balcão muda o tempo prometido; o cliente e a fila veem na hora. */
+  async alterarTempo(idPedido: string, minutos: number): Promise<VisaoDoPedido> {
+    const v = await this.alterarPedidoConfirmado(idPedido, (pedido) => pedido.alterarTempoEstimado(minutos, this.relogio()));
+    this.avisarPedido(idPedido, v.status, tenantAtual().idTenant);
+    return v;
+  }
+
+  private alterarPedidoConfirmado(idPedido: string, mudar: (pedido: Pedido) => void): Promise<VisaoDoPedido> {
+    return this.repositorio.emTransacao(async (s) => {
+      const [loja, pedido] = [await s.loja(), await s.pedido(idPedido)];
+      mudar(pedido);
+      await s.salvarPedido(pedido, loja.id);
+      return visaoDoPedido(pedido, loja);
+    });
   }
 
   /**
@@ -551,13 +570,14 @@ export class ControladorDePedidos {
    * PN-03: o gestor conferiu no gateway o Pix pago com outro valor e libera o pedido para a
    * cozinha. Quem liberou fica registrado no pagamento; o resto segue pelo evento de sempre.
    */
-  async liberarPixDivergente(idPedido: string, quem: { id: string; nome: string }): Promise<void> {
-    const idPagamento = await this.repositorio.emTransacao(async (s) => {
+  async liberarPixDivergente(idPedido: string, quem: { id: string; nome: string }): Promise<{ id: string; numero?: number }> {
+    const { idPagamento, numero } = await this.repositorio.emTransacao(async (s) => {
       const pedido = await s.pedido(idPedido);
       exigir(pedido.pixDivergente && pedido.idPagamento, 'PIX_NAO_DIVERGENTE', 'Só o Pix pago com valor diferente é liberado à mão.');
-      return pedido.idPagamento;
+      return { idPagamento: pedido.idPagamento, numero: pedido.numero };
     });
     await this.pagamentos.liberarPixDivergente(idPagamento, quem);
+    return { id: idPedido, ...(numero !== undefined ? { numero } : {}) };
   }
 
   /** CO-05 (caminho 2b): a cozinha terminou; o pedido fica Pronto e o cliente vê na hora. */

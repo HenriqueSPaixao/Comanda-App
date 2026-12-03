@@ -66,20 +66,22 @@ export async function pedidoComPix(request: APIRequestContext): Promise<{ id: st
 export async function pedidoConfirmado(
   request: APIRequestContext,
   pagamento: { forma: 'Pix' | 'Dinheiro' | 'CartaoNaEntrega'; trocoParaCentavos?: number; modalidade?: 'Credito' | 'Debito' },
+  idItem?: string,
 ): Promise<{ id: string; numero: number; totalCentavos: number; idPagamento?: string }> {
-  const id = await montarPedidoDeEntrega(request, pagamento);
+  const id = await montarPedidoDeEntrega(request, pagamento, undefined, idItem);
   const visao = await confirmar(request, id);
   return { id, numero: visao.numero, totalCentavos: visao.totalCentavos, ...(visao.cobranca?.idPagamento ? { idPagamento: visao.cobranca.idPagamento } : {}) };
 }
 
-/** Carrinho com o primeiro item disponível do cardápio local (com o 1º tamanho), entrega no Centro e a forma de pagamento. */
+/** Carrinho com o item escolhido ou o primeiro disponível do cardápio local (com o 1º tamanho), entrega no Centro e a forma de pagamento. */
 async function montarPedidoDeEntrega(
   request: APIRequestContext,
   pagamento: { forma: 'Pix' | 'Dinheiro' | 'CartaoNaEntrega'; trocoParaCentavos?: number; modalidade?: 'Credito' | 'Debito' },
   ponto?: { latitude: number; longitude: number; precisaoM?: number },
+  idItem?: string,
 ): Promise<string> {
   const cardapio = (await (await request.get('/api/cardapio')).json()) as { categorias: { itens: Item[] }[] };
-  const item = cardapio.categorias.flatMap((c) => c.itens).find((i) => i.disponivel);
+  const item = cardapio.categorias.flatMap((c) => c.itens).find((i) => (idItem ? i.id === idItem : i.disponivel));
   expect(item, 'o cardápio local precisa de um item disponível').toBeDefined();
   const tamanho = item?.opcoes.find((o) => o.tipo === 'Tamanho');
 

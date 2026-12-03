@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
+import { APP_INTERCEPTOR } from '@nestjs/core';
 import { BUSCA_DE_TENANT, GatewayTempoReal } from './comum/api/gateway-tempo-real';
+import { InterceptadorDoRegistro } from './comum/api/registro-de-acoes';
 import { ModuloComum } from './comum/modulo-comum';
 import { ModuloCardapio } from './modulos/cardapio/modulo-cardapio';
 import { ModuloCozinha } from './modulos/cozinha/modulo-cozinha';
@@ -16,6 +18,11 @@ import { ModuloRelatorios } from './modulos/relatorios/modulo-relatorios';
  */
 @Module({
   imports: [ModuloComum, ModuloPlataforma, ModuloCardapio, ModuloPagamentos, ModuloPedidos, ModuloCozinha, ModuloEntregas, ModuloRelatorios],
-  providers: [{ provide: BUSCA_DE_TENANT, useExisting: RepositorioDeTenants }, GatewayTempoReal],
+  providers: [
+    { provide: BUSCA_DE_TENANT, useExisting: RepositorioDeTenants },
+    GatewayTempoReal,
+    // RF-74 (01/12/2026): toda rota com @Registra grava quem fez o quê depois de dar certo.
+    { provide: APP_INTERCEPTOR, useClass: InterceptadorDoRegistro },
+  ],
 })
 export class ModuloRaiz {}

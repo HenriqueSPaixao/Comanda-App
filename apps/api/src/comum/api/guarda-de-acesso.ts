@@ -14,7 +14,7 @@ import type { Acao } from '../dominio/permissoes';
 import { CONFIGURACAO, type Configuracao } from '../infra/configuracao';
 import { COOKIE_DA_SESSAO, type SessaoVerificada, VERIFICADOR_DE_SESSAO, type VerificadorDeSessao, decidirAcesso, lerCookie } from './acesso';
 
-const CHAVE_DA_ACAO = 'comanda:acao';
+export const CHAVE_DA_ACAO = 'comanda:acao';
 
 /** A requisição, depois da guarda: quem está chamando (para registrar quem fez o quê). */
 export type RequisicaoComQuem = Request & { quem?: SessaoVerificada['quem'] };

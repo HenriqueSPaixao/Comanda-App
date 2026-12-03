@@ -67,6 +67,8 @@ export interface EstadoDoPedido {
   cancelamento?: Cancelamento;
   /** O Pix entrou com outro valor: o pedido espera o gestor conferir (decisão de 26/11/2026). */
   pixDivergente?: PixDivergente;
+  /** RF-72: quando a loja mudou o tempo prometido ao cliente. */
+  tempoAlteradoEm?: Date;
 }
 
 export type MotivoDoCancelamento = 'PixExpirado' | 'PelaLoja';
@@ -168,6 +170,9 @@ export class Pedido {
   }
   get lancadoForaDoHorario(): boolean {
     return this.estado.foraDoHorario ?? false;
+  }
+  get tempoAlteradoEm(): Date | undefined {
+    return this.estado.tempoAlteradoEm;
   }
   get cancelamento(): Cancelamento | undefined {
     return this.estado.cancelamento;
@@ -385,6 +390,17 @@ export class Pedido {
     if (this.estado.status !== 'AguardandoPagamento' || this.estado.pixDivergente) return false;
     this.estado.pixDivergente = { valorPago, em: agora };
     return true;
+  }
+
+  /**
+   * RF-72 (01/12/2026): o balcão muda o tempo prometido ("vai atrasar 15 min") até o pedido sair
+   * para entrega; o cliente vê na hora. Conta a partir da confirmação, como o tempo original.
+   */
+  alterarTempoEstimado(minutos: number, agora: Date): void {
+    exigir(this.cancelavel, 'TEMPO_FECHADO', 'O pedido que já saiu para entrega, foi entregue ou cancelado não muda de tempo.');
+    exigir(Number.isInteger(minutos) && minutos >= 5 && minutos <= 240, 'TEMPO_INVALIDO', 'O tempo vai de 5 a 240 minutos.');
+    this.estado.tempoEstimadoMin = minutos;
+    this.estado.tempoAlteradoEm = agora;
   }
 
   /**

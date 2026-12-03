@@ -36,7 +36,9 @@ for (const [caminho, aba] of [
     // A aba ficava 11% fora da tela: a fonte da marca chega depois e alarga as abas.
     // (0,99 e não 1: a borda cai em fração de pixel.)
     await expect(ativa).toBeInViewport({ ratio: 0.99 });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
+    // Com isMobile, a página cresce até caber o conteúdo e a janela cresce junto: compara com os
+    // 390 px da tela (erro do próprio teste, achado em 02/12/2026).
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   });
 }
 
@@ -70,4 +72,25 @@ test('lançamento manual: a montagem aparece ao tocar num item lá embaixo do ca
   // Quem tocou vê o nome do item e o botão para pôr no pedido.
   await expect(montagem.getByRole('heading')).toBeInViewport({ ratio: 1 });
   await expect(montagem.getByRole('button', { name: 'Adicionar' })).toBeInViewport({ ratio: 1 });
+});
+
+// Erro de 01/12/2026, achado na captura da impressora: no celular, o título da Fila dividia a
+// linha com os filtros e os botões, e os filtros quebravam em três linhas ("Em / andamento / 92").
+test('fila no celular: cada filtro numa linha só, e o "+ Novo pedido" inteiro', async ({ page }) => {
+  await page.goto('/painel/fila');
+  const filtros = page.getByRole('group', { name: 'Filtrar a fila' }).getByRole('button');
+  await expect(filtros.first()).toBeVisible();
+  const linhas = await filtros.evaluateAll((els) =>
+    els.map((b) => {
+      const r = document.createRange();
+      r.selectNodeContents(b);
+      // O número fica num <span> 1 px acima do texto: topos a menos de meia linha contam como a mesma.
+      const topos = [...r.getClientRects()].map((c) => c.top).sort((a, b) => a - b);
+      return topos.filter((t, i) => i === 0 || t - (topos[i - 1] ?? t) > 8).length;
+    }),
+  );
+  expect(linhas).toEqual(linhas.map(() => 1));
+  const novo = page.getByRole('link', { name: '+ Novo pedido' });
+  expect(await novo.evaluate((a) => a.getBoundingClientRect().height)).toBeLessThan(56);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });

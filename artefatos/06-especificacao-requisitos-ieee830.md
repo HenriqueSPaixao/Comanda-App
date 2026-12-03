@@ -77,7 +77,7 @@ Ver [03-relatorio-investigacao-preliminar.md](03-relatorio-investigacao-prelimin
 | RF | Descrição | Função (Larman) | Caso de uso |
 |---|---|---|---|
 | RF-01 | Exibir cardápio por categorias com foto, descrição, preço e combos | R1.1 | UC01 |
-| RF-02 | Realizar CRUD de itens, sabores, bebidas e acompanhamentos | R1.2 | UC09 |
+| RF-02 | Realizar CRUD de itens, sabores, bebidas e acompanhamentos (a exclusão, feita em 02/12/2026, é "tirar do cardápio": o item ou a categoria some da loja sem ser apagado, os pedidos feitos não mudam, e o gestor pode pôr de volta) | R1.2 | UC09 |
 | RF-03 | Marcar item como esgotado/indisponível | R1.3 | UC09 |
 | RF-04 | Customizar item (meio a meio, borda, remoção) e calcular preço (maior valor/média) | R1.4 | UC01 |
 | RF-05 | Registrar pedido (Web, manual, retirada) com itens e observações | R2.1, R2.4 | UC01, UC06 |
@@ -134,7 +134,7 @@ A fase é provisória. Ela depende de quais recursos da Bigdim a Forneria usa de
 | RF-43 | Aplicar taxa ou desconto por forma de pagamento | R5.7 | UC04, UC10 | Fase 2 |
 | RF-44 | Definir preço promocional (de/por) por item (detalhado em RF-82) | R1.7 | UC09 | MVP |
 | RF-45 | Controlar estoque de produtos e adicionais | R1.8, R16.9 | UC09 | Fase 2 |
-| RF-46 | Imprimir pedidos automaticamente (térmica 58/80 mm, por setor, formato completo ou reduzido) | R7.6 | UC16 | MVP |
+| RF-46 | Imprimir pedidos automaticamente (térmica 58/80 mm, por setor, formato completo ou reduzido) (feito em 01/12/2026: o computador do balcão, com a Fila aberta no Chrome, imprime sozinho cada pedido que entra na cozinha, em 80 ou 58 mm, completa ou reduzida, e qualquer pedido pelo botão; sem setores por enquanto, uma impressora por balcão) | R7.6 | UC16 | MVP |
 | RF-47 | Cadastrar setores de produção e rotear itens por setor (KDS e impressão) | R7.7 | UC10, UC16 | MVP |
 | RF-48 | Aceitar e despachar pedidos automaticamente por tempo (configurável) | R6.6 | UC07, UC12 | Fase 2 |
 | RF-49 | Personalizar as mensagens de status | R6.7 | UC03, UC10 | Fase 2 |
@@ -166,10 +166,10 @@ Decisão de 12/11/2026, do dono do produto: todo pedido entra sozinho numa fila 
 |---|---|---|---|---|
 | RF-69 | Inserir automaticamente na fila da loja todo pedido apto, de qualquer canal (site/app, atendimento do WhatsApp, marketplace, lançamento manual), registrando o canal de origem | R7.8, R2.1 | UC01, UC06, UC18, UC19, UC16 | MVP |
 | RF-70 | Manter a sequência da fila: pedido novo entra no fim, na ordem de chegada, sem desfazer mudanças manuais | R7.9 | UC16 | MVP |
-| RF-71 | Permitir que usuário com permissão mude a posição de um pedido na fila | R7.10 | UC16 | MVP |
-| RF-72 | Calcular e registrar o tempo estimado de cada pedido ao entrar na fila e permitir que usuário com permissão o altere | R7.3, R7.12 | UC16, UC01, UC03 | MVP |
+| RF-71 | Permitir que usuário com permissão mude a posição de um pedido na fila (feito em 01/12/2026: o gestor e o balcão passam para o primeiro, sobem ou descem o pedido na fila da cozinha, pela PN-03) | R7.10 | UC16 | MVP |
+| RF-72 | Calcular e registrar o tempo estimado de cada pedido ao entrar na fila e permitir que usuário com permissão o altere (feito em 01/12/2026: −10, +10 ou +20 min, de 5 a 240 min, até o pedido sair para entrega; o cliente vê quando a loja mudou) | R7.3, R7.12 | UC16, UC01, UC03 | MVP |
 | RF-73 | Sincronizar a fila (entradas, ordem, tempos e etapas) em todas as telas em tempo real | R7.11 | UC16, UC07 | MVP |
-| RF-74 | Cadastrar os usuários da loja com permissões por ação e registrar quem alterou o quê | R9.4, R9.5 | UC10 | MVP |
+| RF-74 | Cadastrar os usuários da loja com permissões por ação e registrar quem alterou o quê (registro feito em 01/12/2026: cada ação da equipe no painel, com a hora e quem, na tela PN-11 do gestor, sem poder mudar nem apagar; as permissões seguem por papel, Gestor e Balcão) | R9.4, R9.5 | UC10 | MVP |
 | RF-89 | Configurar as fases da produção (nome, ordem e tempo previsto), cada uma com a sua tela de estação, mais uma visão geral | R7.1, R7.2 | UC16 | MVP |
 | RF-90 | Escolher a fase que envia o pedido pronto ao entregador; o balcão também pode enviar | R8.1 | UC16, UC17 | MVP |
 | RF-91 | Dividir o trabalho de uma fase de outros jeitos: separar por categoria entre estações ou atribuir o pedido a um preparador | R7.1 | UC16 | Fase 2 |
@@ -393,7 +393,7 @@ Pedido do dono do produto em 20/11/2026: a loja precisa controlar o que gasta e 
 
 #### 3.2.1.8 Acesso da equipe e dos tablets (login)
 
-Decisões de 25/11/2026, do dono do produto, para a rodada 6. Completam o RF-74 no que vale para o MVP; as permissões ação por ação e o registro de quem alterou o quê ficam para o Ciclo 2.
+Decisões de 25/11/2026, do dono do produto, para a rodada 6. Completam o RF-74 no que vale para o MVP; as permissões ação por ação e o registro de quem alterou o quê ficam para o Ciclo 2. O registro foi feito em 01/12/2026 ([20 §29](20-construcao-dominio.md)).
 
 **Regras**
 

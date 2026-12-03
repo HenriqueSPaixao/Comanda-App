@@ -46,6 +46,13 @@ export interface CategoriaDoCardapio {
   itens: ItemDoCardapio[];
 }
 
+/** PN-01, "Fora do cardápio" (02/12/2026): o que saiu, do mais recente para o mais antigo. */
+export interface ForaDoCardapio {
+  /** `itens`: quantos itens saíram junto com a categoria. */
+  categorias: { id: string; nome: string; tiradaEm: string; itens: number }[];
+  itens: { id: string; nome: string; idCategoria: string; categoria: string; tiradoEm: string }[];
+}
+
 export interface VisaoDoCardapio {
   regraMeioAMeio: 'MaiorValor' | 'Media';
   /** Em ordem alfabética. */
@@ -195,6 +202,24 @@ export type TipoDePedido = 'Entrega' | 'Retirada';
 /** O que a loja faz com o dinheiro que já entrou, ao cancelar (UC08, 27/11/2026). */
 export type DevolucaoDoPagamento = 'Estornar' | 'DevolverAMao' | 'Compensar';
 
+/** PN-11 · Uma linha do registro de quem fez o quê (RF-74, 01/12/2026). */
+export interface LinhaDoRegistro {
+  em: string;
+  quem: { tipo: 'Pessoa' | 'Tablet'; id: string; nome: string; papel: 'Gestor' | 'Balcao' | 'Cozinha' };
+  acao: string;
+  /** A frase sem o nome: "cancelou o pedido nº 12: Cliente desistiu". */
+  texto: string;
+  alvo?: { tipo: 'Pedido'; id: string };
+}
+
+/** PN-11 · O registro do dia, da ação mais nova para a mais antiga. */
+export interface RegistroDoDia {
+  dia: string;
+  linhas: LinhaDoRegistro[];
+  /** Passou de 2.000 ações: as mais antigas ficaram de fora. */
+  cortado: boolean;
+}
+
 /** PN-10 · Fechamento do dia (RF-52, 27/11/2026). */
 export interface FechamentoDoDia {
   dia: string;
@@ -297,6 +322,8 @@ export interface VisaoDoPedido {
     devolucao?: DevolucaoDoPagamento;
     compensacao?: string;
   };
+  /** RF-72: a loja mudou o tempo prometido (ISO). */
+  tempoAlteradoEm?: string;
   /** Só no painel: o pedido ainda pode ser cancelado e, com o dinheiro dentro, como devolver. */
   cancelavel?: boolean;
   devolucoesPossiveis?: DevolucaoDoPagamento[];
@@ -493,6 +520,12 @@ export const api = {
       method: idItem ? 'PUT' : 'POST',
       body: JSON.stringify(dados),
     }),
+  /** 02/12/2026: tirar do cardápio sem apagar, e pôr de volta. */
+  foraDoCardapio: () => pedir<ForaDoCardapio>('/api/cardapio/fora'),
+  tirarItem: (idItem: string) => pedir<void>(`/api/cardapio/itens/${idItem}/fora`, { method: 'PUT' }),
+  voltarComItem: (idItem: string) => pedir<void>(`/api/cardapio/itens/${idItem}/fora`, { method: 'DELETE' }),
+  tirarCategoria: (id: string) => pedir<void>(`/api/cardapio/categorias/${id}/fora`, { method: 'PUT' }),
+  voltarComCategoria: (id: string) => pedir<void>(`/api/cardapio/categorias/${id}/fora`, { method: 'DELETE' }),
   /** A foto já reduzida no navegador vai como o próprio arquivo; volta o caminho para o item. */
   enviarFoto: (foto: Blob) => pedir<{ foto: string }>('/api/cardapio/fotos', { method: 'POST', body: foto, headers: { 'Content-Type': foto.type } }),
 
@@ -626,6 +659,14 @@ export const api = {
   /** PN-03, UC08: gestor ou balcão cancela, com o motivo e, com o dinheiro dentro, a devolução. */
   cancelarPedido: (idPedido: string, dados: { motivo: string; devolucao?: DevolucaoDoPagamento; compensacao?: string }) =>
     pedir<VisaoDoPedido>(`/api/painel/pedidos/${idPedido}/cancelamento`, { method: 'POST', body: JSON.stringify(dados) }),
+  /** PN-03, RF-71: muda a ordem do pedido na fila da cozinha. */
+  moverNaFila: (idPedido: string, para: 'primeiro' | 'subir' | 'descer') =>
+    pedir<FilaDaCozinha>(`/api/cozinha/comandas/${idPedido}/posicao`, { method: 'POST', body: JSON.stringify({ para }) }),
+  /** PN-03, RF-72: muda o tempo prometido ao cliente. */
+  alterarTempo: (idPedido: string, minutos: number) =>
+    pedir<VisaoDoPedido>(`/api/painel/pedidos/${idPedido}/tempo`, { method: 'PUT', body: JSON.stringify({ minutos }) }),
+  /** PN-11, só o gestor: o registro de quem fez o quê no dia (padrão: hoje). */
+  registro: (dia?: string) => pedir<RegistroDoDia>(`/api/painel/registro${dia ? `?dia=${dia}` : ''}`),
   /** PN-10, só o gestor: o fechamento do dia (padrão: hoje). */
   fechamento: (dia?: string) => pedir<FechamentoDoDia>(`/api/painel/fechamento${dia ? `?dia=${dia}` : ''}`),
   /** PN-09: o telefone que o cliente vê no pedido; vazio tira. */

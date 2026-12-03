@@ -2,8 +2,9 @@ import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Put, Req 
 import type { Request } from 'express';
 import { idDoCaminho, inteiro, listaDeTextos, objeto, texto, textoOpcional } from '../../../comum/api/entrada';
 import { Exige } from '../../../comum/api/guarda-de-acesso';
+import { Registra, osPedidos } from '../../../comum/api/registro-de-acoes';
 import { NaoEncontrado } from '../../../comum/infra/erros';
-import { ControladorDeEntregas, type EscolhaDoEntregador } from '../aplicacao/controlador-de-entregas';
+import { ControladorDeEntregas, type EnvioAoEntregador, type EscolhaDoEntregador, type VisaoDoEntregador } from '../aplicacao/controlador-de-entregas';
 
 /** O token do link (base64url de 32 bytes). Outro formato nem chega ao banco. */
 function tokenDoCaminho(valor: string): string {
@@ -71,6 +72,7 @@ export class RotasDeEntregas {
   /** PN-04 · D: envia os pedidos escolhidos ao entregador; devolve o link do WhatsApp. */
   @Post('painel/entregas')
   @Exige('entregas')
+  @Registra<EnvioAoEntregador>(({ resposta }) => `enviou ${osPedidos(resposta.entregas.map((e) => e.numero))} com ${resposta.entregador.nome}`)
   enviar(@Body() corpo: unknown, @Req() req: Request) {
     const c = objeto(corpo);
     return this.controlador.enviarEntregas({ idsPedidos: listaDeTextos(c, 'idsPedidos'), entregador: lerEntregador(c) }, origemDa(req));
@@ -91,6 +93,7 @@ export class RotasDeEntregas {
 
   @Put('painel/entregadores/:id')
   @Exige('entregas')
+  @Registra<VisaoDoEntregador>(({ resposta }) => `mudou o entregador ${resposta.nome}`)
   atualizarEntregador(@Param('id') id: string, @Body() corpo: unknown) {
     const c = objeto(corpo);
     return this.controlador.atualizarEntregador(idDoCaminho(id, 'Entregador'), texto(c, 'nome'), texto(c, 'telefone'));
@@ -100,7 +103,8 @@ export class RotasDeEntregas {
   @Delete('painel/entregadores/:id')
   @Exige('entregas')
   @HttpCode(204)
-  async tirarDaLista(@Param('id') id: string) {
-    await this.controlador.tirarEntregadorDaLista(idDoCaminho(id, 'Entregador'));
+  @Registra<{ nome: string }>(({ resposta }) => `tirou ${resposta.nome} da lista de entregadores`)
+  tirarDaLista(@Param('id') id: string) {
+    return this.controlador.tirarEntregadorDaLista(idDoCaminho(id, 'Entregador'));
   }
 }

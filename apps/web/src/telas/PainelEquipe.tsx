@@ -102,6 +102,9 @@ export function PainelEquipe() {
       <main className="painel__conteudo">
         <div className="painel__titulo">
           <h1 className="titulo-tela">Equipe</h1>
+          <a className="painel__link corpo" href="/painel/registro">
+            Registro do dia: o que cada um fez
+          </a>
         </div>
         <p className="painel__mensagem corpo" role="status" aria-live="polite" data-erro={mensagem?.erro || undefined}>
           {mensagem?.texto ?? ' '}

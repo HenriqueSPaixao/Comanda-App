@@ -39,6 +39,15 @@ export class ControladorDaCozinha {
     });
   }
 
+  /** RF-71 (01/12/2026): o balcão muda a ordem da fila; os tablets veem na hora. */
+  mover(idPedido: string, para: 'primeiro' | 'subir' | 'descer'): Promise<VisaoDaFila> {
+    return this.mudar(async (s, agora) => {
+      const fila = await s.fila();
+      if (fila.mover(idPedido, para)) await s.salvar(fila);
+      return fila.visao(agora);
+    });
+  }
+
   /** O painel configura as fases (decisão de 20/11/2026). */
   configurarFases(fases: DadosDaFase[]): Promise<VisaoDaFila> {
     return this.mudar(async (s, agora) => {

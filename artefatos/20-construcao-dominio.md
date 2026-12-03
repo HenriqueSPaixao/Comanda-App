@@ -651,7 +651,7 @@ Teste pelo navegador: "Esvaziar a cozinha" tirou 4 pedidos. Depois, 5 pedidos mi
 |---|---|
 | Fila do painel (PN-03) e retirada no balcão, que tira o pedido da faixa de prontos | Rodada 4, parte 2 |
 | Botão "Enviar ao entregador" na estação que envia | Rodada 5 |
-| Mudar a posição e o tempo de um pedido (RF-71, RF-72) | Ciclo 2 |
+| Mudar a posição e o tempo de um pedido (RF-71, RF-72) | ✅ Feito em 01/12/2026 (§28) |
 | Separar por categoria ou atribuir a um preparador (RF-91) | Fase 2 |
 | Pedidos confirmados antes desta rodada não entraram na fila (os eventos já tinham sido entregues sem a cozinha) | Só no ambiente local; não afeta produção |
 
@@ -705,7 +705,7 @@ Total: 129 testes de unidade e 18 de integração.
 | Pendência | Quando |
 |---|---|
 | "Enviar ao entregador" (PN-04) na fila e na estação que envia | ✅ Feito em 25/11 (§17) |
-| Mudar a posição e o tempo de um pedido na fila (RF-71, RF-72) | Ciclo 2 |
+| Mudar a posição e o tempo de um pedido na fila (RF-71, RF-72) | ✅ Feito em 01/12/2026 (§28) |
 | Pix manual conferido pelo balcão (RF-42) | ✅ Feito em 25/11 no lançamento manual (§16) |
 
 ## 16. Lançamento manual — UC06 (25/11/2026)
@@ -1060,7 +1060,7 @@ Total: 209 testes de unidade e 38 de integração na API, mais 37 no web e 13 de
 | Pendência | Quando |
 |---|---|
 | Console do provedor: cadastrar restaurante e o gestor dele (UC20, CP-01 e CP-02), e gerar senha nova se o único gestor esquecer | ✅ Feito em 25/11 (§20) |
-| Permissões ação por ação e o registro de quem alterou o quê (RF-74 completo) | Ciclo 2 |
+| Permissões ação por ação e o registro de quem alterou o quê (RF-74 completo) | O registro foi feito em 01/12/2026 (§29); as permissões ação por ação esperam a Forneria pedir (CO-D101) |
 | ~~Limite de tentativas de login por endereço de rede (hoje o bloqueio é por conta)~~ | ✅ 27/11/2026 (§23) |
 | Login do cliente (código por WhatsApp ou e-mail) | Depois, por decisão de 25/11/2026 |
 | ~~A aba Testes aparece para o gestor também fora do ambiente local (a API responde 404)~~ | ✅ 27/11/2026 (§23) |
@@ -1536,7 +1536,7 @@ Total: 287 testes de unidade e 53 de integração na API, mais 58 no web e 27 de
 
 Conferidos os requisitos MVP contra o código (27/11/2026), faltavam a impressão automática (RF-46), mudar ordem e tempo na fila (RF-71/72), cancelar o pedido (RF-18, UC08) e o acerto com os entregadores (RF-52). O dono do produto escolheu fazer antes do piloto só **cancelar o pedido** e o **fechamento do dia**. Decisões dele:
 - **quem cancela:** o gestor e o balcão, com o motivo obrigatório, e fica registrado quem;
-- **Pix já pago:** na hora de cancelar, o painel pergunta ao lojista o que fazer com o dinheiro: devolver (estorno automático pelo Mercado Pago; recusado, a loja devolve à mão) ou compensar o cliente (crédito, brinde, refazer), escrevendo o que foi combinado. A resposta dele foi em texto livre ("pergunta ao lojista… ele pode dar compensação… ou só enviar o estorno"); esta leitura é da construção, a confirmar se ele estranhar. No Pix pago na chave da loja, as escolhas são devolver à mão ou compensar;
+- **Pix já pago:** na hora de cancelar, o painel pergunta ao lojista o que fazer com o dinheiro: devolver (estorno automático pelo Mercado Pago; recusado, a loja devolve à mão) ou compensar o cliente (crédito, brinde, refazer), escrevendo o que foi combinado. A resposta dele foi em texto livre ("pergunta ao lojista… ele pode dar compensação… ou só enviar o estorno"); esta leitura foi confirmada pelo dono do produto em 28/11/2026. No Pix pago na chave da loja, as escolhas são devolver à mão ou compensar;
 - **o cliente não cancela pelo link:** liga para a loja, e o pedido mostra o telefone dela;
 - **acerto do entregador:** ele fica com a taxa de entrega de cada corrida e acerta o dinheiro e o cartão que recebeu.
 
@@ -1577,7 +1577,7 @@ Conferidos os requisitos MVP contra o código (27/11/2026), faltavam a impressã
 | CO-D88 | **Pix pago depois do cancelamento volta pelo estorno**, sozinho | O cliente pagou o QR antigo: o dinheiro não é da loja |
 | CO-D89 | **A Entregas passa a assinar eventos** (inbox própria) e oferece as entregas do dia pela Fachada | O pedido cancelado fecha a entrega; o fechamento precisa das baixas |
 | CO-D90 | **Relatórios num módulo à parte**, sem tabela, lendo Pedidos, Entregas e Pagamentos pelas Fachadas, na hora. A regra R8 do [artefato 18](18-arquitetura-camadas-implantacao.md) pede tabela própria alimentada por eventos: o fechamento segue o espírito dela (nenhum SQL entre schemas), mas lê sob demanda | Um dia tem poucas centenas de pedidos; a tabela por eventos fica para o dashboard (UC14), com o histórico. No módulo Pedidos daria ciclo, porque a Entregas já depende dele |
-| CO-D91 | **O acerto usa a taxa do bairro**, mesmo quando o cliente ganhou a entrega grátis | Escolha da construção: a corrida existiu, e a promoção é da loja, não do entregador. A confirmar com o dono do produto |
+| CO-D91 | **O acerto usa a taxa do bairro**, mesmo quando o cliente ganhou a entrega grátis | A corrida existiu, e a promoção é da loja, não do entregador. Escolha da construção, confirmada pelo dono do produto em 28/11/2026 |
 
 ### 27.4 Decisões técnicas
 
@@ -1609,8 +1609,298 @@ Total: 315 testes de unidade e 56 de integração na API, mais 64 no web e 32 de
 | Pendência | Quando |
 |---|---|
 | O estorno e o cancelamento de verdade no Mercado Pago só rodaram com o gateway simulado e com respostas montadas pela documentação | No servidor do piloto, com um Pix de R$ 1,00 (artefato 21 §4) |
-| Confirmar com o dono do produto a leitura da devolução (CO-D86) e o acerto pela taxa do bairro na entrega grátis (CO-D91) | Próxima conversa |
+| ~~Confirmar com o dono do produto a leitura da devolução (CO-D86) e o acerto pela taxa do bairro na entrega grátis (CO-D91)~~ | ✅ Confirmados em 28/11/2026 |
 | A compensação é um texto: não vira crédito automático no próximo pedido | Fidelidade e cupons, Fase 2 |
 | O fechamento é um relatório: não registra a conferência do caixa nem o pagamento ao entregador | Se a Forneria pedir |
-| Impressão automática (RF-46) e mudar a ordem e o tempo na fila (RF-71/72) | Fora do piloto, por decisão de 27/11/2026 |
+| Impressão automática (RF-46) e mudar a ordem e o tempo na fila (RF-71/72) | Fora do piloto, por decisão de 27/11/2026. RF-71/72 feito em 01/12/2026 (§28) |
 | O acerto usa a taxa atual do bairro | Aceito; muda pouco num dia |
+
+## 28. Terminar localmente, parte 1 — a ordem na cozinha e o tempo prometido (01/12/2026)
+
+Em 01/12/2026, o dono do produto pediu para **terminar tudo localmente antes de subir o piloto**: a construção segue sem perguntar o que tem um padrão razoável, registra cada escolha e ele corrige depois. As escolhas desta parte estão marcadas com **(a revisar)**.
+
+Primeiro item: os dois requisitos MVP da fila que tinham ficado para depois, **mudar a posição de um pedido na fila** (RF-71) e **mudar o tempo prometido** (RF-72), na mesma tela onde o balcão já cancela e envia ao entregador.
+
+### 28.1 O que roda
+
+| Tela | O que faz |
+|---|---|
+| PN-03 · Fila | No detalhe do pedido ainda na cozinha: "Na cozinha: 3º de 5" e o grupo **Ordem na cozinha**, com "Passar para o primeiro", "Subir" e "Descer" (o botão que não muda nada fica desligado). Para todo pedido que ainda pode ser cancelado: "Tempo prometido: 40 min · previsto para 21:15" e o grupo **Tempo prometido**, com "−10 min", "+10 min" e "+20 min". A mensagem confirma: "Pedido nº 12 passou para o primeiro da fila." ou "Pedido nº 12: tempo prometido agora é 50 min, previsto para 21:25." |
+| KD-01 · Cozinha | A nova ordem aparece na hora em todos os tablets, pelo tempo real que já existia (RF-73) |
+| LJ-04 · Pedido do cliente | O tempo novo aparece na hora, com a linha "A loja atualizou o tempo às 20:47." |
+
+### 28.2 Regras e testes
+
+| Regra | Onde | Teste |
+|---|---|---|
+| Só o pedido que ainda está na fila da cozinha (nem pronto, nem cancelado) muda de posição; "primeiro", "subir" e "descer" trocam as posições entre os que estão na fila, sem mexer nos prontos; no topo, "subir" não muda nada | `FilaDeProducao.mover`, `ComandaDeProducao.trocarPosicao` | `fila-de-producao.test.ts` |
+| O tempo prometido vai de 5 a 240 minutos, em minutos inteiros, e só muda enquanto o pedido pode ser cancelado (até sair para entrega); guarda quando mudou | `Pedido.alterarTempoEstimado` | `pedido.test.ts` |
+| A posição entre os que estão na cozinha e o horário previsto (a confirmação mais o tempo, no fuso da loja) | `posicaoNaCozinha`, `previstoPara` | `ordem-da-fila.test.ts` (web) |
+
+### 28.3 Escolhas da construção (a revisar)
+
+| # | Escolha | Motivo |
+|---|---|---|
+| CO-D92 | **Quem muda a ordem e o tempo: o gestor e o balcão** (a permissão `fila`, a mesma de quem vê a fila). A cozinha não muda a ordem pelo tablet **(a revisar)** | O RF-71 diz "usuário com permissão"; quem conversa com o cliente é o balcão. Se a Forneria quiser só o gestor, basta uma ação nova em `permissoes.ts` |
+| CO-D93 | **A ordem é a da cozinha** (a fila de produção), não uma fila à parte no Pedidos. O detalhe do pedido no balcão mostra a posição que a cozinha usa **(a revisar)** | Uma fila só, como na decisão de 12/11/2026 (SRS §3.2.1.2); duas ordens diferentes confundiriam o forno |
+| CO-D94 | **Ajuste do tempo por botões de −10, +10 e +20 min**, sem campo para digitar **(a revisar)** | No balcão, com a mão ocupada, um toque resolve; o limite de 5 a 240 min fica no domínio, se um dia houver campo |
+| CO-D95 | **O cliente vê o tempo novo e "A loja atualizou o tempo às …"**, sem o motivo e sem mensagem pelo WhatsApp **(a revisar)** | O aviso pelo WhatsApp depende do agente (Fase 2); a tela do pedido já atualiza sozinha |
+| CO-D96 | **Não fica registrado quem mudou** a ordem ou o tempo | O registro de quem fez o quê é o RF-74, o próximo item da lista (§28.6). Feito em §29 |
+
+### 28.4 Decisões técnicas
+
+| # | Decisão | Motivo |
+|---|---|---|
+| CO-T98 | Migração `0019`: `pedidos.pedido.tempo_alterado_em`. A posição já existia em `comanda_producao.posicao` | — |
+| CO-T99 | Rotas: `POST /api/cozinha/comandas/:idPedido/posicao` com `{para}` e `PUT /api/painel/pedidos/:id/tempo` com `{minutos}`, as duas com `@Exige('fila')` | Cada módulo muda o que é dele: a ordem é da Cozinha, o tempo prometido é do Pedido |
+
+### 28.5 Verificado
+
+- **Integração:** o balcão muda o tempo de 40 para 70 min, o link do cliente relê 70 min com o horário da mudança, e 300 min é recusado.
+- **Navegador (`fila-ordem.e2e.ts`):** o balcão passa o pedido para o primeiro, a fila da cozinha começa por ele, o tempo vai de 40 para 50 min, e o cliente, no celular, vê "A loja atualizou o tempo às …".
+
+Total: 321 testes de unidade e 57 de integração na API, mais 66 no web e 33 de navegador (2 pulados fora do horário da loja).
+
+### 28.6 O que falta terminar localmente
+
+Lista da construção, na ordem em que vai ser feita; o dono do produto pode reordenar ou cortar:
+
+| # | Item | Requisito |
+|---|---|---|
+| 1 | Registro de quem fez o quê no painel (cancelar, mudar ordem e tempo, pausar, liberar Pix, mexer no cardápio) | RF-74 · ✅ §29 |
+| 2 | Impressão automática da comanda (80 mm), pelo Chrome do balcão | RF-46 · ✅ §30 |
+| 3 | Tirar item e categoria do cardápio sem apagar o histórico dos pedidos | ✅ §31 |
+| 4 | Entregáveis da disciplina: C4 até o C3, matrizes de rastreabilidade e o documento 42010 | Artefato 04 |
+
+Fica para a subida do piloto (artefato 21): o servidor e o domínio, as credenciais de produção do Mercado Pago e os dados reais da Forneria.
+
+## 29. Terminar localmente, parte 2 — o registro de quem fez o quê (01/12/2026)
+
+Segundo item de §28.6: a metade do **RF-74** que faltava, *registrar quem alterou o quê*. Cada ação de uma pessoa da equipe no painel vira uma linha com a hora, quem (nome e papel daquele momento) e uma frase: "Ana (Balcão) cancelou o pedido nº 12: Cliente desistiu; Pix: estorno pelo app". O gestor vê o dia numa tela nova, aberta pela tela Equipe. Como em §28, as escolhas desta parte estão marcadas com **(a revisar)**.
+
+### 29.1 O que roda
+
+| Tela | O que faz |
+|---|---|
+| **PN-11 · Registro do dia** (`/painel/registro`, só o gestor) | As ações do dia, da mais nova para a mais antiga: a hora, quem e o que fez. Filtros: o **dia** (calendário) e **quem** (as pessoas que fizeram algo naquele dia). Até 2.000 linhas por dia, com aviso se passar |
+| PN-08 · Equipe | O link "Registro do dia: o que cada um fez" |
+| PN-10 · Fechamento | No celular, o título fica em cima e o campo do dia mostra a data inteira (§29.5) |
+
+O que entra no registro (38 ações):
+
+| Área | Ações |
+|---|---|
+| Pedido | cancelar (com o motivo e o destino do dinheiro), mudar o tempo prometido, liberar o Pix com valor diferente, entregar no balcão (com o valor recebido e o troco) |
+| Cozinha | passar para o primeiro, subir e descer na fila; mudar as fases |
+| Entrega | enviar ao entregador; mudar e tirar entregador da lista |
+| Loja | pausar e reabrir os pedidos; horário; pedido mínimo e preparo; telefone; bairros (cadastrar, mudar, parar e voltar a atender) |
+| Cardápio | categorias e itens (com o preço), etiquetas, promoções, combos, esgotado e disponível de novo |
+| Equipe | adicionar pessoa, gerar senha nova, tirar da equipe, gerar código de tablet, desconectar tablet |
+
+O que não entra, com o motivo escrito na própria rota (`@NaoRegistra`): a foto do item (entra quando o item é salvo), os toques da cozinha (a comanda já guarda a hora de cada fase), o canal do lançamento manual (marcado antes de o pedido existir) e as duas rotas da aba Testes (só no ambiente local).
+
+### 29.2 Regras e testes
+
+| Regra | Onde | Teste |
+|---|---|---|
+| A linha guarda quem, a ação, a frase, o pedido (quando há) e o **dia na loja**: a ação das 23h30 não cai no dia seguinte. A frase sai numa linha só, até 300 caracteres, cortada com reticências; frase vazia é recusada. O nome fica como era, mesmo que a pessoa mude depois | `novaLinha` | `registro-de-acao.test.ts` |
+| Só registra depois que a rota deu certo e com uma sessão; a rota que falhou não entra; se gravar o registro falhar, a resposta sai normalmente e o erro vai para o log | `InterceptadorDoRegistro` | `registro-de-acoes.test.ts` |
+| **Toda rota da equipe que muda algo diz se registra ou por que não**; as que mexem no dinheiro, no pedido e na equipe registram. Rota nova sem a marca derruba o teste | `@Registra`, `@NaoRegistra` | `registro-cobertura.test.ts` |
+| As peças da frase: reais, "o pedido nº 12" ou "os pedidos nº 12, 13 e 14", a hora no fuso da loja e o papel | `emReais`, `oPedido`, `osPedidos`, `horaNaLoja`, `nomeDoPapel` | `registro-de-acoes.test.ts` |
+| A hora no fuso da loja, "Ana (Balcão)", as pessoas do dia para o filtro, uma vez cada | `horaDoRegistro`, `quemFez`, `pessoasDoDia`, `doQuem` | `registro.test.ts` (web) |
+
+### 29.3 Escolhas da construção (a revisar)
+
+| # | Escolha | Motivo |
+|---|---|---|
+| CO-D97 | **Só o gestor vê o registro**, numa tela aberta pela Equipe, sem aba nova na barra **(a revisar)** | Quem confere a equipe é o gestor; a barra já está no limite da largura (§27.5) |
+| CO-D98 | **O registro só cresce:** nem a aplicação muda ou apaga uma linha (o papel do banco não tem `UPDATE` nem `DELETE`). Por enquanto, guardado sem prazo **(a revisar: prazo de guarda)** | Um registro que a própria equipe pode apagar não serve para conferir. O nome das pessoas é dado pessoal (LGPD): o prazo de guarda entra na política de privacidade da Fase 2 |
+| CO-D99 | **A frase leva o que ajuda a conferir** (o motivo do cancelamento, o combinado na compensação, o valor recebido no balcão), **nunca senha, código de tablet ou dado de pagamento** | O gestor entende o que aconteceu sem abrir o pedido |
+| CO-D100 | **Quem lançou o pedido manual não entra no registro** **(a revisar)** | O canal é marcado antes de o pedido existir; registrar ali encheria o registro de pedidos desistidos. Se a Forneria quiser, entra na confirmação do pedido lançado |
+| CO-D101 | **As permissões continuam por papel** (Gestor e Balcão, decisão de 25/11/2026); ligar e desligar ação por ação para cada pessoa fica para quando a Forneria pedir **(a revisar)** | Com duas funções na loja, os papéis bastam; o registro já mostra quem fez cada coisa |
+
+### 29.4 Decisões técnicas
+
+| # | Decisão | Motivo |
+|---|---|---|
+| CO-T100 | Porta `RegistroDeAcoes` (token `REGISTRO_DE_ACOES`), implementada pela Plataforma e chamada por um **interceptador global**. Cada rota descreve a sua frase com `@Registra(({ params, corpo, resposta }) => …)` | Regra R1 do [artefato 18](18-arquitetura-camadas-implantacao.md): nenhum módulo importa a Plataforma, e o registro não se espalha pelos controladores |
+| CO-T101 | A gravação é **fora da transação da ação** (regra R6), depois da resposta pronta; a resposta espera os milissegundos da gravação | Se o registro falhar, a ação já valeu e não é desfeita; o erro vai para o log |
+| CO-T102 | Migração `0020`: `plataforma.registro_de_acao`, com o dia na loja, índice por dia e por pedido, RLS e só `SELECT` e `INSERT` para `mod_plataforma`. `ON DELETE CASCADE` na loja serve só para apagar a loja dos testes; loja de verdade é suspensa, não apagada | — |
+| CO-T103 | Rotas que respondiam 204 sem corpo (esgotado, apagar promoção, tirar da equipe…) passam a devolver o nome ao interceptador; o HTTP continua 204, sem corpo | A frase precisa do nome, e o navegador não muda nada |
+| CO-T104 | `GET /api/painel/registro?dia=AAAA-MM-DD` com `@Exige('equipe')` | — |
+| CO-T105 | Os tipos do registro ficam em `comum/dominio`; a porta e o interceptador, em `comum/api` | O teste de fronteiras recusou o domínio da Plataforma importando de `comum/api` (§29.5) |
+
+### 29.5 Erros encontrados e os testes de regressão
+
+| Erro | Como apareceu | Teste que o reproduz | Correção |
+|---|---|---|---|
+| No celular, o título e os campos do Fechamento dividiam a linha, e o campo do dia ficava com 84 px, cortando a data ("01/12/2") | Captura de tela do registro a 390 px; o Fechamento tinha o mesmo problema desde §27 | `registro.e2e.ts`, a 390 px, no registro e no fechamento | Abaixo de 720 px, o título fica em cima e os campos ocupam a linha toda |
+| O domínio da Plataforma importava os tipos do registro de `comum/api` | O teste de fronteiras (`fronteiras.test.ts`) falhou | O próprio teste de fronteiras | Os tipos foram para `comum/dominio` (CO-T105) |
+
+### 29.6 Verificado
+
+- **Integração:** duas ações gravadas voltam no dia certo, da mais nova para a mais antiga, com o pedido; o dia anterior vem vazio; o papel do módulo tenta mudar e apagar uma linha e o banco recusa (`permission denied`); senha nova e tirar da equipe devolvem o nome.
+- **Navegador (`registro.e2e.ts`):** o gestor muda o tempo de um pedido na fila, abre a Equipe, segue o link e acha "Gestor (Gestor) mudou o tempo prometido do pedido nº … para 50 min" com a hora; filtrando por quem, a linha continua; no celular, a tela não rola de lado e o campo do dia mostra a data inteira, também no Fechamento.
+- **Suíte inteira de navegador** (cancelar, entrega, cardápio, loja, Pix e o resto) passou com o interceptador ligado.
+- **Capturas de tela** do registro a 1280 e 390 px conferidas.
+
+Total: 334 testes de unidade e 60 de integração na API, mais 68 no web e 36 de navegador (2 pulados fora do horário da loja).
+
+### 29.7 O que falta terminar localmente
+
+| # | Item | Requisito |
+|---|---|---|
+| ~~1~~ | ~~Registro de quem fez o quê~~ | ✅ RF-74, §29 |
+| ~~2~~ | ~~Impressão automática da comanda (80 mm), pelo Chrome do balcão~~ | ✅ RF-46, §30 |
+| ~~3~~ | ~~Tirar item e categoria do cardápio sem apagar o histórico dos pedidos~~ | ✅ RF-02, §31 |
+| 4 | Entregáveis da disciplina: C4 até o C3, matrizes de rastreabilidade e o documento 42010 | Artefato 04 |
+
+## 30. Terminar localmente, parte 3 — a impressão automática da comanda (01 e 02/12/2026)
+
+Segundo item de §29.7: o **RF-46**, *imprimir pedidos automaticamente*. O computador do balcão, com a tela da Fila aberta, imprime sozinho a comanda de cada pedido que entra na cozinha, numa térmica de 80 ou 58 mm, sem programa instalado: quem imprime é o próprio Chrome. Como em §28 e §29, as escolhas desta parte estão marcadas com **(a revisar)**. Os entregáveis da disciplina (item 4 de §29.7) ficam fora por agora, por decisão do dono do produto em 01/12/2026.
+
+### 30.1 O que roda
+
+| Tela | O que faz |
+|---|---|
+| PN-03 · Fila | Painel novo, fechado por padrão: **"Impressora deste computador: desligada"** ou **"imprime sozinha · 80 mm · completa"**. Aberto, mostra a caixa "Imprimir sozinho cada pedido que entra na cozinha", a **largura do papel** (80 ou 58 mm), o **formato da comanda** ("Completa" ou "Reduzida (produção)"), o botão "Imprimir teste" e a dica do atalho do Chrome. No detalhe de cada pedido que já passou da montagem, o botão **"Imprimir comanda"**, com a mensagem "Comanda do pedido nº 12 enviada para a impressora." |
+| PN-03 · Fila, no celular | A linha do título quebra: o título fica em cima, cada filtro numa linha só e o "+ Novo pedido" inteiro (§30.5) |
+
+A comanda impressa:
+
+| Formato | O que leva |
+|---|---|
+| **Completa** (balcão e entrega) | A loja, "Pedido nº 12" em letra grande, "ENTREGA" ou "RETIRADA NO BALCÃO" com o canal, a hora da confirmação e a prevista, o cliente e o telefone, o endereço com a referência e "Ponto marcado no mapa", os itens com as opções, os itens do combo e a observação sublinhada, os valores (itens, descontos, entrega e total), o pagamento ("Dinheiro · a receber · troco para R$ 200,00", "Pix · pago") e "Impressa às 20:21" |
+| **Reduzida** (produção) | O número, o tipo, os horários e os itens com as observações; sem cliente, endereço nem valores |
+
+O "Imprimir teste" sai com uma régua de números: se a linha sai inteira, a largura escolhida está certa.
+
+### 30.2 Regras e testes
+
+| Regra | Onde | Teste |
+|---|---|---|
+| Sai sozinho cada pedido que **entrou na cozinha** (Pix confirmado, dinheiro ou cartão) e ainda não saiu nesta impressora, do mais antigo para o mais novo; o que espera o Pix não sai | `pedidosParaImprimir` | `impressora.test.ts` (web) |
+| Só sai sozinho o pedido **confirmado nas últimas 2 horas**; o mais antigo, só pelo botão | `pedidosParaImprimir` | `impressora.test.ts` (web) |
+| Ao ligar, o que **já está na cozinha conta como impresso**: só saem os pedidos que entrarem dali para frente | `jaNaCozinha` | `impressora.test.ts` (web) |
+| A configuração é deste computador: desligada, 80 mm e completa por padrão; o que estiver estranho no navegador volta ao padrão. Os impressos ficam guardados dois dias | `lerImpressora`, `lerImpressos` | `impressora.test.ts` (web) |
+| A comanda completa e a reduzida, a largura da página (80 ou 58 mm), retirada e Pix pago, o telefone numa linha só; todo texto do pedido é escapado (o nome do cliente não vira HTML) | `htmlDaComanda`, `htmlDoTeste` | `comanda-impressa.test.ts` (web) |
+| Com **várias abas da Fila** abertas no mesmo computador, **só uma imprime sozinha**; fechada essa aba, a vez passa para a outra; ligar ou desligar numa aba vale nas outras | `esperarAVezDeImprimir`, `anotarImpressos` | `impressao.e2e.ts` |
+
+### 30.3 Escolhas da construção (a revisar)
+
+| # | Escolha | Motivo |
+|---|---|---|
+| CO-D102 | **Quem imprime é o Chrome do balcão**, aberto com a opção `--kiosk-printing` e a térmica como impressora padrão; sem programa instalado no computador e sem servidor de impressão **(a revisar)** | Custo zero e funciona com qualquer térmica que tenha driver no Windows. Um programa de impressão local (com várias impressoras e impressão pela rede) fica para quando a loja tiver mais de uma impressora |
+| CO-D103 | **A configuração é de cada computador** (fica no navegador) e começa **desligada** **(a revisar)** | Cada balcão tem a sua impressora; o celular do gestor e os tablets da cozinha abrem o mesmo painel e não podem imprimir |
+| CO-D104 | **Sai quando o pedido entra na cozinha**, não quando é feito **(a revisar)** | O pedido que espera o Pix pode nunca ser pago; a cozinha só começa o que está confirmado (RF-69) |
+| CO-D105 | **Ao ligar, o que já está na cozinha não sai**, e **só sai sozinho o pedido confirmado nas últimas 2 horas**; o resto, pelo botão "Imprimir comanda" **(a revisar: o prazo)** | Ligar a impressora não pode despejar a fila inteira no papel (§30.5). Com a tela da Fila fechada, o pedido não sai; reaberta dentro de 2 horas, sai |
+| CO-D106 | **Dois formatos, completa e reduzida, e duas larguras, 80 e 58 mm** **(a revisar)** | O RF-46 pede os dois formatos e as duas larguras; a completa serve ao balcão e à entrega, a reduzida à produção |
+| CO-D107 | **Sem setores de produção:** a comanda sai inteira numa impressora. O RF-47 continua atendido pelas fases da cozinha (§14) **(a revisar)** | A Forneria tem uma cozinha só. Rotear item por setor, com uma impressora por setor, entra quando uma loja tiver mais de uma praça |
+| CO-D108 | **Só a tela da Fila (PN-03) imprime sozinha**, e só uma aba por computador **(a revisar)** | É a tela que fica aberta no balcão o dia todo; os tablets da cozinha não têm impressora |
+
+### 30.4 Decisões técnicas
+
+| # | Decisão | Motivo |
+|---|---|---|
+| CO-T106 | A comanda é uma **página HTML pequena, do tamanho do papel** (`@page { size: 80mm auto; margin: 0 }`), em letra monoespaçada preta e grossa, montada por funções puras (`regras/comanda-impressa.ts`) | A térmica clareia o cinza; a página pura se testa sem navegador |
+| CO-T107 | A página vai num **quadro (iframe) fora da tela**, e o navegador imprime só ele, um de cada vez, na ordem; o quadro sai depois de 1,5 s | A tela do painel não muda, e duas comandas não se misturam |
+| CO-T108 | A configuração e os impressos ficam no **`localStorage`** (`comanda:impressora`, `comanda:impressos`); se o navegador recusar o armazenamento, a impressão continua, só que lembrando na memória da tela | Nada novo no servidor, nem migração; a configuração é da máquina, não da loja |
+| CO-T109 | **Uma aba imprime por vez**, por uma trava do navegador (Web Locks, `comanda:impressao-automatica`); os impressos são relidos e somados a cada impressão; o evento `storage` leva a configuração às outras abas | Duas abas abertas imprimiam o pedido duas vezes (§30.5). A trava só existe em endereço com HTTPS ou em `localhost`; sem ela, cada aba imprime, como antes |
+| CO-T110 | No teste de navegador, o `print` de cada quadro é trocado por uma função que guarda o texto da comanda | Não há impressora no teste; o texto é o que sairia no papel |
+
+### 30.5 Erros encontrados e os testes de regressão
+
+| Erro | Como apareceu | Teste que o reproduz | Correção |
+|---|---|---|---|
+| Ligar a impressão antes de a lista carregar fazia sair **de uma vez todos os pedidos parados na cozinha**, até de outros dias | Teste de navegador: saíram várias comandas, não uma | `impressora.test.ts` (pedido de outro dia não sai) e `impressao.e2e.ts` (só uma comanda no total) | A caixa de ligar só funciona com a lista carregada; só sai sozinho o pedido das últimas 2 horas (CO-D105) |
+| No papel de 58 mm, o **telefone ao lado do nome quebrava no meio** | Comanda renderizada nas duas larguras | `comanda-impressa.test.ts` (telefone numa linha só) | O telefone ganhou uma linha só dele, sem quebra |
+| Com **duas abas da Fila abertas**, o pedido saía **uma vez em cada aba**; desligar numa aba não desligava na outra | Revisão do código, confirmada pelo teste: saíram 2 comandas | `impressao.e2e.ts` (duas abas: sai uma vez; desligar numa desliga na outra; fechada a primeira, a outra imprime) | A trava do navegador e os impressos relidos a cada vez (CO-T109) |
+| No celular, o título da Fila dividia a linha com os filtros, e **os filtros quebravam em três linhas** ("Em / andamento / 92"), com o "+ Novo pedido" espremido | Captura de tela da Fila a 390 px | `painel-celular.e2e.ts` (cada filtro numa linha, o "+ Novo pedido" com menos de 56 px de altura, sem rolagem lateral) | Abaixo de 720 px, a linha do título de todas as telas do painel quebra, e o filtro não encolhe |
+
+### 30.6 Verificado
+
+- **Navegador (`impressao.e2e.ts`):** ligada, o pedido que entra na cozinha sai uma vez, na completa; recarregar a tela não imprime de novo, e o pedido seguinte sai; pelo botão, sai na reduzida, sem valores. Desligada, nada sai. Com duas abas, sai uma vez só; desligar numa desliga na outra; fechada a aba que imprimia, a outra assume.
+- **Comanda renderizada** nas duas larguras e nos dois formatos, conferida por captura de tela.
+- **Captura de tela** da Fila a 390 px, com os filtros e o "+ Novo pedido" inteiros.
+
+Total: 334 testes de unidade e 60 de integração na API, mais 79 no web e 40 de navegador. Na suíte inteira, dois testes do ponto de entrega estouraram o tempo porque outros testes rodavam ao mesmo tempo e a máquina ficou sem memória; rodados de novo, sozinhos, passaram.
+
+### 30.7 O que falta terminar localmente
+
+| # | Item | Requisito |
+|---|---|---|
+| ~~1~~ | ~~Registro de quem fez o quê~~ | ✅ RF-74, §29 |
+| ~~2~~ | ~~Impressão automática da comanda~~ | ✅ RF-46, §30 |
+| ~~3~~ | ~~Tirar item e categoria do cardápio sem apagar o histórico dos pedidos~~ | ✅ RF-02, §31 |
+| 4 | Entregáveis da disciplina: C4 até o C3, matrizes de rastreabilidade e o documento 42010 | Artefato 04 · fora por agora (decisão de 01/12/2026) |
+
+## 31. Terminar localmente, parte 4 — tirar item e categoria do cardápio sem apagar o histórico (02/12/2026)
+
+Terceiro item de §30.7. Até aqui, o painel criava e editava itens e categorias, mas não tirava: o "D" do CRUD do RF-02 faltava. O histórico dos pedidos nunca dependeu do item, porque a linha do pedido guarda a cópia do nome, das opções e do preço, sem chave estrangeira para o cardápio (regra R5). Por isso **tirar do cardápio não apaga**: o item e a categoria ficam guardados com a data em que saíram, somem da loja e podem voltar. Como em §28 a §30, as escolhas desta parte estão marcadas com **(a revisar)**.
+
+### 31.1 O que roda
+
+| Tela | O que faz |
+|---|---|
+| PN-02 · Item do cardápio | **"Tirar do cardápio"**, à direita, longe do "Salvar", só para item que já existe. Pede confirmação ("Ele some da loja, das promoções e dos combos. Os pedidos feitos não mudam…") e avisa: "Calabresa saiu do cardápio. Os pedidos feitos não mudam." |
+| PN-01 · Cardápio | **"Tirar a categoria do cardápio"**, ao lado de "Renomear categoria", com confirmação que conta os itens ("…com os 3 itens dela?"). Na coluna da esquerda, a seção **"Fora do cardápio"**, só quando há algo fora: as categorias (com quantos itens saíram junto) e os itens (com a categoria), do mais recente para o mais antigo, cada um com **"Pôr de volta"** |
+| LJ-01, PN-07 · Lançamento, promoções e combos | O que saiu não aparece. O pedido com o item é recusado: "Calabresa saiu do cardápio." |
+| PN-11 · Registro do dia | "tirou Calabresa do cardápio", "pôs Calabresa de volta no cardápio", e o mesmo para a categoria (RF-74) |
+| PN-01 no celular | A página não alarga mais: a tabela de itens rola de lado dentro do cartão (§31.5) |
+
+### 31.2 Regras e testes
+
+| Regra | Onde | Teste |
+|---|---|---|
+| O item tirado sai da loja e não é mais pedido, nem como 2º sabor do meio a meio; continua guardado e volta como estava, com o preço, as opções, as etiquetas e o esgotado. Tirar de novo guarda a primeira data | `Cardapio.tirarItem`, `voltarComItem`, `ItemDeCardapio.tirar`, `voltar` | `cardapio.test.ts` |
+| A categoria tirada leva os itens junto; ao voltar, voltam os que não tinham saído um a um. O item não volta enquanto a categoria dele estiver fora | `tirarCategoria`, `voltarComCategoria` | `cardapio.test.ts` |
+| Nenhum item é criado ou movido para categoria fora do cardápio; o nome dela continua ocupado, com o aviso "Já existe a categoria Bebidas, fora do cardápio: volte com ela…" | `salvarItem`, `salvarCategoria` | `cardapio.test.ts` |
+| No combo, o item tirado some do grupo e não é escolhido; grupo sem item tira o combo da loja; o combo guardado continua podendo ser salvo | `opcoesDoGrupo`, `cotarCombo`, `conferirCombo` | `combo.test.ts` |
+| Na promoção, a 2ª pizza deixa de contar o item tirado; a promoção guardada continua podendo ser salva | `itensAlcancados`, `conferirAlvo` | `promocao.test.ts` |
+| A data fica no banco, relida igual; pôr de volta apaga a data | `RepositorioDeCardapios` | `repositorio-de-cardapios.integracao.test.ts` |
+
+### 31.3 Escolhas da construção (a revisar)
+
+| # | Escolha | Motivo |
+|---|---|---|
+| CO-D109 | **Tirar do cardápio não apaga:** o item e a categoria ficam guardados com a data em que saíram e voltam com um toque. Não existe apagar de vez **(a revisar)** | O histórico já está a salvo na cópia da linha do pedido; guardar permite voltar com o item da estação (o panetone de dezembro) com a foto, as opções e as etiquetas |
+| CO-D110 | **A categoria sai com os itens dela;** ao voltar, voltam os que não tinham saído um a um **(a revisar)** | Tira a categoria inteira de uma vez, e o item tirado antes, de propósito, não volta sem querer |
+| CO-D111 | **O que saiu continua citado nas promoções e nos combos guardados, só não conta;** pondo de volta, volta a contar **(a revisar)** | Tirar um sabor não estraga a promoção nem o combo; o combo que fica sem escolha num grupo sai da loja sozinho, como com o esgotado (RF-81, regra 4) |
+| CO-D112 | **Só o gestor tira e põe de volta** (a permissão `cardapio`), com a confirmação na tela **(a revisar)** | A mesma permissão de criar e editar o cardápio |
+| CO-D113 | **A sacola que já tinha o item antes de ele sair segue até a confirmação**, como com o esgotado **(a revisar)** | A recusa vale ao pôr o item na sacola; conferir de novo na confirmação vale para os dois casos e entra quando a Forneria pedir |
+| CO-D114 | **No celular, a tabela de itens rola de lado dentro do cartão**, e a chave "Esgotado hoje" fica à direita **(a revisar: trazer o esgotado para antes das etiquetas)** | A mesma solução do Fechamento; mudar a ordem das colunas mexe também na tela do computador |
+
+### 31.4 Decisões técnicas
+
+| # | Decisão | Motivo |
+|---|---|---|
+| CO-T111 | Migração `0021`: `cardapio.categoria.tirada_em` e `cardapio.item_cardapio.tirado_em` (nulo: está no cardápio) | — |
+| CO-T112 | Rotas `PUT` e `DELETE /api/cardapio/itens/:id/fora` e `/api/cardapio/categorias/:id/fora` (204, `@Exige('cardapio')`, `@Registra`) e `GET /api/cardapio/fora` | O mesmo molde do esgotado (`PUT` e `DELETE …/esgotado`) |
+| CO-T113 | A visão do cardápio (`GET /api/cardapio`), lida pela loja e pelo painel, não leva o que saiu; o painel pede o que saiu à parte | A loja, o lançamento, as promoções e os combos deixam de mostrar sem mudar nada neles |
+| CO-T114 | A cotação recusa com `ITEM_FORA_DO_CARDAPIO` ("Calabresa saiu do cardápio."), antes de olhar o esgotado | A mensagem certa para a sacola guardada no celular do cliente |
+
+### 31.5 Erros encontrados e os testes de regressão
+
+| Erro | Como apareceu | Teste que o reproduz | Correção |
+|---|---|---|---|
+| No celular, a **tabela de itens do cardápio alargava a página para 486 px**, e a tela inteira rolava de lado | Captura de "Fora do cardápio" a 390 px; o defeito vinha de antes (o teste do celular abria o "+ Novo item", que esconde a tabela) | `cardapio.e2e.ts` ("no celular, a lista de itens não alarga a página") | A coluna do painel passa a `minmax(0, 1fr)` e a tabela rola dentro do cartão |
+| A checagem "sem rolagem lateral" de `painel-celular.e2e.ts` **nunca falhava**: no modo celular, a janela cresce junto com a página | Medindo o erro de cima | O próprio `painel-celular.e2e.ts`, que agora compara com os 390 px da tela | Erro do teste; as telas que ele mede (lançamento, Testes e Fila) não tinham o defeito |
+
+### 31.6 Verificado
+
+- **Integração:** o item e a categoria tirados voltam do banco com a data, fora da loja; postos de volta, a loja mostra os dois de novo.
+- **Navegador (`cardapio-fora.e2e.ts`):** o gestor tira um item pela tela de editar; ele some da tabela e da loja e aparece em "Fora do cardápio"; pôr o item numa sacola nova é recusado com "… saiu do cardápio."; o pedido antigo com ele continua com o nome na fila; tirar a categoria tira o outro item da loja; pondo de volta a categoria e o item, os dois voltam à tabela.
+- **Capturas de tela** do cardápio, da seção "Fora do cardápio" e da tela de editar, a 1280 e a 390 px.
+
+{TOTAIS}
+
+### 31.7 O que falta terminar localmente
+
+| # | Item | Requisito |
+|---|---|---|
+| ~~1~~ | ~~Registro de quem fez o quê~~ | ✅ RF-74, §29 |
+| ~~2~~ | ~~Impressão automática da comanda~~ | ✅ RF-46, §30 |
+| ~~3~~ | ~~Tirar item e categoria do cardápio sem apagar o histórico dos pedidos~~ | ✅ RF-02, §31 |
+| 4 | Entregáveis da disciplina: C4 até o C3, matrizes de rastreabilidade e o documento 42010 | Artefato 04 · fora por agora (decisão de 01/12/2026) |
+
+A lista de §28.6 está feita, menos o item 4. Próximo: o dono do produto revisa as escolhas marcadas **(a revisar)** de §28 a §31; depois, a subida do piloto ([21](21-implantacao-do-piloto.md)).

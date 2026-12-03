@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ErroDaApi, type VisaoDoPedido, api, reais } from '../api';
 import { avisoParaOCliente } from '../regras/cancelamento';
-import { telefone } from '../regras/formatos';
+import { horaComData, telefone } from '../regras/formatos';
 import { textoDoTempo } from '../regras/loja';
 import { mostraEstimativa, ondeEntrega, situacaoParaOCliente } from '../regras/situacao-do-pedido';
 import { acompanhar } from '../tempo-real';
@@ -113,6 +113,9 @@ export function PedidoConfirmado({ idPedido, inicial, onNovoPedido, onRefazer, t
           <h1 className="titulo-1 confirmado__numero">Pedido nº {pedido.numero}</h1>
           {pedido.tempoEstimadoMin && mostraEstimativa(pedido) ? (
             <p className="corpo">{textoDoTempo(pedido.tipo ?? 'Entrega', pedido.tempoEstimadoMin, pedido.tempoIncluiCaminho === true)}</p>
+          ) : null}
+          {pedido.tempoAlteradoEm && mostraEstimativa(pedido) ? (
+            <p className="legenda">A loja atualizou o tempo às {horaComData(pedido.tempoAlteradoEm)}.</p>
           ) : null}
         </section>
 

@@ -65,6 +65,13 @@ export interface VisaoDaPromocao extends DadosDaPromocao {
   rotulo: string;
 }
 
+/** PN-01, "Fora do cardápio" (02/12/2026): o que saiu, do mais recente para o mais antigo, para voltar. */
+export interface ForaDoCardapio {
+  /** `itens`: quantos itens saíram junto com a categoria (os que não tinham saído um a um). */
+  categorias: { id: string; nome: string; tiradaEm: string; itens: number }[];
+  itens: { id: string; nome: string; idCategoria: string; categoria: string; tiradoEm: string }[];
+}
+
 /** Preço de um sabor num tamanho, com e sem as promoções de preço que valem agora. */
 interface PrecoDoSabor {
   preco: Quantia;
@@ -154,9 +161,10 @@ export class Cardapio {
       etiquetas: [...this.etiquetas]
         .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
         .map((e) => ({ id: e.id, nome: e.nome })),
-      categorias: [...this.categorias]
+      categorias: this.categorias
+        .filter((c) => !c.foraDoCardapio)
         .sort((a, b) => a.ordemExibicao - b.ordemExibicao)
-        .map((c) => ({ ...c.visao(), itens: c.todosOsItens.map((i) => this.resumoComPromocao(i, c.id, vigentes)) })),
+        .map((c) => ({ ...c.visao(), itens: c.itensNoCardapio.map((i) => this.resumoComPromocao(i, c.id, vigentes)) })),
       combos: this.combos
         .filter((c) => c.valeEm(momento))
         .map((c) => this.comboNaLoja(c, vigentes))
@@ -184,7 +192,13 @@ export class Cardapio {
     const repetida = this.categorias.find(
       (c) => c.id !== idCategoria && mesmoTexto(c.nome, nome),
     );
-    exigir(!repetida, 'CATEGORIA_REPETIDA', `Já existe a categoria ${nome.trim()}.`);
+    exigir(
+      !repetida,
+      'CATEGORIA_REPETIDA',
+      repetida?.foraDoCardapio
+        ? `Já existe a categoria ${nome.trim()}, fora do cardápio: volte com ela em "Fora do cardápio".`
+        : `Já existe a categoria ${nome.trim()}.`,
+    );
     if (idCategoria === undefined) {
       const categoria = CategoriaDeCardapio.criar(nome, ordemExibicao);
       this.categorias.push(categoria);
@@ -222,6 +236,7 @@ export class Cardapio {
     dados: DadosDoItem,
   ): ItemDeCardapio {
     const categoria = this.categoria(idCategoria);
+    this.exigirCategoriaNoCardapio(categoria);
     const admitidas = [...new Set(dados.idsOpcoes)].map((id) => this.opcaoDoCatalogo(id));
     const origem = idItem === undefined ? undefined : this.categorias.find((c) => c.id !== categoria.id && c.buscar(idItem));
     if (!origem || idItem === undefined) return categoria.salvarItem(idItem, dados, admitidas);
@@ -229,6 +244,54 @@ export class Cardapio {
     origem.retirar(idItem);
     categoria.receber(item);
     return item;
+  }
+
+  /**
+   * 02/12/2026: o item sai do cardápio sem ser apagado. Some da loja, do lançamento manual, das
+   * promoções e dos combos; os pedidos feitos guardam a cópia do nome e do preço.
+   */
+  tirarItem(idItem: string, agora: Date): ItemDeCardapio {
+    const item = this.item(idItem);
+    item.tirar(agora);
+    return item;
+  }
+
+  voltarComItem(idItem: string): ItemDeCardapio {
+    const { item, categoria } = this.localizar(idItem);
+    this.exigirCategoriaNoCardapio(categoria);
+    item.voltar();
+    return item;
+  }
+
+  /** A categoria sai com os itens dela; ao voltar, voltam os que não tinham saído um a um. */
+  tirarCategoria(idCategoria: string, agora: Date): CategoriaDeCardapio {
+    const categoria = this.categoria(idCategoria);
+    categoria.tirar(agora);
+    return categoria;
+  }
+
+  voltarComCategoria(idCategoria: string): CategoriaDeCardapio {
+    const categoria = this.categoria(idCategoria);
+    categoria.voltar();
+    return categoria;
+  }
+
+  /** PN-01: o que saiu do cardápio, para voltar. */
+  foraDoCardapio(): ForaDoCardapio {
+    const maisNovoPrimeiro = (a: string, b: string) => b.localeCompare(a);
+    return {
+      categorias: this.categorias
+        .filter((c) => c.foraDoCardapio)
+        .map((c) => ({ id: c.id, nome: c.nome, tiradaEm: c.tiradaEm?.toISOString() ?? '', itens: c.itensNoCardapio.length }))
+        .sort((a, b) => maisNovoPrimeiro(a.tiradaEm, b.tiradaEm)),
+      itens: this.categorias
+        .flatMap((c) =>
+          c.todosOsItens
+            .filter((i) => i.foraDoCardapio)
+            .map((i) => ({ id: i.id, nome: i.nome, idCategoria: c.id, categoria: c.nome, tiradoEm: i.tiradoEm?.toISOString() ?? '' })),
+        )
+        .sort((a, b) => maisNovoPrimeiro(a.tiradoEm, b.tiradoEm)),
+    };
   }
 
   /** RF-83: a loja cria a etiqueta; o nome não se repete (sem diferenciar acento nem maiúscula). */
@@ -252,12 +315,13 @@ export class Cardapio {
   }
 
   /** Remove a etiqueta da loja e de todos os itens marcados com ela. */
-  removerEtiqueta(idEtiqueta: string): void {
+  removerEtiqueta(idEtiqueta: string): Etiqueta {
     const etiqueta = this.etiqueta(idEtiqueta);
     this.etiquetas.splice(this.etiquetas.indexOf(etiqueta), 1);
     for (const categoria of this.categorias) {
       for (const item of categoria.todosOsItens) item.tirarEtiqueta(idEtiqueta);
     }
+    return etiqueta;
   }
 
   /** Marca no item exatamente estas etiquetas (lista vazia tira todas). */
@@ -295,8 +359,10 @@ export class Cardapio {
     return promocao;
   }
 
-  removerPromocao(idPromocao: string): void {
-    this.promocoes.splice(this.promocoes.indexOf(this.promocao(idPromocao)), 1);
+  removerPromocao(idPromocao: string): Promocao {
+    const promocao = this.promocao(idPromocao);
+    this.promocoes.splice(this.promocoes.indexOf(promocao), 1);
+    return promocao;
   }
 
   /**
@@ -342,9 +408,11 @@ export class Cardapio {
   }
 
   /** Apaga o combo e tira ele das promoções de/por. */
-  removerCombo(idCombo: string): void {
-    this.combos.splice(this.combos.indexOf(this.combo(idCombo)), 1);
+  removerCombo(idCombo: string): Combo {
+    const combo = this.combo(idCombo);
+    this.combos.splice(this.combos.indexOf(combo), 1);
     for (const p of this.promocoes) p.tirarCombo(idCombo);
+    return combo;
   }
 
   /** PN-02: os combos da loja, na ordem de cadastro, dizendo quais valem agora. */
@@ -381,10 +449,11 @@ export class Cardapio {
         'ESCOLHAS_INCOMPLETAS',
         `Escolha ${grupo.quantidade === 1 ? 'o item' : `${grupo.quantidade} itens`} em ${grupo.nome}.`,
       );
-      const permitidos = this.opcoesDoGrupo(grupo);
+      const permitidos = this.opcoesDoGrupo(grupo, true);
       const permitido = (idItem: string) => {
         const achado = permitidos.find((o) => o.item.id === idItem);
         exigir(achado, 'ITEM_FORA_DO_COMBO', `Este item não faz parte de ${grupo.nome}.`);
+        this.exigirNoCardapio(achado.item, achado.categoria);
         exigir(achado.item.disponivel, 'ITEM_INDISPONIVEL', `${achado.item.nome} esgotou.`);
         return achado.item;
       };
@@ -449,6 +518,7 @@ export class Cardapio {
    */
   cotar(idItem: string, idsOpcoes: string[], idSegundoSabor?: string, agora: Date = new Date()): ItemCotado {
     const { item, categoria } = this.localizar(idItem);
+    this.exigirNoCardapio(item, categoria);
     exigir(item.disponivel, 'ITEM_INDISPONIVEL', `${item.nome} esgotou.`);
     const vigentes = this.vigentes(momentoNaLoja(agora));
 
@@ -471,6 +541,7 @@ export class Cardapio {
       exigir(idSegundoSabor !== idItem, 'SEGUNDO_SABOR_IGUAL', 'Escolha um 2º sabor diferente.');
       const outro = this.localizar(idSegundoSabor);
       segundoSabor = outro.item;
+      this.exigirNoCardapio(segundoSabor, outro.categoria);
       exigir(segundoSabor.disponivel, 'ITEM_INDISPONIVEL', `${segundoSabor.nome} esgotou.`);
       exigir(
         segundoSabor.admiteMeioAMeio,
@@ -600,11 +671,15 @@ export class Cardapio {
     return visao;
   }
 
-  /** Itens que o cliente pode escolher no grupo: das categorias e da lista, no tamanho do grupo. */
-  private opcoesDoGrupo(grupo: GrupoDoCombo): { item: ItemDeCardapio; categoria: CategoriaDeCardapio }[] {
+  /**
+   * Itens que o cliente pode escolher no grupo: das categorias e da lista, no tamanho do grupo.
+   * `comOsDeFora`: também os que saíram do cardápio (para conferir o combo salvo e dizer que saiu).
+   */
+  private opcoesDoGrupo(grupo: GrupoDoCombo, comOsDeFora = false): { item: ItemDeCardapio; categoria: CategoriaDeCardapio }[] {
     const tamanho = grupo.tamanho;
     return this.categorias.flatMap((categoria) =>
       categoria.todosOsItens
+        .filter((item) => comOsDeFora || this.noCardapio(item, categoria))
         .filter((item) => grupo.idsCategorias.includes(categoria.id) || grupo.idsItens.includes(item.id))
         .filter((item) => !tamanho || item.tamanhos().some((t) => mesmoTexto(t.nome, tamanho)))
         .map((item) => ({ item, categoria })),
@@ -616,7 +691,8 @@ export class Cardapio {
     for (const grupo of combo.grupos) {
       for (const id of grupo.idsCategorias) this.categoria(id);
       for (const id of grupo.idsItens) this.item(id);
-      const opcoes = this.opcoesDoGrupo(grupo);
+      // O que saiu do cardápio continua no combo guardado: salvar de novo não é recusado (02/12/2026).
+      const opcoes = this.opcoesDoGrupo(grupo, true);
       if (grupo.tamanho) {
         exigir(opcoes.length > 0, 'TAMANHO_INEXISTENTE', `Nenhum item de ${grupo.nome} tem o tamanho ${grupo.tamanho}.`);
       } else {
@@ -682,9 +758,28 @@ export class Cardapio {
       .reduce<Promocao | undefined>((menor, p) => (!menor || p.aPartirDe.menorQue(menor.aPartirDe) ? p : menor), undefined);
   }
 
-  /** Itens que a promoção alcança: os da lista e os das categorias escolhidas. */
-  private itensAlcancados(promocao: Promocao): ItemDeCardapio[] {
-    return this.categorias.flatMap((c) => c.todosOsItens.filter((i) => promocao.alcanca(i.id, c.id)));
+  /** Itens que a promoção alcança: os da lista e os das categorias escolhidas (`comOsDeFora`: também os que saíram). */
+  private itensAlcancados(promocao: Promocao, comOsDeFora = false): ItemDeCardapio[] {
+    return this.categorias.flatMap((c) =>
+      c.todosOsItens.filter((i) => (comOsDeFora || this.noCardapio(i, c)) && promocao.alcanca(i.id, c.id)),
+    );
+  }
+
+  private noCardapio(item: ItemDeCardapio, categoria: CategoriaDeCardapio): boolean {
+    return !item.foraDoCardapio && !categoria.foraDoCardapio;
+  }
+
+  /** O pedido com item que saiu do cardápio (a sacola guardada no celular do cliente) é recusado. */
+  private exigirNoCardapio(item: ItemDeCardapio, categoria: CategoriaDeCardapio): void {
+    exigir(this.noCardapio(item, categoria), 'ITEM_FORA_DO_CARDAPIO', `${item.nome} saiu do cardápio.`);
+  }
+
+  private exigirCategoriaNoCardapio(categoria: CategoriaDeCardapio): void {
+    exigir(
+      !categoria.foraDoCardapio,
+      'CATEGORIA_FORA_DO_CARDAPIO',
+      `A categoria ${categoria.nome} está fora do cardápio. Volte com ela antes.`,
+    );
   }
 
   /** Categorias, itens e tamanho da promoção existem no cardápio. */
@@ -698,7 +793,8 @@ export class Cardapio {
       'Promoção com tamanho não vale para combo: o tamanho já vem do combo.',
     );
     if (promocao.tipo !== 'Preco') return;
-    const itens = this.itensAlcancados(promocao);
+    // O que saiu do cardápio continua na promoção guardada: salvar de novo não é recusado (02/12/2026).
+    const itens = this.itensAlcancados(promocao, true);
     const tamanho = promocao.tamanho;
     if (tamanho) {
       exigir(

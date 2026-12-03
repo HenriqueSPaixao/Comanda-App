@@ -7,9 +7,11 @@ import { criarBanco } from './comum/infra/banco';
 import { lerConfiguracao } from './comum/infra/configuracao';
 import { executarNoTenant } from './comum/infra/contexto-do-tenant';
 import { ControladorDeAcesso } from './modulos/plataforma/aplicacao/controlador-de-acesso';
+import { ControladorDoRegistro } from './modulos/plataforma/aplicacao/controlador-do-registro';
 import { Tenant } from './modulos/plataforma/dominio/tenant';
 import { type BancoDeAcesso, RepositorioDeAcesso } from './modulos/plataforma/infra/repositorio-de-acesso';
 import { type BancoDaPlataforma, RepositorioDeTenants } from './modulos/plataforma/infra/repositorio-de-tenants';
+import { type BancoDoRegistro, RepositorioDoRegistro } from './modulos/plataforma/infra/repositorio-do-registro';
 
 // Rodada 6 (login) no PostgreSQL do docker compose: equipe com e-mail e senha, sessões no
 // servidor e o tablet da cozinha conectado por código.
@@ -18,6 +20,7 @@ const config = lerConfiguracao({ BANCO_HOST: 'localhost', BANCO_PORTA: '5433', .
 const bancoPlataforma = criarBanco<BancoDaPlataforma>(config, 'mod_plataforma');
 const bancoAcesso = criarBanco<BancoDeAcesso>(config, 'mod_plataforma');
 const acesso = new ControladorDeAcesso(new RepositorioDeAcesso(bancoAcesso));
+const bancoRegistro = criarBanco<BancoDoRegistro>(config, 'mod_plataforma');
 
 /** O documento é único na plataforma: cada execução sorteia um CPF válido. */
 function cpfSorteado(): string {
@@ -55,7 +58,7 @@ async function apagar(db: Kysely<never>): Promise<void> {
 
 afterAll(async () => {
   await apagar(bancoPlataforma as never);
-  await Promise.all([bancoPlataforma.destroy(), bancoAcesso.destroy()]);
+  await Promise.all([bancoPlataforma.destroy(), bancoAcesso.destroy(), bancoRegistro.destroy()]);
 });
 
 describe('Login da equipe (rodada 6)', () => {
@@ -136,5 +139,44 @@ describe('Tablet da cozinha conectado por código (rodada 6)', () => {
       await acesso.desconectarTablet(forno?.id ?? '');
       expect(await acesso.verificar(tablet.token)).toBeUndefined();
       expect((await acesso.tablets()).some((t) => t.id === forno?.id && t.conectado)).toBe(false);
+    }));
+});
+
+describe('Registro de quem fez o quê (RF-74, 01/12/2026)', () => {
+  const ANA = { tipo: 'Pessoa' as const, id: novoId(), nome: 'Ana', papel: 'Balcao' as const };
+
+  it('grava as ações e mostra o dia da mais nova para a mais antiga, com o pedido', () =>
+    noTenant(async () => {
+      let agora = new Date('2026-12-01T23:00:00.000Z');
+      const registro = new ControladorDoRegistro(new RepositorioDoRegistro(bancoRegistro), () => agora);
+      const idPedido = novoId();
+      await registro.registrar({ quem: ANA, acao: 'loja.pausar', texto: 'pausou os pedidos por 30 min, até 20:30' });
+      agora = new Date('2026-12-01T23:05:00.000Z');
+      await registro.registrar({ quem: ANA, acao: 'pedido.cancelar', texto: 'cancelou o pedido nº 12: Cliente desistiu', alvo: { tipo: 'Pedido', id: idPedido } });
+      const dia = await registro.doDia('2026-12-01');
+      expect(dia.cortado).toBe(false);
+      expect(dia.linhas).toEqual([
+        { em: '2026-12-01T23:05:00.000Z', quem: ANA, acao: 'pedido.cancelar', texto: 'cancelou o pedido nº 12: Cliente desistiu', alvo: { tipo: 'Pedido', id: idPedido } },
+        { em: '2026-12-01T23:00:00.000Z', quem: ANA, acao: 'loja.pausar', texto: 'pausou os pedidos por 30 min, até 20:30' },
+      ]);
+      expect((await registro.doDia('2026-11-30')).linhas).toEqual([]);
+    }));
+
+  it('o registro só cresce: o papel do módulo não muda nem apaga uma linha', () =>
+    noTenant(async () => {
+      const comoModulo = (consulta: ReturnType<typeof sql>) =>
+        bancoRegistro.transaction().execute(async (trx) => {
+          await sql`select set_config('app.tenant_id', ${tenant.id}, true)`.execute(trx);
+          await consulta.execute(trx);
+        });
+      await expect(comoModulo(sql`update plataforma.registro_de_acao set texto = 'nada' where tenant_id = ${tenant.id}`)).rejects.toThrow(/permission denied/);
+      await expect(comoModulo(sql`delete from plataforma.registro_de_acao where tenant_id = ${tenant.id}`)).rejects.toThrow(/permission denied/);
+    }));
+
+  it('senha nova e tirar da equipe devolvem o nome, para a frase do registro', () =>
+    noTenant(async () => {
+      const { pessoa } = await acesso.adicionarPessoa('Dora', `dora-${sufixo}@teste.com`, 'Balcao');
+      expect(await acesso.gerarSenha(pessoa.id)).toMatchObject({ nome: 'Dora', senhaTemporaria: expect.any(String) });
+      expect(await acesso.desativarPessoa(pessoa.id)).toEqual({ nome: 'Dora' });
     }));
 });

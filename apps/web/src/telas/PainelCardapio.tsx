@@ -1,5 +1,5 @@
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
-import { ErroDaApi, type Etiqueta, type ItemDoCardapio, type VisaoDoCardapio, api, tamanhosDe } from '../api';
+import { ErroDaApi, type Etiqueta, type ForaDoCardapio, type ItemDoCardapio, type VisaoDoCardapio, api, tamanhosDe } from '../api';
 import type { OpcaoDoCatalogo } from '../regras/item-do-cardapio';
 import { BarraDoPainel } from './BarraDoPainel';
 import { EditarItem } from './EditarItem';
@@ -29,13 +29,16 @@ export function PainelCardapio() {
   const [editandoItem, setEditandoItem] = useState<{ item?: ItemDoCardapio; idCategoria: string }>();
   const [novaCategoria, setNovaCategoria] = useState('');
   const [editandoCategoria, setEditandoCategoria] = useState<{ id: string; nome: string; posicao: string }>();
+  /** 02/12/2026: o que saiu do cardápio, para pôr de volta. */
+  const [fora, setFora] = useState<ForaDoCardapio>();
 
   const carregar = useCallback(async () => {
     try {
-      const [loja, visao, opcoes] = await Promise.all([api.loja(), api.cardapio(), api.opcoesDoCatalogo()]);
+      const [loja, visao, opcoes, saiu] = await Promise.all([api.loja(), api.cardapio(), api.opcoesDoCatalogo(), api.foraDoCardapio()]);
       setNomeDaLoja(loja.nome);
       setCardapio(visao);
       setCatalogo(opcoes);
+      setFora(saiu);
       document.title = `Cardápio · ${loja.nome} · Comanda`;
     } catch (e) {
       setMensagem({ texto: e instanceof ErroDaApi ? e.message : 'Não foi possível carregar o cardápio.', erro: true });
@@ -169,6 +172,33 @@ export function PainelCardapio() {
     }
   }
 
+  /** A categoria sai com os itens dela; os pedidos feitos não mudam (02/12/2026). */
+  async function tirarCategoria(categoria: { id: string; nome: string; itens: unknown[] }) {
+    const n = categoria.itens.length;
+    const comOsItens = n === 0 ? '' : n === 1 ? ', com o item dela' : `, com os ${n} itens dela`;
+    const aviso = `Tirar a categoria ${categoria.nome} do cardápio${comOsItens}? Ela some da loja; os pedidos feitos não mudam, e dá para pôr de volta em "Fora do cardápio".`;
+    if (!window.confirm(aviso)) return;
+    try {
+      await api.tirarCategoria(categoria.id);
+      const contados = n === 0 ? '' : n === 1 ? ', com 1 item' : `, com ${n} itens`;
+      setMensagem({ texto: `A categoria ${categoria.nome} saiu do cardápio${contados}.`, erro: false });
+      setIdCategoria(undefined);
+      await carregar();
+    } catch (e) {
+      setMensagem({ texto: erroDe(e), erro: true });
+    }
+  }
+
+  async function porDeVolta(acao: () => Promise<unknown>, texto: string) {
+    try {
+      await acao();
+      setMensagem({ texto, erro: false });
+      await carregar();
+    } catch (e) {
+      setMensagem({ texto: erroDe(e), erro: true });
+    }
+  }
+
   const etiquetas = cardapio?.etiquetas ?? [];
   const itensCom = (idEtiqueta: string) =>
     (cardapio?.categorias ?? []).reduce((total, c) => total + c.itens.filter((i) => i.etiquetas.includes(idEtiqueta)).length, 0);
@@ -291,6 +321,49 @@ export function PainelCardapio() {
                 </P.Botao>
               </form>
             </section>
+
+            {fora && (fora.categorias.length > 0 || fora.itens.length > 0) ? (
+              <section className="painel__etiquetas" aria-labelledby="titulo-fora">
+                <h2 id="titulo-fora" className="rotulo">
+                  Fora do cardápio
+                </h2>
+                <p className="legenda texto-suave">Guardados, sem aparecer na loja. Os pedidos feitos com eles não mudam.</p>
+                <ul>
+                  {fora.categorias.map((c) => (
+                    <li key={c.id} className="painel__etiqueta">
+                      <span className="corpo">
+                        {c.nome}
+                        <span className="legenda texto-suave"> · categoria{c.itens > 0 ? `, ${c.itens} ${c.itens === 1 ? 'item' : 'itens'}` : ''}</span>
+                      </span>
+                      <button
+                        type="button"
+                        className="painel__link legenda"
+                        aria-label={`Pôr de volta a categoria ${c.nome}`}
+                        onClick={() => void porDeVolta(() => api.voltarComCategoria(c.id), `A categoria ${c.nome} voltou ao cardápio.`)}
+                      >
+                        Pôr de volta
+                      </button>
+                    </li>
+                  ))}
+                  {fora.itens.map((i) => (
+                    <li key={i.id} className="painel__etiqueta">
+                      <span className="corpo">
+                        {i.nome}
+                        <span className="legenda texto-suave"> · {i.categoria}</span>
+                      </span>
+                      <button
+                        type="button"
+                        className="painel__link legenda"
+                        aria-label={`Pôr de volta ${i.nome}`}
+                        onClick={() => void porDeVolta(() => api.voltarComItem(i.id), `${i.nome} voltou ao cardápio.`)}
+                      >
+                        Pôr de volta
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
             </div>
 
             {editandoItem ? (
@@ -350,6 +423,9 @@ export function PainelCardapio() {
                         onClick={() => setEditandoCategoria({ id: selecionada.id, nome: selecionada.nome, posicao: String(selecionada.ordemExibicao) })}
                       >
                         Renomear categoria
+                      </button>
+                      <button type="button" className="painel__link legenda" onClick={() => void tirarCategoria(selecionada)}>
+                        Tirar a categoria do cardápio
                       </button>
                       <P.Botao type="button" onClick={() => setEditandoItem({ idCategoria: selecionada.id })}>
                         + Novo item

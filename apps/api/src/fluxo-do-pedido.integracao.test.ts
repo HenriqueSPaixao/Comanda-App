@@ -264,6 +264,20 @@ describe('Cancelar pedido (UC08, 27/11/2026)', () => {
     }));
 });
 
+describe('Tempo prometido (RF-72, 01/12/2026)', () => {
+  it('o balcão muda o tempo do pedido em andamento, e o cliente vê quando a loja mudou', () =>
+    noTenant(async () => {
+      const id = await montarPedido('Dinheiro');
+      expect((await controlador.confirmarPedido(id)).tempoEstimadoMin).toBe(40);
+      const v = await controlador.alterarTempo(id, 70);
+      expect(v.tempoEstimadoMin).toBe(70);
+      expect(v.tempoAlteradoEm).toEqual(expect.any(String));
+      const relido = await controlador.consultarPeloLink(id);
+      expect(relido).toMatchObject({ tempoEstimadoMin: 70, tempoAlteradoEm: v.tempoAlteradoEm });
+      await expect(controlador.alterarTempo(id, 300)).rejects.toThrow(/5 a 240/);
+    }));
+});
+
 describe('Mensagens com falha no console (27/11/2026)', () => {
   it('a que esgotou as 10 tentativas aparece com o último erro; "tentar de novo" volta a distribuir', async () => {
     const id = novoId();

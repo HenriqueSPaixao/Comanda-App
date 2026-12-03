@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { type ComandaNaFila, type DevolucaoDoPagamento, type EntregaNoPainel, ErroDaApi, type FilaDaCozinha, type VisaoDoPedido, api } from '../api';
 import { destinoDoDinheiro, MOTIVOS_RAPIDOS, NOMES_DAS_DEVOLUCOES, textoDoCancelamento } from '../regras/cancelamento';
+import { posicaoNaCozinha, previstoPara } from '../regras/ordem-da-fila';
+import { anotarImpressos, esperarAVezDeImprimir, guardarImpressora, imprimir, impressoraDesteComputador, impressosDesteComputador } from '../impressao';
+import { htmlDaComanda, htmlDoTeste } from '../regras/comanda-impressa';
+import { CHAVE_DA_IMPRESSORA, type Impressora, jaNaCozinha, pedidosParaImprimir } from '../regras/impressora';
 import { entregaNaFila, podeEnviar } from '../regras/entrega';
 import { horaComData as hora, telefone, tempoDesde } from '../regras/formatos';
 import { descreverPonto, linkParaVer } from '../regras/ponto';
@@ -77,6 +81,9 @@ export function PainelFila() {
   const [gestor, setGestor] = useState(false);
   /** UC08: o formulário de cancelar aberto no detalhe (27/11/2026). */
   const [cancelando, setCancelando] = useState<{ motivo: string; devolucao?: DevolucaoDoPagamento; compensacao: string }>();
+  /** RF-46 (01/12/2026): a impressora deste computador; com várias abas da Fila, só uma imprime sozinha. */
+  const [impressora, setImpressora] = useState<Impressora>(() => impressoraDesteComputador());
+  const [vezDeImprimir, setVezDeImprimir] = useState(false);
 
   const carregar = useCallback(async () => {
     try {
@@ -91,10 +98,14 @@ export function PainelFila() {
   }, []);
 
   useEffect(() => {
-    void api.loja().then((l) => {
-      setNomeDaLoja(l.nome);
-      document.title = `Fila · ${l.nome} · Comanda`;
-    });
+    void api
+      .loja()
+      .then((l) => {
+        setNomeDaLoja(l.nome);
+        document.title = `Fila · ${l.nome} · Comanda`;
+      })
+      // Sem o nome da loja, a comanda sai sem ele, mas sai.
+      .catch(() => setNomeDaLoja(''));
     void api.sessao().then((s) => setGestor(s.quem.papel === 'Gestor')).catch(() => undefined);
     void carregar();
     const parar = acompanhar({ fila: true }, () => void carregar());
@@ -195,6 +206,71 @@ export function PainelFila() {
   // O formulário de cancelar fecha quando a pessoa escolhe outro pedido.
   useEffect(() => setCancelando(undefined), [escolhido?.id]);
 
+  /** RF-46: manda a comanda para a impressora e anota que saiu (sozinha, não sai de novo). */
+  const imprimirComanda = useCallback(
+    (p: VisaoDoPedido) => {
+      const agora = new Date();
+      anotarImpressos([p.id], agora);
+      void imprimir(htmlDaComanda(p, { loja: nomeDaLoja ?? '', largura: impressora.largura, formato: impressora.formato, impressoEm: agora }));
+    },
+    [nomeDaLoja, impressora.largura, impressora.formato],
+  );
+
+  // RF-46: a vez de imprimir sozinha (uma aba por computador) e a configuração mudada em outra aba.
+  useEffect(() => esperarAVezDeImprimir(() => setVezDeImprimir(true)), []);
+  useEffect(() => {
+    const mudouEmOutraAba = (e: StorageEvent) => {
+      if (e.key === CHAVE_DA_IMPRESSORA) setImpressora(impressoraDesteComputador());
+    };
+    window.addEventListener('storage', mudouEmOutraAba);
+    return () => window.removeEventListener('storage', mudouEmOutraAba);
+  }, []);
+
+  // RF-46: com a impressão ligada, cada pedido que entra na cozinha sai na impressora, uma vez só.
+  useEffect(() => {
+    if (!vezDeImprimir || !impressora.ligada || !pedidos || nomeDaLoja === undefined) return;
+    for (const p of pedidosParaImprimir(pedidos, impressosDesteComputador(), new Date())) imprimirComanda(p);
+  }, [vezDeImprimir, pedidos, impressora.ligada, nomeDaLoja, imprimirComanda]);
+
+  function mudarImpressora(nova: Impressora) {
+    if (nova.ligada && !impressora.ligada) {
+      // Ao ligar, o que já está na cozinha não sai: só os pedidos que entrarem daqui para frente.
+      anotarImpressos(jaNaCozinha(pedidos ?? []));
+    }
+    setImpressora(nova);
+    guardarImpressora(nova);
+  }
+
+  /** RF-71: muda a ordem na cozinha; os tablets veem na hora. */
+  async function mover(para: 'primeiro' | 'subir' | 'descer') {
+    if (!escolhido) return;
+    setEnviando(true);
+    try {
+      setFila(await api.moverNaFila(escolhido.id, para));
+      setMensagem({ texto: `Pedido nº ${escolhido.numero} ${para === 'primeiro' ? 'passou para o primeiro da fila' : para === 'subir' ? 'subiu na fila' : 'desceu na fila'}.`, erro: false });
+    } catch (e) {
+      setMensagem({ texto: e instanceof ErroDaApi ? e.message : 'Não foi possível mudar a ordem.', erro: true });
+      await carregar();
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  /** RF-72: muda o tempo prometido; o cliente vê na hora. */
+  async function mudarTempo(minutos: number) {
+    if (!escolhido) return;
+    setEnviando(true);
+    try {
+      const v = await api.alterarTempo(escolhido.id, minutos);
+      setMensagem({ texto: `Pedido nº ${v.numero}: tempo prometido agora é ${minutos} min${previstoPara(v) ? `, previsto para ${previstoPara(v)}` : ''}.`, erro: false });
+      await carregar();
+    } catch (e) {
+      setMensagem({ texto: e instanceof ErroDaApi ? e.message : 'Não foi possível mudar o tempo.', erro: true });
+    } finally {
+      setEnviando(false);
+    }
+  }
+
   async function cancelar() {
     if (!escolhido || !cancelando) return;
     setEnviando(true);
@@ -257,6 +333,58 @@ export function PainelFila() {
         <p className="painel__mensagem corpo" role="status" aria-live="polite" data-erro={mensagem?.erro || undefined}>
           {mensagem?.texto ?? ' '}
         </p>
+
+        <details className="fila__impressora">
+          <summary className="legenda">
+            Impressora deste computador:{' '}
+            {impressora.ligada ? `imprime sozinha · ${impressora.largura} mm · ${impressora.formato}` : 'desligada'}
+          </summary>
+          <div className="fila__impressora-campos">
+            <label className="fila__impressora-ligar corpo">
+              {/* Só depois de a lista carregar: ao ligar, o que já está na cozinha conta como impresso (erro de 01/12/2026). */}
+              <input
+                type="checkbox"
+                checked={impressora.ligada}
+                disabled={!pedidos}
+                onChange={(e) => mudarImpressora({ ...impressora, ligada: e.target.checked })}
+              />
+              Imprimir sozinho cada pedido que entra na cozinha
+            </label>
+            <div className="promo-form__marcas" role="group" aria-label="Largura do papel">
+              {([80, 58] as const).map((l) => (
+                <button
+                  key={l}
+                  type="button"
+                  className="painel__marca-etiqueta legenda"
+                  aria-pressed={impressora.largura === l}
+                  onClick={() => mudarImpressora({ ...impressora, largura: l })}
+                >
+                  {l} mm
+                </button>
+              ))}
+            </div>
+            <div className="promo-form__marcas" role="group" aria-label="Formato da comanda">
+              {(['completa', 'reduzida'] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  className="painel__marca-etiqueta legenda"
+                  aria-pressed={impressora.formato === f}
+                  onClick={() => mudarImpressora({ ...impressora, formato: f })}
+                >
+                  {f === 'completa' ? 'Completa' : 'Reduzida (produção)'}
+                </button>
+              ))}
+            </div>
+            <button type="button" className="painel__link legenda" onClick={() => void imprimir(htmlDoTeste(nomeDaLoja ?? '', impressora.largura, new Date()))}>
+              Imprimir teste
+            </button>
+            <p className="legenda texto-suave">
+              Completa: cliente, endereço, valores e pagamento. Reduzida: só o que a cozinha precisa. Para sair direto, sem a janela de
+              impressão, abra o painel pelo atalho do Chrome com a opção --kiosk-printing e deixe a térmica como impressora padrão.
+            </p>
+          </div>
+        </details>
 
         {!pedidos ? (
           <p className="corpo">Carregando…</p>
@@ -380,6 +508,66 @@ export function PainelFila() {
                     <dd className="nome-item">{emReais(escolhido.totalCentavos)}</dd>
                   </div>
                 </dl>
+
+                {escolhido.status !== 'EmMontagem' ? (
+                  <div className="fila__acao">
+                    <button
+                      type="button"
+                      className="painel__link legenda"
+                      onClick={() => {
+                        imprimirComanda(escolhido);
+                        setMensagem({ texto: `Comanda do pedido nº ${escolhido.numero} enviada para a impressora.`, erro: false });
+                      }}
+                    >
+                      Imprimir comanda
+                    </button>
+                  </div>
+                ) : null}
+
+                {escolhido.cancelavel && escolhido.tempoEstimadoMin !== undefined ? (
+                  <div className="fila__acao fila__ordem">
+                    {(() => {
+                      const lugar = posicaoNaCozinha(fila, escolhido.id);
+                      return lugar ? (
+                        <>
+                          <p className="corpo">
+                            Na cozinha: {lugar.posicao}º de {lugar.total}
+                          </p>
+                          <div className="promo-form__marcas" role="group" aria-label="Ordem na cozinha">
+                            <button type="button" className="painel__marca-etiqueta legenda" disabled={enviando || lugar.posicao === 1} onClick={() => void mover('primeiro')}>
+                              Passar para o primeiro
+                            </button>
+                            <button type="button" className="painel__marca-etiqueta legenda" disabled={enviando || lugar.posicao === 1} onClick={() => void mover('subir')}>
+                              Subir
+                            </button>
+                            <button type="button" className="painel__marca-etiqueta legenda" disabled={enviando || lugar.posicao === lugar.total} onClick={() => void mover('descer')}>
+                              Descer
+                            </button>
+                          </div>
+                        </>
+                      ) : null;
+                    })()}
+                    <p className="corpo">
+                      Tempo prometido: {escolhido.tempoEstimadoMin} min{previstoPara(escolhido) ? ` · previsto para ${previstoPara(escolhido)}` : ''}
+                    </p>
+                    <div className="promo-form__marcas" role="group" aria-label="Tempo prometido">
+                      {[-10, 10, 20].map((d) => {
+                        const novo = (escolhido.tempoEstimadoMin ?? 0) + d;
+                        return (
+                          <button
+                            key={d}
+                            type="button"
+                            className="painel__marca-etiqueta legenda"
+                            disabled={enviando || novo < 5 || novo > 240}
+                            onClick={() => void mudarTempo(novo)}
+                          >
+                            {d > 0 ? `+${d} min` : `−${-d} min`}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : null}
 
                 {escolhido.status === 'Cancelado' ? (
                   <div className="fila__acao">

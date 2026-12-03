@@ -67,6 +67,21 @@ export function EditarItem({ item, idCategoria, categorias, catalogo, aoSalvar, 
     }
   }
 
+  /** 02/12/2026: sai da loja sem ser apagado; os pedidos feitos guardam a cópia, e dá para pôr de volta. */
+  async function tirarDoCardapio() {
+    if (!item) return;
+    const aviso = `Tirar ${item.nome} do cardápio? Ele some da loja, das promoções e dos combos. Os pedidos feitos não mudam, e dá para pôr de volta em "Fora do cardápio".`;
+    if (!window.confirm(aviso)) return;
+    setSalvando(true);
+    try {
+      await api.tirarItem(item.id);
+      aoSalvar(`${item.nome} saiu do cardápio. Os pedidos feitos não mudam.`);
+    } catch (e) {
+      setErro({ texto: e instanceof ErroDaApi ? e.message : 'Não foi possível tirar o item do cardápio.' });
+      setSalvando(false);
+    }
+  }
+
   async function salvar(evento: FormEvent) {
     evento.preventDefault();
     const r = paraOServidor(f, catalogo);
@@ -195,6 +210,13 @@ export function EditarItem({ item, idCategoria, categorias, catalogo, aoSalvar, 
         <P.Botao type="button" variante="fantasma" onClick={aoCancelar}>
           Cancelar
         </P.Botao>
+        {item ? (
+          <span className="item-form__tirar">
+            <P.Botao type="button" variante="fantasma" disabled={salvando} onClick={() => void tirarDoCardapio()}>
+              Tirar do cardápio
+            </P.Botao>
+          </span>
+        ) : null}
       </div>
     </form>
   );

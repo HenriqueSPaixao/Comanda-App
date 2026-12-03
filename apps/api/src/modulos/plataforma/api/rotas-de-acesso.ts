@@ -3,6 +3,7 @@ import type { Request, Response } from 'express';
 import { COOKIE_DA_SESSAO, lerCookie, mesmaOrigem } from '../../../comum/api/acesso';
 import { idDoCaminho, objeto, texto, textoOpcional, umDe } from '../../../comum/api/entrada';
 import { Exige } from '../../../comum/api/guarda-de-acesso';
+import { Registra, nomeDoPapel } from '../../../comum/api/registro-de-acoes';
 import { LimitePorEndereco } from '../../../comum/api/limite-por-endereco';
 import { CONFIGURACAO, type Configuracao } from '../../../comum/infra/configuracao';
 import { ControladorDeAcesso } from '../aplicacao/controlador-de-acesso';
@@ -91,6 +92,7 @@ export class RotasDeAcesso {
   /** A senha temporária sai uma única vez, para o gestor passar à pessoa. */
   @Post('painel/equipe')
   @Exige('equipe')
+  @Registra<{ pessoa: { nome: string; papel: string } }>(({ resposta }) => `adicionou ${resposta.pessoa.nome} à equipe, como ${nomeDoPapel(resposta.pessoa.papel)}`)
   adicionar(@Body() corpo: unknown) {
     const c = objeto(corpo);
     return this.controlador.adicionarPessoa(texto(c, 'nome'), texto(c, 'email'), umDe(c, 'papel', ['Gestor', 'Balcao'] as const));
@@ -99,6 +101,7 @@ export class RotasDeAcesso {
   @Post('painel/equipe/:id/senha')
   @Exige('equipe')
   @HttpCode(200)
+  @Registra<{ nome: string }>(({ resposta }) => `gerou uma senha nova para ${resposta.nome}`)
   gerarSenha(@Param('id') id: string) {
     return this.controlador.gerarSenha(idDoCaminho(id, 'Pessoa'));
   }
@@ -106,8 +109,9 @@ export class RotasDeAcesso {
   @Delete('painel/equipe/:id')
   @Exige('equipe')
   @HttpCode(204)
-  async desativar(@Param('id') id: string) {
-    await this.controlador.desativarPessoa(idDoCaminho(id, 'Pessoa'));
+  @Registra<{ nome: string }>(({ resposta }) => `tirou ${resposta.nome} da equipe`)
+  desativar(@Param('id') id: string) {
+    return this.controlador.desativarPessoa(idDoCaminho(id, 'Pessoa'));
   }
 
   // ---- Tablets da cozinha ----------------------------------------------------------
@@ -116,6 +120,7 @@ export class RotasDeAcesso {
   @Post('painel/tablets/codigo')
   @Exige('equipe')
   @HttpCode(200)
+  @Registra(() => 'gerou um código para conectar um tablet')
   gerarCodigo() {
     return this.controlador.gerarCodigoDeTablet();
   }
@@ -129,8 +134,9 @@ export class RotasDeAcesso {
   @Delete('painel/tablets/:id')
   @Exige('equipe')
   @HttpCode(204)
-  async desconectar(@Param('id') id: string) {
-    await this.controlador.desconectarTablet(idDoCaminho(id, 'Tablet'));
+  @Registra<{ nome: string }>(({ resposta }) => `desconectou o tablet ${resposta.nome}`)
+  desconectar(@Param('id') id: string) {
+    return this.controlador.desconectarTablet(idDoCaminho(id, 'Tablet'));
   }
 
   /** KD-01, primeiro uso: o tablet digita o código e fica conectado à cozinha. */

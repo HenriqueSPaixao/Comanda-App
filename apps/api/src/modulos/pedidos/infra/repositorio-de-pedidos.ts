@@ -116,6 +116,7 @@ interface TabelaPedido {
   cancelado_compensacao: string | null;
   pix_divergente_valor: string | null;
   pix_divergente_em: Date | null;
+  tempo_alterado_em: Date | null;
   versao: number;
 }
 interface TabelaLinha {
@@ -441,6 +442,7 @@ export class RepositorioDePedidos {
             },
           }
         : {}),
+      ...(p.tempo_alterado_em ? { tempoAlteradoEm: p.tempo_alterado_em } : {}),
       ...(p.pix_divergente_valor !== null && p.pix_divergente_em
         ? { pixDivergente: { valorPago: quantiaDoBanco(p.pix_divergente_valor), em: p.pix_divergente_em } }
         : {}),
@@ -565,6 +567,7 @@ export class RepositorioDePedidos {
       cancelado_compensacao: e.cancelamento?.compensacao ?? null,
       pix_divergente_valor: e.pixDivergente ? quantiaParaBanco(e.pixDivergente.valorPago) : null,
       pix_divergente_em: e.pixDivergente?.em ?? null,
+      tempo_alterado_em: e.tempoAlteradoEm ?? null,
     };
 
     const versao = this.versoesDePedido.get(pedido);

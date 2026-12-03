@@ -11,11 +11,12 @@ import {
 } from '../../../comum/api/entrada';
 import type { EscolhaNoCombo, PontoNoMapa } from '@comanda/contratos';
 import { Exige, type RequisicaoComQuem } from '../../../comum/api/guarda-de-acesso';
+import { NaoRegistra, Registra, doPedido, emReais, oPedido } from '../../../comum/api/registro-de-acoes';
 import { ErroDeEntrada } from '../../../comum/infra/erros';
 import { CANAIS_DO_PEDIDO } from '../dominio/pedido';
 import { booleanoOpcional } from '../../../comum/api/entrada';
 import type { DadosDoEndereco } from '../dominio/endereco-de-entrega';
-import { ControladorDePedidos } from '../aplicacao/controlador-de-pedidos';
+import { ControladorDePedidos, type VisaoDoPedido } from '../aplicacao/controlador-de-pedidos';
 import { tenantAtual } from '../../../comum/infra/contexto-do-tenant';
 import { APPS_INSTALAVEIS, type AppInstalavel, manifestoDoApp } from './manifesto';
 
@@ -109,6 +110,7 @@ export class RotasDePedidos {
   @Post('painel/pedidos/:id/cancelamento')
   @Exige('pedido.cancelar')
   @HttpCode(200)
+  @Registra<VisaoDoPedido>(({ corpo, resposta }) => ({ texto: cancelamentoNoRegistro(resposta.numero, corpo), alvo: doPedido(resposta.id) }))
   cancelar(@Param('id') id: string, @Body() corpo: unknown, @Req() req: RequisicaoComQuem) {
     const quem = req.quem;
     if (!quem) throw new ErroDeEntrada('sessao', 'Entre de novo para cancelar o pedido.');
@@ -122,14 +124,29 @@ export class RotasDePedidos {
     );
   }
 
+  /** PN-03, RF-72 (01/12/2026): o gestor ou o balcão muda o tempo prometido ao cliente. */
+  @Put('painel/pedidos/:id/tempo')
+  @Exige('fila')
+  @Registra<VisaoDoPedido>(({ resposta: r }) => ({
+    texto: `mudou o tempo prometido ${r.numero ? `do pedido nº ${r.numero}` : 'de um pedido'} para ${r.tempoEstimadoMin} min`,
+    alvo: doPedido(r.id),
+  }))
+  alterarTempo(@Param('id') id: string, @Body() corpo: unknown) {
+    return this.controlador.alterarTempo(idDoCaminho(id), inteiro(objeto(corpo), 'minutos'));
+  }
+
   /** PN-03: o gestor conferiu no gateway o Pix pago com outro valor e libera para a cozinha. */
   @Post('painel/pedidos/:id/liberar-pix')
   @Exige('pagamento.liberar')
   @HttpCode(204)
-  async liberarPix(@Param('id') id: string, @Req() req: RequisicaoComQuem): Promise<void> {
+  @Registra<{ id: string; numero?: number }>(({ resposta }) => ({
+    texto: `liberou para a cozinha ${oPedido(resposta.numero)}, pago com Pix de valor diferente`,
+    alvo: doPedido(resposta.id),
+  }))
+  liberarPix(@Param('id') id: string, @Req() req: RequisicaoComQuem) {
     const quem = req.quem;
     if (!quem) throw new ErroDeEntrada('sessao', 'Entre de novo para liberar o Pix.');
-    await this.controlador.liberarPixDivergente(idDoCaminho(id), { id: quem.id, nome: quem.nome });
+    return this.controlador.liberarPixDivergente(idDoCaminho(id), { id: quem.id, nome: quem.nome });
   }
 
   /** LJ-02, botão G (CO-01). */
@@ -163,6 +180,7 @@ export class RotasDePedidos {
   /** Painel: canal de origem do pedido lançado pelo balcão (só o painel marca canal que não é o site). */
   @Put('pedidos/:id/canal')
   @Exige('lancamento')
+  @NaoRegistra('o canal é marcado antes de o pedido existir de verdade; o pedido lançado aparece na fila com o canal')
   definirCanal(@Param('id') id: string, @Body() corpo: unknown) {
     return this.controlador.definirCanal(idDoCaminho(id), umDe(objeto(corpo), 'canal', CANAIS_DO_PEDIDO));
   }
@@ -177,6 +195,7 @@ export class RotasDePedidos {
   /** Aba Testes (ambiente local, como todo o painel sem login): encerra os pedidos de teste em andamento. */
   @Post('painel/testes/encerrar')
   @Exige('testes')
+  @NaoRegistra('só no ambiente local (aba Testes)')
   encerrarPedidosDeTeste() {
     return this.controlador.encerrarPedidosDeTeste();
   }
@@ -184,6 +203,14 @@ export class RotasDePedidos {
   /** PN-03, botão E: o cliente retirou no balcão. No dinheiro, vão o valor recebido e o troco (F). */
   @Post('pedidos/:id/retirada')
   @Exige('retirada')
+  @Registra<VisaoDoPedido>(({ corpo, resposta: r }) => ({
+    texto: `entregou no balcão ${oPedido(r.numero)}${
+      typeof corpo.valorRecebidoCentavos === 'number'
+        ? ` (recebeu ${emReais(corpo.valorRecebidoCentavos)}, troco de ${emReais(Number(corpo.trocoCentavos ?? 0))})`
+        : ''
+    }`,
+    alvo: doPedido(r.id),
+  }))
   registrarRetirada(@Param('id') id: string, @Body() corpo: unknown) {
     const c = objeto(corpo ?? {});
     const valor = inteiroOpcional(c, 'valorRecebidoCentavos');
@@ -250,4 +277,17 @@ export class RotasDePedidos {
   buscarCliente(@Param('telefone') telefone: string) {
     return this.controlador.buscarCliente(telefone);
   }
+}
+
+/** RF-74: "cancelou o pedido nº 12: Cliente desistiu; Pix: estorno pelo app". */
+function cancelamentoNoRegistro(numero: number | undefined, corpo: Record<string, unknown>): string {
+  const dinheiro =
+    corpo.devolucao === 'Estornar'
+      ? '; Pix: estorno pelo app'
+      : corpo.devolucao === 'DevolverAMao'
+        ? '; Pix: a loja devolve à mão'
+        : corpo.devolucao === 'Compensar'
+          ? `; compensação: ${String(corpo.compensacao ?? '')}`
+          : '';
+  return `cancelou ${oPedido(numero)}: ${String(corpo.motivo)}${dinheiro}`;
 }

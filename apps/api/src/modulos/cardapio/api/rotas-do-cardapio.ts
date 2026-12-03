@@ -13,6 +13,7 @@ import {
   umDe,
 } from '../../../comum/api/entrada';
 import { Exige } from '../../../comum/api/guarda-de-acesso';
+import { NaoRegistra, Registra, emReais } from '../../../comum/api/registro-de-acoes';
 import { tenantAtual } from '../../../comum/infra/contexto-do-tenant';
 import { ErroDeEntrada } from '../../../comum/infra/erros';
 import { ARMAZEM_DE_FOTOS, type ArmazemDeFotos } from '../infra/fotos-em-pasta';
@@ -119,6 +120,7 @@ export class RotasDoCardapio {
    */
   @Post('fotos')
   @Exige('cardapio')
+  @NaoRegistra('a foto entra no registro quando o item é salvo')
   async enviarFoto(@Req() req: Request): Promise<{ foto: string }> {
     const corpo: unknown = req.body;
     if (!Buffer.isBuffer(corpo) || corpo.length === 0) throw new ErroDeEntrada('foto', 'Envie a foto como arquivo de imagem (JPEG, PNG ou WebP).');
@@ -140,6 +142,7 @@ export class RotasDoCardapio {
   /** PN-01, botão F. */
   @Post('categorias')
   @Exige('cardapio')
+  @Registra(({ corpo }) => `criou a categoria ${String(corpo.nome)}`)
   criarCategoria(@Body() corpo: unknown) {
     const c = objeto(corpo);
     return this.controlador.salvarCategoria(undefined, texto(c, 'nome'), inteiro(c, 'ordemExibicao'));
@@ -147,6 +150,7 @@ export class RotasDoCardapio {
 
   @Put('categorias/:id')
   @Exige('cardapio')
+  @Registra(({ corpo }) => `mudou a categoria ${String(corpo.nome)}`)
   editarCategoria(@Param('id') id: string, @Body() corpo: unknown) {
     const c = objeto(corpo);
     return this.controlador.salvarCategoria(id, texto(c, 'nome'), inteiro(c, 'ordemExibicao'));
@@ -155,12 +159,14 @@ export class RotasDoCardapio {
   /** PN-02, botão H (item novo). */
   @Post('categorias/:idCategoria/itens')
   @Exige('cardapio')
+  @Registra(({ corpo }) => `criou o item ${itemNoRegistro(corpo)}`)
   criarItem(@Param('idCategoria') idCategoria: string, @Body() corpo: unknown) {
     return this.controlador.salvarItem(idCategoria, undefined, lerItem(objeto(corpo)));
   }
 
   @Put('categorias/:idCategoria/itens/:id')
   @Exige('cardapio')
+  @Registra(({ corpo }) => `mudou o item ${itemNoRegistro(corpo)}`)
   editarItem(@Param('idCategoria') idCategoria: string, @Param('id') id: string, @Body() corpo: unknown) {
     return this.controlador.salvarItem(idCategoria, id, lerItem(objeto(corpo)));
   }
@@ -168,12 +174,14 @@ export class RotasDoCardapio {
   /** PN-01, etiquetas da loja (RF-83). */
   @Post('etiquetas')
   @Exige('cardapio')
+  @Registra<{ nome: string }>(({ resposta }) => `criou a etiqueta ${resposta.nome}`)
   criarEtiqueta(@Body() corpo: unknown) {
     return this.controlador.cadastrarEtiqueta(texto(objeto(corpo), 'nome'));
   }
 
   @Put('etiquetas/:id')
   @Exige('cardapio')
+  @Registra<{ nome: string }>(({ resposta }) => `renomeou uma etiqueta para ${resposta.nome}`)
   renomearEtiqueta(@Param('id') id: string, @Body() corpo: unknown) {
     return this.controlador.renomearEtiqueta(id, texto(objeto(corpo), 'nome'));
   }
@@ -181,16 +189,18 @@ export class RotasDoCardapio {
   @Delete('etiquetas/:id')
   @HttpCode(204)
   @Exige('cardapio')
-  async removerEtiqueta(@Param('id') id: string): Promise<void> {
-    await this.controlador.removerEtiqueta(id);
+  @Registra<{ nome: string }>(({ resposta }) => `removeu a etiqueta ${resposta.nome}`)
+  removerEtiqueta(@Param('id') id: string) {
+    return this.controlador.removerEtiqueta(id);
   }
 
   /** PN-01: marca no item exatamente as etiquetas enviadas (lista vazia tira todas). */
   @Put('itens/:id/etiquetas')
   @HttpCode(204)
   @Exige('cardapio')
-  async marcarEtiquetas(@Param('id') id: string, @Body() corpo: unknown): Promise<void> {
-    await this.controlador.marcarEtiquetas(id, listaDeTextos(objeto(corpo), 'idsEtiquetas'));
+  @Registra<{ nome: string }>(({ resposta }) => `mudou as etiquetas de ${resposta.nome}`)
+  marcarEtiquetas(@Param('id') id: string, @Body() corpo: unknown) {
+    return this.controlador.marcarEtiquetas(id, listaDeTextos(objeto(corpo), 'idsEtiquetas'));
   }
 
   /** PN-02, promoções da loja (RF-82). */
@@ -202,12 +212,14 @@ export class RotasDoCardapio {
 
   @Post('promocoes')
   @Exige('cardapio')
+  @Registra<{ nome: string }>(({ resposta }) => `criou a promoção ${resposta.nome}`)
   criarPromocao(@Body() corpo: unknown) {
     return this.controlador.cadastrarPromocao(lerPromocao(objeto(corpo)));
   }
 
   @Put('promocoes/:id')
   @Exige('cardapio')
+  @Registra<{ nome: string }>(({ resposta }) => `mudou a promoção ${resposta.nome}`)
   editarPromocao(@Param('id') id: string, @Body() corpo: unknown) {
     return this.controlador.alterarPromocao(id, lerPromocao(objeto(corpo)));
   }
@@ -215,8 +227,9 @@ export class RotasDoCardapio {
   @Delete('promocoes/:id')
   @HttpCode(204)
   @Exige('cardapio')
-  async removerPromocao(@Param('id') id: string): Promise<void> {
-    await this.controlador.removerPromocao(id);
+  @Registra<{ nome: string }>(({ resposta }) => `apagou a promoção ${resposta.nome}`)
+  removerPromocao(@Param('id') id: string) {
+    return this.controlador.removerPromocao(id);
   }
 
   /** PN-02, combos da loja (RF-81). */
@@ -228,12 +241,14 @@ export class RotasDoCardapio {
 
   @Post('combos')
   @Exige('cardapio')
+  @Registra<{ nome: string }>(({ resposta }) => `criou o combo ${resposta.nome}`)
   criarCombo(@Body() corpo: unknown) {
     return this.controlador.cadastrarCombo(lerCombo(objeto(corpo)));
   }
 
   @Put('combos/:id')
   @Exige('cardapio')
+  @Registra<{ nome: string }>(({ resposta }) => `mudou o combo ${resposta.nome}`)
   editarCombo(@Param('id') id: string, @Body() corpo: unknown) {
     return this.controlador.alterarCombo(id, lerCombo(objeto(corpo)));
   }
@@ -241,23 +256,72 @@ export class RotasDoCardapio {
   @Delete('combos/:id')
   @HttpCode(204)
   @Exige('cardapio')
-  async removerCombo(@Param('id') id: string): Promise<void> {
-    await this.controlador.removerCombo(id);
+  @Registra<{ nome: string }>(({ resposta }) => `apagou o combo ${resposta.nome}`)
+  removerCombo(@Param('id') id: string) {
+    return this.controlador.removerCombo(id);
+  }
+
+  /** PN-01, "Fora do cardápio" (02/12/2026): o que saiu, para pôr de volta. */
+  @Get('fora')
+  @Exige('cardapio')
+  foraDoCardapio() {
+    return this.controlador.consultarForaDoCardapio();
+  }
+
+  /** PN-02, "Tirar do cardápio": sai da loja sem ser apagado; os pedidos feitos não mudam. */
+  @Put('itens/:id/fora')
+  @HttpCode(204)
+  @Exige('cardapio')
+  @Registra<{ nome: string }>(({ resposta }) => `tirou ${resposta.nome} do cardápio`)
+  tirarItem(@Param('id') id: string) {
+    return this.controlador.tirarItem(id);
+  }
+
+  @Delete('itens/:id/fora')
+  @HttpCode(204)
+  @Exige('cardapio')
+  @Registra<{ nome: string }>(({ resposta }) => `pôs ${resposta.nome} de volta no cardápio`)
+  voltarComItem(@Param('id') id: string) {
+    return this.controlador.voltarComItem(id);
+  }
+
+  /** PN-01, "Tirar a categoria do cardápio": sai com os itens dela. */
+  @Put('categorias/:id/fora')
+  @HttpCode(204)
+  @Exige('cardapio')
+  @Registra<{ nome: string }>(({ resposta }) => `tirou a categoria ${resposta.nome} do cardápio`)
+  tirarCategoria(@Param('id') id: string) {
+    return this.controlador.tirarCategoria(id);
+  }
+
+  @Delete('categorias/:id/fora')
+  @HttpCode(204)
+  @Exige('cardapio')
+  @Registra<{ nome: string }>(({ resposta }) => `pôs a categoria ${resposta.nome} de volta no cardápio`)
+  voltarComCategoria(@Param('id') id: string) {
+    return this.controlador.voltarComCategoria(id);
   }
 
   /** PN-01, chave C ligada (CO-04). */
   @Put('itens/:id/esgotado')
   @HttpCode(204)
   @Exige('cardapio')
-  async marcarEsgotado(@Param('id') id: string): Promise<void> {
-    await this.controlador.marcarEsgotado(id);
+  @Registra<{ nome: string }>(({ resposta }) => `marcou ${resposta.nome} como esgotado`)
+  marcarEsgotado(@Param('id') id: string) {
+    return this.controlador.marcarEsgotado(id);
   }
 
   /** PN-01, chave C desligada. */
   @Delete('itens/:id/esgotado')
   @HttpCode(204)
   @Exige('cardapio')
-  async marcarDisponivel(@Param('id') id: string): Promise<void> {
-    await this.controlador.marcarDisponivel(id);
+  @Registra<{ nome: string }>(({ resposta }) => `marcou ${resposta.nome} como disponível de novo`)
+  marcarDisponivel(@Param('id') id: string) {
+    return this.controlador.marcarDisponivel(id);
   }
+}
+
+/** RF-74: "Calabresa (R$ 45,00)" na frase do registro. */
+function itemNoRegistro(corpo: Record<string, unknown>): string {
+  return `${String(corpo.nome)}${typeof corpo.precoCentavos === 'number' ? ` (${emReais(corpo.precoCentavos)})` : ''}`;
 }

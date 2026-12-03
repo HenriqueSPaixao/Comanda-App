@@ -246,3 +246,70 @@ describe('Cardápio — etiquetas da loja (RF-83)', () => {
     expect(() => c.cadastrarEtiqueta('Mais uma')).toThrow(/até 20 etiquetas/);
   });
 });
+
+// 02/12/2026: tirar do cardápio sem apagar. O pedido guarda a cópia do nome e do preço; o item
+// e a categoria ficam guardados, fora da loja, e podem voltar.
+describe('Cardápio — tirar do cardápio sem apagar (02/12/2026)', () => {
+  const quando = new Date('2026-12-02T15:00:00.000Z');
+  const nomesNaLoja = (c: ReturnType<typeof cardapioDaForneria>['c']) =>
+    c.visao().categorias.map((cat) => `${cat.nome}: ${cat.itens.map((i) => i.nome).join(', ')}`);
+
+  it('o item tirado sai da loja e não é mais pedido, nem como 2º sabor; continua guardado e volta como era', () => {
+    const { c, calabresa, guadalupe, mT, mE } = cardapioDaForneria();
+    calabresa.marcarEsgotado();
+    c.tirarItem(calabresa.id, quando);
+    expect(nomesNaLoja(c)).toEqual(['Especiais do chef: Guadalupe', 'Pizzas tradicionais: ', 'Bebidas: Coca-Cola 2 L']);
+    expect(() => c.cotar(calabresa.id, [mT.id])).toThrow(/Calabresa saiu do cardápio/);
+    expect(() => c.cotar(guadalupe.id, [mE.id], calabresa.id)).toThrow(/Calabresa saiu do cardápio/);
+    expect(c.item(calabresa.id).nome).toBe('Calabresa');
+    expect(c.foraDoCardapio()).toEqual({
+      categorias: [],
+      itens: [{ id: calabresa.id, nome: 'Calabresa', idCategoria: expect.any(String), categoria: 'Pizzas tradicionais', tiradoEm: quando.toISOString() }],
+    });
+
+    c.voltarComItem(calabresa.id);
+    expect(nomesNaLoja(c)[1]).toBe('Pizzas tradicionais: Calabresa');
+    expect(c.item(calabresa.id).disponivel).toBe(false); // continua esgotado, como estava
+    expect(c.foraDoCardapio()).toEqual({ categorias: [], itens: [] });
+  });
+
+  it('a categoria tirada leva os itens junto; ao voltar, voltam os que não tinham saído um a um', () => {
+    const { c, coca } = cardapioDaForneria();
+    const bebidas = c.todasAsCategorias.find((k) => k.nome === 'Bebidas');
+    if (!bebidas) throw new Error('Bebidas');
+    const guarana = c.salvarItem(bebidas.id, undefined, { nome: 'Guaraná 2 L', preco: reais(11), admiteMeioAMeio: false, idsOpcoes: [] });
+    c.tirarItem(coca.id, quando);
+    c.tirarCategoria(bebidas.id, quando);
+    expect(nomesNaLoja(c)).toEqual(['Especiais do chef: Guadalupe', 'Pizzas tradicionais: Calabresa']);
+    expect(() => c.cotar(guarana.id, [])).toThrow(/Guaraná 2 L saiu do cardápio/);
+    expect(c.foraDoCardapio().categorias).toEqual([{ id: bebidas.id, nome: 'Bebidas', tiradaEm: quando.toISOString(), itens: 1 }]);
+    expect(() => c.voltarComItem(coca.id)).toThrow(/A categoria Bebidas está fora do cardápio/);
+
+    c.voltarComCategoria(bebidas.id);
+    expect(nomesNaLoja(c)[2]).toBe('Bebidas: Guaraná 2 L');
+    c.voltarComItem(coca.id);
+    expect(nomesNaLoja(c)[2]).toBe('Bebidas: Coca-Cola 2 L, Guaraná 2 L');
+  });
+
+  it('não põe item em categoria fora do cardápio; o nome dela continua ocupado, com o aviso', () => {
+    const { c, calabresa, mT } = cardapioDaForneria();
+    const bebidas = c.todasAsCategorias.find((k) => k.nome === 'Bebidas');
+    if (!bebidas) throw new Error('Bebidas');
+    c.tirarCategoria(bebidas.id, quando);
+    const agua = { nome: 'Água', preco: reais(4), admiteMeioAMeio: false, idsOpcoes: [] };
+    expect(() => c.salvarItem(bebidas.id, undefined, agua)).toThrow(/A categoria Bebidas está fora do cardápio/);
+    expect(() => c.salvarItem(bebidas.id, calabresa.id, { nome: 'Calabresa', admiteMeioAMeio: true, idsOpcoes: [mT.id] })).toThrow(
+      /A categoria Bebidas está fora do cardápio/,
+    );
+    expect(() => c.salvarCategoria(undefined, 'bebidas', 9)).toThrow(/Já existe a categoria bebidas, fora do cardápio/);
+  });
+
+  it('tirar duas vezes guarda a primeira data; item ou categoria que não existe é recusado', () => {
+    const { c, coca } = cardapioDaForneria();
+    c.tirarItem(coca.id, quando);
+    c.tirarItem(coca.id, new Date('2026-12-03T15:00:00.000Z'));
+    expect(c.foraDoCardapio().itens[0]?.tiradoEm).toBe(quando.toISOString());
+    expect(() => c.tirarItem('nao-existe', quando)).toThrow(/não encontrado/);
+    expect(() => c.tirarCategoria('nao-existe', quando)).toThrow(/não encontrada/);
+  });
+});

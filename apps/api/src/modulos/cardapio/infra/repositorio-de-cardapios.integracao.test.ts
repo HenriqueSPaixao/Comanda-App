@@ -252,4 +252,46 @@ describe('RepositorioDeCardapios no PostgreSQL', () => {
     });
     expect(await noA(async (s) => (await s.obter()).visaoDosCombos())).toEqual([]);
   });
+
+  // 02/12/2026: tirar do cardápio sem apagar; a data fica no banco e o item volta como era.
+  it('item e categoria tirados do cardápio ficam guardados com a data e voltam', async () => {
+    const tenantC = { idTenant: novoId(), nome: 'Teste C', dominio: 'c.teste' };
+    const noC = <T>(fn: Parameters<typeof repositorio.emTransacao<T>>[0]) =>
+      executarNoTenant(tenantC, () => repositorio.emTransacao(fn));
+    const quando = new Date('2026-12-02T15:00:00.000Z');
+    try {
+      const ids = await noC(async (s) => {
+        const c = Cardapio.criar(tenantC.idTenant);
+        const pizzas = c.salvarCategoria(undefined, 'Pizzas', 1);
+        const bebidas = c.salvarCategoria(undefined, 'Bebidas', 2);
+        const calabresa = c.salvarItem(pizzas.id, undefined, { nome: 'Calabresa', preco: Quantia.deReais(45), admiteMeioAMeio: false, idsOpcoes: [] });
+        c.salvarItem(bebidas.id, undefined, { nome: 'Guaraná 2 L', preco: Quantia.deReais(11), admiteMeioAMeio: false, idsOpcoes: [] });
+        c.tirarItem(calabresa.id, quando);
+        c.tirarCategoria(bebidas.id, quando);
+        await s.salvar(c);
+        return { calabresa: calabresa.id, bebidas: bebidas.id };
+      });
+
+      const lido = await noC(async (s) => {
+        const c = await s.obter();
+        return { loja: c.visao().categorias.map((k) => [k.nome, k.itens.length]), fora: c.foraDoCardapio() };
+      });
+      expect(lido.loja).toEqual([['Pizzas', 0]]);
+      expect(lido.fora).toEqual({
+        categorias: [{ id: ids.bebidas, nome: 'Bebidas', tiradaEm: quando.toISOString(), itens: 1 }],
+        itens: [{ id: ids.calabresa, nome: 'Calabresa', idCategoria: expect.any(String), categoria: 'Pizzas', tiradoEm: quando.toISOString() }],
+      });
+
+      await noC(async (s) => {
+        const c = await s.obter();
+        c.voltarComItem(ids.calabresa);
+        c.voltarComCategoria(ids.bebidas);
+        await s.salvar(c);
+      });
+      const depois = await noC(async (s) => (await s.obter()).visao().categorias.map((k) => `${k.nome}: ${k.itens.map((i) => i.nome).join(', ')}`));
+      expect(depois).toEqual(['Pizzas: Calabresa', 'Bebidas: Guaraná 2 L']);
+    } finally {
+      await apagar(tenantC.idTenant);
+    }
+  });
 });

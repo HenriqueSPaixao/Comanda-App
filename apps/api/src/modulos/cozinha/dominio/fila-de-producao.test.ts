@@ -160,3 +160,46 @@ describe('Pedido cancelado pela loja (UC08, 27/11/2026)', () => {
     expect(visao.prontos).toHaveLength(0);
   });
 });
+
+describe('Mudar a posição do pedido na fila (RF-71, 01/12/2026)', () => {
+  function tres() {
+    const { fila, preparo } = filaDaForneria();
+    fila.incluir(comanda('p-1', 1), t0);
+    fila.incluir(comanda('p-2', 2), t0);
+    fila.incluir(comanda('p-3', 3), t0);
+    return { fila, preparo };
+  }
+  const ordem = (fila: FilaDeProducao) => fila.visao(t0).naFila.map((c) => c.numero);
+
+  it('passar para o primeiro, subir e descer; nas pontas não muda nada', () => {
+    const { fila } = tres();
+    expect(fila.mover('p-3', 'primeiro')).toBe(true);
+    expect(ordem(fila)).toEqual([3, 1, 2]);
+    expect(fila.mover('p-2', 'subir')).toBe(true);
+    expect(ordem(fila)).toEqual([3, 2, 1]);
+    expect(fila.mover('p-3', 'descer')).toBe(true);
+    expect(ordem(fila)).toEqual([2, 3, 1]);
+    expect(fila.mover('p-2', 'primeiro')).toBe(false);
+    expect(fila.mover('p-2', 'subir')).toBe(false);
+    expect(fila.mover('p-1', 'descer')).toBe(false);
+  });
+
+  it('o pedido novo entra no fim sem desfazer a mudança (RF-70)', () => {
+    const { fila } = tres();
+    fila.mover('p-3', 'primeiro');
+    fila.incluir(comanda('p-4', 4), minutos(t0, 1));
+    expect(ordem(fila)).toEqual([3, 1, 2, 4]);
+  });
+
+  it('só o pedido que ainda espera ou está em preparo muda de posição; o pronto e o cancelado não contam', () => {
+    const { fila, preparo } = tres();
+    const [, forno] = fila.fasesDaLoja;
+    fila.avancar('p-1', t0, { idFase: preparo.id, acao: 'comecar' });
+    fila.avancar('p-1', t0, { idFase: preparo.id, acao: 'concluir' });
+    fila.avancar('p-1', t0, { idFase: forno?.id ?? '', acao: 'comecar' });
+    fila.avancar('p-1', t0, { idFase: forno?.id ?? '', acao: 'concluir' });
+    expect(() => fila.mover('p-1', 'primeiro')).toThrow(/ainda está na fila/);
+    fila.cancelar('p-2', t0);
+    expect(fila.mover('p-3', 'subir')).toBe(false);
+  });
+});
