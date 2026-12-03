@@ -1892,7 +1892,7 @@ Terceiro item de §30.7. Até aqui, o painel criava e editava itens e categorias
 - **Navegador (`cardapio-fora.e2e.ts`):** o gestor tira um item pela tela de editar; ele some da tabela e da loja e aparece em "Fora do cardápio"; pôr o item numa sacola nova é recusado com "… saiu do cardápio."; o pedido antigo com ele continua com o nome na fila; tirar a categoria tira o outro item da loja; pondo de volta a categoria e o item, os dois voltam à tabela.
 - **Capturas de tela** do cardápio, da seção "Fora do cardápio" e da tela de editar, a 1280 e a 390 px.
 
-{TOTAIS}
+Total: 340 testes de unidade e 61 de integração na API, mais 79 no web e 42 de navegador. Na suíte inteira, rodada às 23h, o teste de entrega pela fila falhou uma vez: o filtro "Concluídos hoje" foi clicado antes de a tela receber a baixa do entregador; rodado de novo, passou 7 vezes seguidas.
 
 ### 31.7 O que falta terminar localmente
 
